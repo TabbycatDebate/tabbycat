@@ -4,25 +4,41 @@
 {% block content %}
 
   <div id="vueMount">
-    <checkbox-tables-container  :tables-data=tablesData
-                                :categories=categories
-                                :round-info=roundInfo
-                                :translations=translations
-                                :urls=urls
-                                :navigation=navigation
-                                :hide-auto-save=hideAutoSave
-                                orientation={{ tables_orientation|safe }} >
-    </checkbox-tables-container>
+    <availability-table-container :tables-data=tablesData
+                                  :categories=categories
+                                  :round-info=roundInfo
+                                  :translations=translations
+                                  :urls=urls
+                                  :navigation=navigation
+                                  :hide-auto-save=hideAutoSave
+                                  orientation={{ tables_orientation|safe }}
+                                  tournament-slug="{{ tournament_slug }}"
+                                  :substantive-speakers=substantiveSpeakers
+                                  :check-in-labels=checkInLabels >
+    </availability-table-container>
   </div>
 
 {% endblock content %}
 
 {% block js %}
 
+  {% translate "checked in at %(time)s" as checked_in_at %}
+  {% translate "Not checked in (barcode %(barcode)s)" as not_checked_in %}
+  {% translate "Not checked in; no barcode assigned" as no_barcode %}
+  {% translate "%(speaker)s checked in at %(time)s." as speaker_checked_in %}
+  {% translate "%(speaker)s is missing." as speaker_missing %}
   <script>
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %},
-       roundInfo: {
+      tablesData: JSON.parse('{{ tables_data|escapejs }}'),
+      substantiveSpeakers: {{ substantive_speakers|default_if_none:"null" }},
+      checkInLabels: {
+        checkedIn: '{{ checked_in_at|escapejs }}',
+        missing: '{{ not_checked_in|escapejs }}',
+        noBarcode: '{{ no_barcode|escapejs }}',
+        speakerCheckedIn: '{{ speaker_checked_in|escapejs }}',
+        speakerMissing: '{{ speaker_missing|escapejs }}',
+      },
+      roundInfo: {
         'seq': {{ round.seq }},
         'break': '{{ round.is_break_round }}',
         'model': '{{ model }}',

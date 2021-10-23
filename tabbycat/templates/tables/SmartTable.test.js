@@ -228,3 +228,85 @@ for (const completion of ['success', 'failure']) {
     assert.deepEqual(Object.values(requests[1].payload).map(cell => cell.checked), [false, false])
   })
 }
+
+test('live team check-ins update all three availability actions, including after revocation', () => {
+  const active = checkbox({ id: 1, checked: false, checked_in: false })
+  const other = checkbox({ id: 2, checked: true, checked_in: false })
+  const checkIn = { members: [
+    { identifier: '100001', speaker: 'First', time: null },
+    { identifier: '100002', speaker: 'Second', time: null },
+    { identifier: '100003', speaker: 'Third', time: null },
+  ] }
+  const tablesData = [{
+    head: [{ key: 'active' }, { key: 'active-prev' }, { key: 'checked-in' }],
+    data: [[active, {}, checkIn], [other, {}, { members: [] }]],
+  }]
+  let receive
+  const availability = component('../../availability/templates/AvailabilityTableContainer.vue', {
+    tablesData, substantiveSpeakers: 3, tournamentSlug: 'example',
+    checkInLabels: { speakerCheckedIn: '%(speaker)s checked in at %(time)s.', speakerMissing: '%(speaker)s is missing.' },
+  }, {
+    CheckboxTablesContainer: {},
+    useWebSocket: options => { receive = options.handleSocketReceive },
+  })
+
+  const saves = []
+  const container = component('./CheckboxTablesContainer.vue', {
+    tablesData: availability.tablesData.value, categories: [{ id: 0 }], urls: { save: '/save' },
+  }, {
+    TablesContainer: {}, AutoSaveCounter: {}, SvgIcon: {},
+    useCookie: () => ({ getCookie: () => null }),
+    useAjax: () => ({
+      ajaxSave: (_url, payload, _message, success) => {
+        saves.push(Object.values(payload).map(cell => cell.checked))
+        success()
+      },
+    }),
+  })
+
+  function checkInMembers (created, ...identifiers) {
+    receive('checkins', { created, checkins: identifiers.map(identifier => ({ identifier, time: '10:00' })) })
+  }
+
+  checkInMembers(true, '100001', 'unrelated')
+  assert.equal(active.checked_in, false)
+  checkInMembers(true, '100002', '100003')
+  assert.equal(checkIn.icon, 'check')
+  checkInMembers(false, '100003')
+  assert.equal(checkIn.icon, 'shuffle')
+  assert.match(checkIn.tooltip, /Third is missing/)
+  assert.equal(active.checked, false)
+  assert.equal(saves.length, 0)
+  container.setFromCheckIns(true, false)
+  assert.deepEqual(saves.at(-1), [true, true])
+  container.setFromCheckIns(false, true)
+  assert.deepEqual(saves.at(-1), [true, false])
+  checkInMembers(false, '100002')
+  assert.equal(checkIn.icon, '')
+  container.setFromCheckIns(true, true)
+  assert.deepEqual(saves.at(-1), [false, false])
+})
+
+test('individual check-ins follow creation and revocation in a first-round table', () => {
+  const active = checkbox({ id: 1, checked_in: false })
+  const checkIn = { members: [{ identifier: '100001', time: null }] }
+  let receive
+  component('../../availability/templates/AvailabilityTableContainer.vue', {
+    tablesData: [{ head: [{ key: 'active' }, { key: 'checked-in' }], data: [[active, checkIn]] }],
+    checkInLabels: { checkedIn: 'Checked in at %(time)s', missing: 'Missing %(barcode)s' },
+  }, {
+    CheckboxTablesContainer: {},
+    useWebSocket: options => { receive = options.handleSocketReceive },
+  })
+
+  receive('checkins', { created: true, checkins: [{ identifier: '100001', time: '10:00' }] })
+  assert.equal(active.checked_in, true)
+  assert.equal(checkIn.sort, true)
+  assert.equal(checkIn.icon, 'check')
+  assert.equal(checkIn.tooltip, 'Checked in at 10:00')
+  receive('checkins', { created: false, checkins: [{ identifier: '100001' }] })
+  assert.equal(active.checked_in, false)
+  assert.equal(checkIn.sort, false)
+  assert.equal(checkIn.icon, '')
+  assert.equal(checkIn.tooltip, 'Missing 100001')
+})
