@@ -107,21 +107,8 @@ CHANNEL_LAYERS = {
 # ==============================================================================
 
 if environ.get('EMAIL_HOST', ''):
-    SERVER_EMAIL = environ['DEFAULT_FROM_EMAIL']
-    DEFAULT_FROM_EMAIL = environ['DEFAULT_FROM_EMAIL']
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': environ['EMAIL_HOST'],
-                'username': environ['EMAIL_HOST_USER'],
-                'password': environ['EMAIL_HOST_PASSWORD'],
-                'port': int(environ.get('EMAIL_PORT', 587)),
-                'use_tls': environ.get('EMAIL_USE_TLS', 'true').lower() == 'true',
-            },
-        },
-    }
-
+    # Email is already configured in core.py
+    pass
 elif environ.get('SENDGRID_API_KEY', ''):
     SERVER_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'root@localhost')
     DEFAULT_FROM_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'notconfigured@tabbycatsite')
