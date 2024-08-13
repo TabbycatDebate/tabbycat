@@ -66,7 +66,7 @@ class TestFeedbackProgress(TestCase):
         return Round.objects.create(tournament=self.tournament, seq=2, schedule_group=1,
                 abbreviation="EF", stage=Round.Stage.ELIMINATION)
 
-    def _create_debate(self, teams, adjs, votes, trainees=[], venue=None, rd=None):
+    def _create_debate(self, teams, adjs, votes, trainees=(), venue=None, rd=None):
         """Enters a debate into the database, using the teams and adjudicators specified.
         `votes` should be a string (or iterable of characters) indicating "a" for affirmative or
             "n" for negative, e.g. "ann" if the chair was rolled in a decision for the negative.
@@ -139,7 +139,9 @@ class TestFeedbackProgress(TestCase):
     # From team
     # ==========================================================================
 
-    def assertExpectedFromTeamTracker(self, debate, t, expected, fulfilled, count, submissions, targets, tracker_kwargs={}): # noqa
+    def assertExpectedFromTeamTracker(self, debate, t, expected, fulfilled, count, submissions, targets, tracker_kwargs=None): # noqa
+        if tracker_kwargs is None:
+            tracker_kwargs = {}
         tracker = FeedbackExpectedSubmissionFromTeamTracker(self._dt(debate, t), **tracker_kwargs)
         self.assertIs(tracker.expected, expected)
         self.assertIs(tracker.fulfilled, fulfilled)

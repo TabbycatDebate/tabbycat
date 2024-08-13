@@ -99,7 +99,7 @@ class BaseDisplayDrawTableView(TournamentMixin, VueTableTemplateView):
         else:
             return ""
 
-    def populate_table(self, debates, table, highlight=[], round=None):
+    def populate_table(self, debates, table, highlight=(), round=None):
         table.add_debate_venue_columns(debates)
         table.add_debate_scheduled_at_column_if_needed(debates)
         table.add_debate_team_columns(debates, highlight)
@@ -193,7 +193,7 @@ class PublicDrawMixin(PublicTournamentPageMixin):
             return Debate.objects.none()
         return super().get_debates_for_round(round)
 
-    def populate_table(self, debates, table, highlight=[], round=None):
+    def populate_table(self, debates, table, highlight=(), round=None):
         table.add_debate_venue_columns(debates)
         table.add_debate_scheduled_at_column_if_needed(debates)
         table.add_debate_team_columns(debates, highlight)

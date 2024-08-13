@@ -104,7 +104,7 @@ def add_criterion_metric_choices(FormClass, tournament):  # noqa: N803
             widget.choices = choices
 
 
-def tournament_preference_form_builder(instance, preferences=[], **kwargs):
+def tournament_preference_form_builder(instance, preferences=(), **kwargs):
     FormClass = preference_form_builder(  # noqa: N806
         TournamentPreferenceForm, preferences, model={'instance': instance}, **kwargs)
     # Django 5.1+ builds subclass fields from declared_fields merged along the MRO.

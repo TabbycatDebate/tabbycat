@@ -846,6 +846,16 @@ class TestEliminationDrawGenerator(BaseTestEliminationDrawGenerator):
     def setUp(self):
         self.teams = [TestTeam(*args) for args in self.team_data]
 
+    def test_result_pairing_preserves_flags(self):
+        teams = self.teams[:2]
+        pairing = ResultPairing(teams, 0, 1, flags=['debate'], team_flags={teams[0]: ['team']})
+        self.assertEqual(pairing.flags, ['debate'])
+        self.assertEqual(pairing.get_team_flags(teams[0]), ['team'])
+
+        other = ResultPairing(teams, 0, 2)
+        self.assertEqual(other.flags, [])
+        self.assertEqual(other.team_flags, {})
+
     def t(self, teams):
         return lambda id: teams[id-1]
 

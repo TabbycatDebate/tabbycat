@@ -25,7 +25,7 @@ def convert_bool(value):
         raise ValueError('Invalid boolean value: %s' % (value,))
 
 
-def make_interpreter(DELETE=[], **kwargs):  # noqa: N803
+def make_interpreter(DELETE=(), **kwargs):  # noqa: N803
     """Convenience function for building an interpreter. The default interpreter
     (i.e. the one returned if no arguments are passed to this function) just
     removes blank values."""
@@ -166,7 +166,7 @@ class BaseTournamentDataImporter(object):
         self.counts = Counter()
         self.errors = TournamentDataImporterError()
 
-    def _import(self, csvfile, model, interpreter=make_interpreter(), expect_unique=None):
+    def _import(self, csvfile, model, interpreter=None, expect_unique=None):
         """Parses the object given in f, using the callable interpreter to parse
         each line, and passing the arguments to the given model's constructor.
         `csvfile` can be any object that is supported by csv.DictReader(), which
@@ -203,6 +203,8 @@ class BaseTournamentDataImporter(object):
         `expect_unique` is False, it will just skip objects that would be
         duplicates and log a DUPLICATE_INFO message to say so.
         """
+        if interpreter is None:
+            interpreter = make_interpreter()
         if hasattr(csvfile, 'seek') and callable(csvfile.seek):
             csvfile.seek(0)
         reader = csv.DictReader(csvfile)
