@@ -31,7 +31,7 @@ const headerLabel = (header) => {
   <th
     :class="['vue-sortable', 'sort-' + header.key]"
     :title="header.tooltip"
-    :data-toggle="header.tooltip ? 'tooltip' : null"
+    :data-bs-toggle="header.tooltip ? 'tooltip' : null"
     :aria-sort="ariaSort(header.key)"
     @hover="header.tooltip ? showTooltip : null"
   >
@@ -61,7 +61,7 @@ const headerLabel = (header) => {
         <span>{{ header.title }}</span>
       </div>
 
-      <div :class="['mr-auto', sortClasses(header['key'])]">
+      <div :class="['me-auto', sortClasses(header['key'])]">
         <svg-icon
           name="chevrons-down"
           aria-hidden="true"

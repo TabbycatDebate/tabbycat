@@ -76,7 +76,7 @@ const copyTableTrigger = async (i) => {
         />
         <auto-save-counter
           v-if="hasAjaxSelectCells"
-          class="ml-2"
+          class="ms-2"
           :last-saved="lastSaved"
         />
       </div>
@@ -90,9 +90,9 @@ const copyTableTrigger = async (i) => {
     >
       <div
         :id="getTableId(i)"
-        class="card table-container pl-1 pl-sm-0"
+        class="card table-container ps-1 ps-sm-0"
       >
-        <div class="card-body pl-3 pr-0 pr-sm-3 pt-2 pb-0">
+        <div class="card-body ps-3 pe-0 pe-sm-3 pt-2 pb-0">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h4
               v-if="table.title"
@@ -107,17 +107,17 @@ const copyTableTrigger = async (i) => {
               </small>
             </h4>
             <div
-              class="d-flex align-items-center ml-auto mr-3 mr-sm-0 d-print-none"
+              class="d-flex align-items-center ms-auto me-3 me-sm-0 d-print-none"
             >
               <span
-                class="small text-success mr-2"
+                class="small text-success me-2"
                 role="status"
               >{{ copiedTableIndex === i ? gettext('Copied!') : '' }}</span>
               <button
                 class="btn btn-light btn-sm border p-1"
                 type="button"
-                data-toggle="tooltip"
-                data-trigger="hover focus"
+                data-bs-toggle="tooltip"
+                data-bs-trigger="hover focus"
                 :title="gettext('Copy table data to clipboard in a CSV format')"
                 :aria-label="gettext('Copy table data to clipboard')"
                 @click="copyTableTrigger(i)"

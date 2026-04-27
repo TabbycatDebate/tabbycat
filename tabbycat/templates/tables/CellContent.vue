@@ -37,7 +37,7 @@ const icon = computed(() => {
     <!-- Links and modals -->
     <div
       v-if="cellData.link || cellData.modal"
-      :data-toggle="cellData.tooltip ? tooltip : ''"
+      :data-bs-toggle="cellData.tooltip ? tooltip : ''"
       :title="cellData.tooltip"
     >
       <a
@@ -51,7 +51,7 @@ const icon = computed(() => {
       </a>
       <a
         v-if="cellData.modal"
-        :data-target="cellData.modal"
+        :data-bs-target="cellData.modal"
       >
         <span
           class="tooltip-trigger"
@@ -67,7 +67,7 @@ const icon = computed(() => {
     <!-- Standard -->
     <div
       v-else
-      :data-toggle="cellData.tooltip ? tooltip : ''"
+      :data-bs-toggle="cellData.tooltip ? tooltip : ''"
       :title="cellData.tooltip"
     >
       <span
