@@ -38,7 +38,7 @@
   {% endblock %}
 
 
-  <link rel="preload" href="{% static 'fonts/Inter-Regular.woff2' %}" as="font" type="font/woff2">
+  <link rel="preload" href="{% static 'fonts/Inter-Regular.woff2' %}" as="font" type="font/woff2" crossorigin>
   {% if on_local %}
   <link rel="icon" type="image/svg+xml" href="{% static 'logo-local.svg' %}" sizes="any" />
   <link rel="mask-icon" href="{% static 'safari-tab.svg' %}" color="#c00072">
