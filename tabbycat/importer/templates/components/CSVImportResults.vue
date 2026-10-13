@@ -12,22 +12,23 @@ const rows = ref(props.initialRows.map((row, index) => ({ ...row, index })))
 const selectedFile = ref('')
 const processing = ref(false)
 
-const storageKey = 'csv-in-flight:' + window.location.pathname
-const interrupted = ref(!!sessionStorage.getItem(storageKey))
+const importError = ref('')
+const interruptedMessage = gettext('Import interrupted. Reload the page to see saved progress, then import the pending rows.')
 
 const files = computed(() => [...new Set(rows.value.map(row => row.file))])
 const visibleRows = computed(() => rows.value.filter(row =>
   !selectedFile.value || row.file === selectedFile.value))
-const completed = computed(() => rows.value.filter(row => row.status !== 'pending').length)
+const completed = computed(() => rows.value.filter(row => !['pending', 'created'].includes(row.status)).length)
 const counts = computed(() => Object.fromEntries(
   ['imported', 'pending', 'skipped', 'failed', 'blocked'].map(status => [
     status,
-    rows.value.filter(row => row.status === status).length,
+    rows.value.filter(row => status === 'pending' ? ['pending', 'created'].includes(row.status) : row.status === status).length,
   ]),
 ))
 
 const statusLabel = status => ({
   pending: gettext('Pending'),
+  created: gettext('Created — linking references'),
   imported: gettext('Imported'),
   skipped: gettext('Skipped'),
   failed: gettext('Failed'),
@@ -36,24 +37,29 @@ const statusLabel = status => ({
 
 async function startImport () {
   processing.value = true
-  const pending = rows.value.filter(row => row.status === 'pending').sort((a, b) => a.priority - b.priority)
-  for (const row of pending) {
+  while (true) {
+    const ready = row => {
+      const dependencies = row.status === 'created' ? row.link_dependencies : row.dependencies
+      return (dependencies || []).every(index => rows.value[index].status !== 'pending')
+    }
+    const pending = rows.value.filter(row => row.status === 'pending' && ready(row)).sort((a, b) => a.priority - b.priority)
+    const row = pending[0] || rows.value.find(row => row.status === 'created' && ready(row))
+    if (!row) break
     try {
-      // Preserve the marker until the response is known to have been saved to
-      // the session. An uncertain request must never be retried automatically.
-      sessionStorage.setItem(storageKey, String(row.index))
       const response = await fetch(window.location.href, {
         method: 'POST',
         credentials: 'same-origin',
-        body: new URLSearchParams({ row: row.index, csrfmiddlewaretoken: props.csrfToken }),
+        body: new URLSearchParams({ row: row.index, status: row.status, csrfmiddlewaretoken: props.csrfToken }),
       })
-      if (!response.ok) throw new Error('Import request failed')
       const result = await response.json()
+      if (!response.ok) {
+        importError.value = result.error || interruptedMessage
+        break
+      }
       row.status = result.status
       row.errors = result.errors
-      sessionStorage.removeItem(storageKey)
     } catch {
-      interrupted.value = true
+      importError.value = interruptedMessage
       break
     }
   }
@@ -79,12 +85,12 @@ async function startImport () {
       </div>
     </div>
     <p>
-      {{ gettext('Keep this page open while importing. If a request is interrupted, check the affected row in Participants before starting another import. Requests are not retried automatically.') }}
+      {{ gettext('Keep this page open while importing. You can reload the page and continue with the pending rows.') }}
     </p>
     <button
       type="button"
       class="btn btn-primary mb-3"
-      :disabled="processing || interrupted || !counts.pending"
+      :disabled="processing || importError || !counts.pending"
       @click="startImport"
     >
       {{ gettext('Import pending rows') }}
@@ -102,10 +108,11 @@ async function startImport () {
       :aria-label="gettext('Completed import rows')"
     />
     <p
-      v-if="interrupted"
+      v-if="importError"
+      role="alert"
       class="alert alert-warning"
     >
-      {{ gettext('Import interrupted. The last row may have been saved. Check Participants before starting another import; do not retry this request.') }}
+      {{ importError }}
     </p>
     <div class="d-flex justify-content-end mb-3">
       <label

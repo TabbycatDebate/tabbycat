@@ -1,8 +1,11 @@
-"""Forms for the session-backed team CSV importer."""
+"""Forms for uploading, mapping and reviewing CSV files."""
+
+from __future__ import annotations
 
 import csv
 import io
 import uuid
+from collections.abc import Mapping, Sequence
 
 from django import forms
 from django.conf import settings
@@ -12,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .csv_row_forms import CSVTeamForm
 from .csv_types import CSV_TYPES, guess_file_type
+from .csv_typing import CSVRow, CSVSource
 from .references import ImportReferences
 
 
@@ -121,12 +125,14 @@ class CSVUploadForm(forms.Form):
 
 
 class CSVTypesForm(forms.Form):
-    def __init__(self, *args, sources, **kwargs):
+    def __init__(self, *args, sources, allowed_types=CSV_TYPES, **kwargs):
         super().__init__(*args, **kwargs)
-        choices = [('', _('Choose a file type'))] + [(kind.key, kind.label) for kind in CSV_TYPES.values()]
+        choices = [('', _('Choose a file type'))] + [(kind.key, kind.label) for kind in allowed_types.values()]
         for index, source in enumerate(sources):
-            self.fields[f'file_{index}'] = forms.ChoiceField(initial=guess_file_type(source['name']),
-                label=source['name'], choices=choices)
+            guess = guess_file_type(source['name'])
+            self.fields[f'file_{index}'] = forms.ChoiceField(initial=guess if guess in allowed_types else '',
+                label=source['name'], choices=choices,
+                error_messages={'invalid_choice': _('Choose a file type you have permission to import.')})
 
 
 class CSVMappingForm(forms.Form):
@@ -174,14 +180,14 @@ class CSVMappingForm(forms.Form):
         return data
 
 
-def mapped_rows(files, mapping, types=None):
+def mapped_rows(files: Sequence[CSVSource], mapping: Mapping[str, str], types: Mapping[str, str] | None = None) -> list[CSVRow]:
     rows = []
     for index, source in enumerate(files):
-        for row in source['rows']:
+        for row_index, row in enumerate(source['rows']):
             values = {mapping[f'column_{index}_{column}']: value for column, value in enumerate(row['values'])
                 if mapping.get(f'column_{index}_{column}')}
             kind = (types or {}).get(f'file_{index}', 'team')
-            rows.append({'file': source['name'], 'file_index': index, 'line': row['line'], 'values': values, 'kind': kind})
+            rows.append({'file': source['name'], 'file_index': index, 'line': row['line'], 'row_index': row_index, 'values': values, 'kind': kind})
     return rows
 
 
@@ -204,8 +210,9 @@ class CSVPreviewFormSet(forms.BaseFormSet):
             kwargs.update(CSV_TYPES[row.get('_kind', 'team')].form_options(row))
         return kwargs
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, check_permissions=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.check_permissions = check_permissions
         self.form_kwargs.setdefault('references', ImportReferences(self.form_kwargs['tournament']))
         for form in self.forms:
             form.fields['DELETE'].label = _('Skip')
@@ -229,10 +236,15 @@ class CSVPreviewFormSet(forms.BaseFormSet):
                     form.add_error(None, _('The linked row is skipped or has errors. Select another reference, correct the linked row, or skip this row.'))
             if form.errors:
                 continue
-            key = kind.duplicate_key(form.cleaned_data)
-            if key in seen:
-                form.add_error(kind.name_field, _('This participant appears more than once in the uploaded files. Skip or correct this row.'))
-            seen.add(key)
+            if self.check_permissions is not None:
+                error = self.check_permissions(kind, kind.serialize(form.cleaned_data))
+                if error:
+                    form.add_error(None, error)
+                    continue
+            keys = kind.duplicate_keys(form.cleaned_data)
+            if any(key in seen for key in keys):
+                form.add_error(kind.name_field, _('This record appears more than once in the uploaded files. Skip or correct this row.'))
+            seen.update(keys)
 
 
 CSVPreviewFormSet = forms.formset_factory(CSVTeamForm, formset=CSVPreviewFormSet, extra=0, can_delete=True)
