@@ -18,7 +18,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.fields import DateTimeField
 from rest_framework.generics import CreateAPIView, GenericAPIView, get_object_or_404, ListAPIView, RetrieveUpdateAPIView
 from rest_framework.mixins import ListModelMixin
-from rest_framework.permissions import BasePermission, IsAdminUser
+from rest_framework.permissions import AllowAny, BasePermission, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.reverse import reverse
 from rest_framework.views import APIView
@@ -49,7 +49,7 @@ from venues.models import Venue, VenueCategory
 from . import serializers
 from .fields import ParticipantAvailabilityForeignKeyField
 from .mixins import AdministratorAPIMixin, APILogActionMixin, PublicAPIMixin, RoundAPIMixin, TournamentAPIMixin, TournamentPublicAPIMixin
-from .permissions import PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
+from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
 from .query_serializers import (
     AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
@@ -70,7 +70,8 @@ id_parameter = OpenApiParameter('id', description="The object's primary key", ty
 
 
 @extend_schema(tags=['root'], summary="API root")
-class APIRootView(PublicAPIMixin, GenericAPIView):
+class APIRootView(GenericAPIView):
+    permission_classes = [AllowAny]
     name = "API Root"
     serializer_class = serializers.RootSerializer
 
@@ -87,7 +88,8 @@ class APIRootView(PublicAPIMixin, GenericAPIView):
 
 
 @extend_schema(tags=['root'], summary="API v1 root")
-class APIV1RootView(PublicAPIMixin, GenericAPIView):
+class APIV1RootView(GenericAPIView):
+    permission_classes = [AllowAny]
     name = "API Version 1 Root"
     serializer_class = serializers.V1RootSerializer
     lookup_field = 'slug'
@@ -116,7 +118,8 @@ class APIV1RootView(PublicAPIMixin, GenericAPIView):
     partial_update=extend_schema(summary="Patch tournament", parameters=[tournament_parameter]),
     destroy=extend_schema(summary="Delete tournament", parameters=[tournament_parameter]),
 )
-class TournamentViewSet(PublicAPIMixin, APILogActionMixin, ModelViewSet):
+class TournamentViewSet(APILogActionMixin, ModelViewSet):
+    permission_classes = [IsAdminOrReadOnly]
     # Don't use TournamentAPIMixin here, it's not filtering objects by tournament.
     queryset = Tournament.objects.all().prefetch_related(
         'breakcategory_set',
@@ -497,15 +500,11 @@ class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     partial_update=extend_schema(summary="Patch institution", parameters=[id_parameter]),
     destroy=extend_schema(summary="Delete institution", parameters=[id_parameter]),
 )
-class GlobalInstitutionViewSet(AdministratorAPIMixin, ModelViewSet):
+class GlobalInstitutionViewSet(ModelViewSet):
+    permission_classes = [IsAdminUser]
     serializer_class = serializers.InstitutionSerializer
     action_log_type_created = ActionLogEntry.ActionType.INSTITUTION_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.INSTITUTION_EDIT
-
-    list_permission = Permission.VIEW_INSTITUTIONS
-    create_permission = Permission.ADD_INSTITUTIONS
-    update_permission = Permission.ADD_INSTITUTIONS
-    destroy_permission = Permission.ADD_INSTITUTIONS
 
     def get_queryset(self):
         params = InstitutionParamsSerializer(data=self.request.query_params)
@@ -737,7 +736,11 @@ class BaseCheckinsView(AdministratorAPIMixin, TournamentAPIMixin, APIView):
 class PersonCheckinMixin:
     class CustomPermission(BasePermission):
         def has_permission(self, request, view):
-            return (view.tournament.pref('public_checkins_submit') == 'private-urls' and view.participant_requester) or request.method != 'POST'
+            return (
+                request.method != 'POST' and
+                view.participant_requester is not None and
+                view.tournament.pref('public_checkins_submit')
+            )
 
     authentication_classes = [TokenAuthentication, SessionAuthentication, URLKeyAuthentication]
     permission_classes = [PerTournamentPermissionRequired | CustomPermission]
@@ -1270,7 +1273,7 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
                 (view.action in ['list', 'retrieve', 'create'] and view.tournament.pref('participant_ballots') == 'private-urls' and view.participant_requester) or
                 (view.action == 'create' and view.tournament.pref('participant_ballots') == 'public') or
                 (view.action in ['list', 'retrieve'] and (
-                    view.tournament.pref('private_ballots_released') or
+                    (view.tournament.pref('private_ballots_released') and view.participant_requester is not None) or
                     view.tournament.pref('ballots_released') or
                     (view.tournament.pref('all_results_released') and view.tournament.pref('speaker_tab_released'))))
             )
@@ -1659,7 +1662,7 @@ class PreformedPanelViewSet(RoundAPIMixin, AdministratorAPIMixin, ModelViewSet):
     partial_update=extend_schema(summary="Patch user", parameters=[id_parameter]),
     destroy=extend_schema(summary="Deactivate user", parameters=[id_parameter]),
 )
-class UserViewSet(AdministratorAPIMixin, ModelViewSet):
+class UserViewSet(ModelViewSet):
     serializer_class = serializers.UserSerializer
     permission_classes = [IsAdminUser]
 
@@ -1685,7 +1688,6 @@ class UserViewSet(AdministratorAPIMixin, ModelViewSet):
 )
 class OwnUserViewSet(UserViewSet):
     serializer_class = serializers.UserSerializer
-    list_permission = True
 
     def get_object(self):
         queryset = self.filter_queryset(self.get_queryset())
