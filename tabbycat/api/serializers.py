@@ -907,13 +907,17 @@ class TeamSerializer(serializers.ModelSerializer):
             if len(set(required_questions) - set(a['question'] for a in answers)) > 0:
                 raise serializers.ValidationError("Answer to required question is missing")
 
-        uniqueness_qs = Team.objects.filter(
-            tournament=self.context['tournament'],
-            reference=data.get('reference'),
-            institution=data.get('institution'),
-        ).exclude(id=getattr(self.instance, 'id', None))
-        if uniqueness_qs.exists() and not self.partial:
-            raise serializers.ValidationError("Team with same reference and institution exists in the tournament")
+        team = self.instance if self.instance is not None else Team()
+        institution = data.get('institution', team.institution)
+        # Full writes also check explicit references for unaffiliated teams.
+        if institution is not None or (not self.partial and 'reference' in data):
+            duplicates = Team.objects.all_with_unconfirmed.filter(
+                tournament=self.context['tournament'],
+                reference=data.get('reference', team.reference),
+                institution=institution,
+            ).exclude(pk=team.pk)
+            if duplicates.exists():
+                raise serializers.ValidationError("Team with same reference and institution exists in the tournament")
 
         return super().validate(data)
 

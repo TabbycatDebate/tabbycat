@@ -15,7 +15,7 @@ from adjallocation.models import PreformedPanel
 from availability.models import RoundAvailability
 from checkins.models import Event, PersonIdentifier
 from draw.models import TeamSideAllocation
-from participants.models import Adjudicator, Speaker, Team
+from participants.models import Adjudicator, RegistrationStatus, Speaker, Team
 from results.models import BallotSubmission, SpeakerScore
 from tournaments.models import Round, Tournament
 from users.models import UserPermission
@@ -343,6 +343,33 @@ class TeamViewsetTests(CompletedTournamentTestMixin, APITestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(team.speaker_set.count(), speakers + 1)
+
+    def test_update_rejects_duplicate_team_reference(self):
+        self.client.login(username="admin", password="admin")
+        team = self.tournament.team_set.filter(institution__isnull=False).first()
+        duplicate = self.tournament.team_set.create(institution=team.institution, reference="Duplicate")
+        url = self.reverse_url('api-team-detail', pk=team.pk)
+
+        for update in (self.client.patch, self.client.post):
+            with self.subTest(method=update.__name__):
+                response = update(url, {'reference': duplicate.reference})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('non_field_errors', response.data)
+                self.assertEqual(Team.objects.get(pk=team.pk).reference, team.reference)
+
+    def test_create_rejects_duplicate_blank_reference_of_unconfirmed_team(self):
+        self.client.login(username="admin", password="admin")
+        institution = self.tournament.team_set.filter(institution__isnull=False).first().institution
+        self.tournament.team_set.create(
+            institution=institution, registration_status=RegistrationStatus.UNCONFIRMED,
+        )
+
+        response = self.client.post(self.reverse_url('api-team-list'), {
+            'institution': reverse('api-global-institution-detail', kwargs={'pk': institution.pk}),
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('non_field_errors', response.data)
 
 
 class SpeakerCategoryViewsetTests(CompletedTournamentTestMixin, APITestCase):
