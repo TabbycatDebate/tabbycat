@@ -13,11 +13,11 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.utils.translation import gettext_lazy as _
 
-from .csv_model_forms import CSVReferenceField
-from .csv_row_forms import CachedInstitutionField, CSVTeamForm
-from .csv_types import CSV_TYPES, guess_file_type
-from .csv_typing import CSVRow, CSVSource
+from .model_forms import CSVReferenceField
 from .references import ImportReferences
+from .row_forms import CachedInstitutionField, CSVTeamForm
+from .types import CSV_TYPES, guess_file_type
+from .typing import CSVRow, CSVSource
 
 
 # Bound session storage and the number of controls rendered in a preview.

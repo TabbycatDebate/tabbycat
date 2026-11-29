@@ -10,10 +10,10 @@ from django.db import DataError, IntegrityError
 from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 
-from .csv_base_types import DependencyBlockedError, DependencyPendingError
-from .csv_types import CSV_TYPES
-from .csv_typing import CSVChoice, CSVExecutionDraft, CSVResultRow, CSVRow, ReferenceToken, RowData, RowStatus, TeamCandidate
+from .base_types import DependencyBlockedError, DependencyPendingError
 from .references import ImportReferences
+from .types import CSV_TYPES
+from .typing import CSVChoice, CSVImportState, CSVResultRow, CSVRow, ReferenceToken, RowData, RowStatus, TeamCandidate
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -75,10 +75,10 @@ class CSVImportContext:
             for index, row in enumerate(self.rows)]
 
 
-def process_csv_row(tournament: Tournament, user: AbstractBaseUser, draft: CSVExecutionDraft, row: CSVResultRow) -> None:
+def process_csv_row(tournament: Tournament, user: AbstractBaseUser, state: CSVImportState, row: CSVResultRow) -> None:
     kind = CSV_TYPES[row['kind']]
     references = ImportReferences(tournament)
-    references.configure(draft['rows'], results=True)
+    references.configure(state['rows'], results=True)
     data = row['data']
     parent_indices = kind.preview_dependencies(data)
     deferred = set(kind.deferred_fields) if row['status'] == 'pending' else set()
@@ -86,7 +86,7 @@ def process_csv_row(tournament: Tournament, user: AbstractBaseUser, draft: CSVEx
         primary = {name: value for name, value in data.items() if name not in deferred}
         parent_indices = kind.preview_dependencies(primary)
     for index in parent_indices:
-        parent = draft['rows'][index]
+        parent = state['rows'][index]
         if parent['status'] == 'pending':
             raise DependencyPendingError(_('Import the referenced rows first.'))
         if parent['status'] not in ('imported', 'created'):
@@ -103,7 +103,7 @@ def process_csv_row(tournament: Tournament, user: AbstractBaseUser, draft: CSVEx
             return
         options['instance'] = instance
     form = kind.form_class(tournament, data=data, references=references,
-        team_choices=draft['team_choices'], **options)
+        team_choices=state['team_choices'], **options)
     if not form.is_valid():
         errors = '; '.join(
             f'{form.fields[field].label or field if field in form.fields else field}: {message}'
@@ -113,7 +113,7 @@ def process_csv_row(tournament: Tournament, user: AbstractBaseUser, draft: CSVEx
         row.update(status='failed', errors=errors)
         return
     try:
-        dependencies = kind.dependencies(tournament, data, draft['rows'], references=references)
+        dependencies = kind.dependencies(tournament, data, state['rows'], references=references)
     except DependencyBlockedError as error:
         row.update(status='blocked', errors=str(error))
         return

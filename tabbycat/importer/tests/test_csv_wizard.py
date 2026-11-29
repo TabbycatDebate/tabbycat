@@ -8,13 +8,13 @@ from django.db import connection, IntegrityError
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from importer.csv_base_types import DependencyPendingError
-from importer.csv_forms import CSV_MAX_FILE_SIZE, CSV_MAX_FILES, CSV_MAX_ROWS, CSVPreviewFormSet, CSVTeamForm, CSVTypesForm, CSVUploadForm
-from importer.csv_pipeline import CSVImportContext, process_csv_row
-from importer.csv_row_forms import CSVSpeakerForm
-from importer.csv_types import CSV_TYPES, guess_file_type, register_csv_type, SpeakerCSVType
+from importer.csv.base_types import DependencyPendingError
+from importer.csv.forms import CSV_MAX_FILE_SIZE, CSV_MAX_FILES, CSV_MAX_ROWS, CSVPreviewFormSet, CSVTeamForm, CSVTypesForm, CSVUploadForm
+from importer.csv.pipeline import CSVImportContext, process_csv_row
+from importer.csv.references import ImportReferences
+from importer.csv.row_forms import CSVSpeakerForm
+from importer.csv.types import CSV_TYPES, guess_file_type, register_csv_type, SpeakerCSVType
 from importer.models import CSVImportRun
-from importer.references import ImportReferences
 from participants.models import Institution, Speaker, Team
 from tournaments.models import Round, Tournament
 from users.models import Group
@@ -80,6 +80,11 @@ class CSVWizardTests(TestCase):
     def test_wizard_creates_team_with_speaker_and_does_not_repeat(self):
         self.preview()
         url = self.finish([self.row()])
+        run = CSVImportRun.objects.get()
+        self.assertIsInstance(run.pk, int)
+        self.assertEqual(url, reverse_tournament('importer-csv-results', self.tournament, kwargs={'run_id': run.pk}))
+        self.assertRedirects(self.step('confirm', {'confirm-confirm': 'on'}), url)
+        self.assertEqual(CSVImportRun.objects.count(), 1)
         self.assertEqual(self.client.get(url).status_code, 200)
         self.assertFalse(Team.objects.exists())
         result = self.client.post(url, {'row': 0})
@@ -96,6 +101,26 @@ class CSVWizardTests(TestCase):
         self.assertEqual(Team.objects.count(), 1)
         self.assertEqual(Speaker.objects.count(), 1)
         self.assertEqual(self.client.get(url.replace('results/', 'errors/')).status_code, 200)
+
+    def test_legacy_results_links_redirect_to_numerical_run(self):
+        self.preview()
+        url = self.finish([self.row()])
+        legacy_results = self.url + 'results/'
+        self.assertRedirects(self.client.get(legacy_results), url)
+        self.assertRedirects(self.client.get(self.url + 'errors/'), url.replace('results/', 'errors/'))
+        response = self.client.post(legacy_results, {'row': 0}, follow=True)
+        self.assertEqual(response.redirect_chain, [(url, 307)])
+        self.assertEqual(response.json()['status'], 'imported')
+
+    def test_legacy_session_results_receive_a_numerical_run(self):
+        self.upload()
+        session = self.client.session
+        session[self.prefix.replace('csv_', 'csv_import_', 1)].update(started=True, rows=[], team_choices=[])
+        session.save()
+        response = self.client.get(self.url + 'results/')
+        run = CSVImportRun.objects.get()
+        self.assertRedirects(response, reverse_tournament('importer-csv-results', self.tournament, kwargs={'run_id': run.pk}))
+        self.assertEqual(run.state, {'rows': [], 'team_choices': []})
 
     def test_row_and_progress_commit_together(self):
         self.preview()
@@ -155,7 +180,7 @@ class CSVWizardTests(TestCase):
     def test_registration_rolls_back_if_speaker_setup_fails(self):
         form = CSVTeamForm(self.tournament, data=self.row(), slots=1)
         self.assertTrue(form.is_valid(), form.errors)
-        with patch('importer.csv_types.populate_url_keys', side_effect=ValidationError('failure')):
+        with patch('importer.csv.types.populate_url_keys', side_effect=ValidationError('failure')):
             with self.assertRaises(ValidationError):
                 CSV_TYPES['team'].save(form, self.user)
         self.assertFalse(Team.objects.exists())
@@ -169,13 +194,17 @@ class CSVWizardTests(TestCase):
         self.assertEqual(Team.objects.count(), 1)
 
     def test_other_user_and_tournament_cannot_use_draft(self):
-        self.upload()
+        self.preview()
         other = Tournament.objects.create(slug='other')
         other.current_round = Round.objects.create(tournament=other, seq=1, name='Round 1', abbreviation='R1')
         other.save()
         self.assertEqual(self.client.get(self.url.replace(self.tournament.slug, other.slug)).status_code, 404)
+        results_url = self.finish([self.row()])
+        self.assertEqual(self.client.get(results_url.replace(self.tournament.slug, other.slug)).status_code, 404)
         self.client.force_login(get_user_model().objects.create_superuser('other', 'other@example.com', 'password'))
         self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(self.url + 'results/').status_code, 404)
+        self.assertEqual(self.client.get(results_url).status_code, 404)
 
     def test_import_endpoints_require_admin(self):
         self.client.force_login(get_user_model().objects.create_user('ordinary', password='password'))
@@ -436,7 +465,7 @@ class CSVWizardTests(TestCase):
         self.separate_speaker_preview(existing=True)
         url = self.finish([{'name': 'Bob', 'team': 'new', 'team_name': 'A',
             'institution': self.institution.pk, 'use_institution_prefix': 'False'}])
-        with patch('importer.csv_types.populate_url_keys', side_effect=ValidationError('failure')):
+        with patch('importer.csv.types.populate_url_keys', side_effect=ValidationError('failure')):
             self.assertEqual(self.client.post(url, {'row': 0}).json()['status'], 'failed')
         self.assertFalse(Team.objects.exists())
         self.assertFalse(Speaker.objects.exists())
@@ -585,7 +614,7 @@ class CSVWizardTests(TestCase):
     def test_pending_dependency_response_does_not_expose_exception(self):
         self.preview()
         url = self.finish([self.row()])
-        with patch('importer.csv_views.process_csv_row', side_effect=DependencyPendingError('private exception detail')):
+        with patch('importer.csv.views.process_csv_row', side_effect=DependencyPendingError('private exception detail')):
             response = self.client.post(url, {'row': 0})
         self.assertEqual(response.status_code, 409)
         self.assertTrue(response.json()['error'])

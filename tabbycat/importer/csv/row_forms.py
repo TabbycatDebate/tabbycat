@@ -4,13 +4,13 @@ from django import forms
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.translation import gettext_lazy as _
 
+from importer.forms import BaseTournamentObjectDetailsForm
+from importer.participant_services import team_reference
 from participants.models import Institution, Speaker, Team
 
-from .csv_model_forms import CSVReferenceField
-from .forms import BaseTournamentObjectDetailsForm
-from .importers.base import convert_bool
-from .participant_services import team_reference
+from .model_forms import CSVReferenceField
 from .references import ImportReferences, reference_value
+from .values import convert_bool
 
 
 class CachedInstitutionField(forms.ModelChoiceField):

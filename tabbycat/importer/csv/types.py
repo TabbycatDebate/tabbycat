@@ -14,26 +14,26 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from actionlog.models import ActionLogEntry
 from checkins.models import PersonIdentifier
+from importer.importers.lookups import TournamentDataLookups
+from importer.participant_services import initialize_teams
 from participants.models import Speaker, Team
 from participants.utils import populate_code_names
 from privateurls.utils import populate_url_keys
 from tournaments.models import Tournament
 from users.permissions import Permission
 
-from .csv_base_types import CSVObjectType, DependencyBlockedError, reference_dependencies
-from .csv_model_types import model_csv_types
-from .csv_row_forms import CSVSpeakerForm, CSVTeamForm
-from .csv_typing import AdditionalObject, CSVResultRow, CSVRow, CSVSource, DisplayLabel, DuplicateKey, ExecutionDependencies, FormOptions, PreviewSummary, RowData, SerializedRowData
-from .importers.base import convert_bool
-from .importers.lookups import TournamentDataLookups
-from .participant_services import initialize_teams
+from .base_types import CSVObjectType, DependencyBlockedError, reference_dependencies
+from .model_types import model_csv_types
 from .references import reference_value
+from .row_forms import CSVSpeakerForm, CSVTeamForm
+from .typing import AdditionalObject, CSVResultRow, CSVRow, CSVSource, DisplayLabel, DuplicateKey, ExecutionDependencies, FormOptions, PreviewSummary, RowData, SerializedRowData
+from .values import convert_bool
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
     from django.http import QueryDict
 
-    from .csv_pipeline import CSVImportContext
+    from .pipeline import CSVImportContext
     from .references import ImportReferences
 
 

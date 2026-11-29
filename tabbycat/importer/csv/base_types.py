@@ -11,7 +11,7 @@ from django.forms import BaseForm
 
 from users.permissions import Permission
 
-from .csv_typing import AdditionalObject, CSVResultRow, CSVRow, CSVSource, DisplayLabel, DuplicateKey, ExecutionDependencies, FormOptions, PreviewSummary, RowData, SerializedRowData
+from .typing import AdditionalObject, CSVResultRow, CSVRow, CSVSource, DisplayLabel, DuplicateKey, ExecutionDependencies, FormOptions, PreviewSummary, RowData, SerializedRowData
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
     from tournaments.models import Tournament
 
-    from .csv_pipeline import CSVImportContext
+    from .pipeline import CSVImportContext
     from .references import ImportReferences
 
 

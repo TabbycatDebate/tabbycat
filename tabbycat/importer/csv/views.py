@@ -5,7 +5,7 @@ import uuid
 
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse, QueryDict
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
@@ -13,19 +13,20 @@ from django.views.generic import FormView, TemplateView, View
 from formtools.wizard.storage.session import SessionStorage
 from formtools.wizard.views import SessionWizardView
 
+from importer.models import CSVImportRun
 from tournaments.mixins import TournamentMixin
 from users.permissions import get_tournament_permissions
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin, TabbycatPageTitlesMixin
 
-from .csv_base_types import DependencyPendingError
-from .csv_forms import (CSV_MAX_FILE_SIZE_MIB, CSV_MAX_FILES, CSV_MAX_ROWS,
+from .base_types import DependencyPendingError
+from .forms import (CSV_MAX_FILE_SIZE_MIB, CSV_MAX_FILES, CSV_MAX_ROWS,
                         CSVConfirmForm, CSVMappingForm, CSVPreviewFormSet,
                         CSVTypesForm, CSVUploadForm, mapped_rows)
-from .csv_pipeline import CSVImportContext, process_csv_row
-from .csv_state import invalidate_file_previews, update_wizard_files
-from .csv_types import CSV_TYPES
-from .models import CSVImportRun
+from .pipeline import CSVImportContext, process_csv_row
+from .state import invalidate_file_previews, update_wizard_files
+from .types import CSV_TYPES
+from .typing import CSVImportState, CSVResultRow
 
 
 CSV_STEP_TITLES = {
@@ -60,32 +61,35 @@ class CSVAccessMixin(AdministratorMixin, TournamentMixin, TabbycatPageTitlesMixi
             return _('This row requires permission to %(permissions)s.') % {'permissions': ', '.join(missing)}
 
     def execution_runs(self):
-        return CSVImportRun.objects.filter(tournament=self.tournament, owner=self.request.user,
-            pk=self.kwargs['import_id'])
+        return CSVImportRun.objects.filter(tournament=self.tournament, owner=self.request.user)
 
-    def execution_started(self):
-        return self.execution_runs().exists() or self.draft.get('started', False)
+    @cached_property
+    def confirmed_run(self) -> CSVImportRun | None:
+        run = self.execution_runs().filter(draft_id=self.kwargs['draft_id']).first()
+        if run is None:
+            draft = self.draft
+            if draft.get('started'):
+                # Imports confirmed before progress moved out of the session.
+                run = self.confirm_run({'rows': draft['rows'], 'team_choices': draft['team_choices']})
+        return run
 
-    def get_execution_run(self, *, lock=False):
+    def confirm_run(self, state: CSVImportState) -> CSVImportRun:
+        run, _ = CSVImportRun.objects.get_or_create(draft_id=self.kwargs['draft_id'], tournament=self.tournament,
+            owner=self.request.user, defaults={'state': state, 'expires_at': self.request.session.get_expiry_date()})
+        return run
+
+    def get_execution_run(self, *, lock=False) -> CSVImportRun:
         runs = self.execution_runs()
         if lock:
             runs = runs.select_for_update()
-        run = runs.first()
-        if run is None:
-            # Imports confirmed before progress moved out of the session.
-            draft = self.draft
-            if not draft.get('started'):
-                raise Http404
-            run, unused = runs.get_or_create(tournament=self.tournament, owner=self.request.user, pk=self.kwargs['import_id'],
-                defaults={'state': {'rows': draft['rows'], 'team_choices': draft['team_choices']},
-                    'expires_at': self.request.session.get_expiry_date()})
+        run = get_object_or_404(runs, pk=self.kwargs['run_id'])
         if run.expires_at <= timezone.now():
             raise Http404(_('This import has expired. Upload the CSV files again.'))
         return run
 
     @property
     def draft_key(self):
-        return 'csv_import_' + str(self.kwargs['import_id'])
+        return 'csv_import_' + str(self.kwargs['draft_id'])
 
     @property
     def draft(self):
@@ -95,7 +99,10 @@ class CSVAccessMixin(AdministratorMixin, TournamentMixin, TabbycatPageTitlesMixi
         return draft
 
     def draft_url(self, name):
-        return reverse_tournament(name, self.tournament, kwargs={'import_id': self.kwargs['import_id']})
+        return reverse_tournament(name, self.tournament, kwargs={'draft_id': self.kwargs['draft_id']})
+
+    def run_url(self, run, name='importer-csv-results'):
+        return reverse_tournament(name, self.tournament, kwargs={'run_id': run.pk})
 
 
 class CSVUploadView(CSVAccessMixin, FormView):
@@ -103,18 +110,18 @@ class CSVUploadView(CSVAccessMixin, FormView):
     form_class = CSVUploadForm
 
     def get(self, request, *args, **kwargs):
-        if 'import_id' in kwargs and self.execution_started():
-            return redirect(self.draft_url('importer-csv-results'))
+        if 'draft_id' in kwargs and (run := self.confirmed_run):
+            return redirect(self.run_url(run))
         return super().get(request, *args, **kwargs)
 
     def post(self, request, *args, **kwargs):
-        if 'import_id' in kwargs and self.execution_started():
-            return redirect(self.draft_url('importer-csv-results'))
+        if 'draft_id' in kwargs and (run := self.confirmed_run):
+            return redirect(self.run_url(run))
         return super().post(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        if 'import_id' in self.kwargs:
+        if 'draft_id' in self.kwargs:
             draft = self.draft
             for source in draft['files']:
                 source.setdefault('id', str(uuid.uuid4()))
@@ -137,21 +144,21 @@ class CSVUploadView(CSVAccessMixin, FormView):
         return context
 
     def form_valid(self, form):
-        if 'import_id' in self.kwargs:
+        if 'draft_id' in self.kwargs:
             draft = self.draft
-            storage = SessionStorage('csv_' + str(self.kwargs['import_id']), self.request)
+            storage = SessionStorage('csv_' + str(self.kwargs['draft_id']), self.request)
             update_wizard_files(storage, draft['files'], form.cleaned_data['parsed'])
             draft['files'] = form.cleaned_data['parsed']
             draft['format_options'] = {key: form.cleaned_data[key] for key in ('encoding', 'delimiter', 'header_row')}
             self.request.session[self.draft_key] = draft
             return redirect(self.draft_url('importer-csv-wizard'))
-        import_id = uuid.uuid4()
-        self.request.session['csv_import_' + str(import_id)] = {
+        draft_id = uuid.uuid4()
+        self.request.session['csv_import_' + str(draft_id)] = {
             'tournament': self.tournament.pk, 'user': self.request.user.pk,
             'files': form.cleaned_data['parsed'],
             'format_options': {key: form.cleaned_data[key] for key in ('encoding', 'delimiter', 'header_row')},
         }
-        return redirect(reverse_tournament('importer-csv-wizard', self.tournament, kwargs={'import_id': import_id}))
+        return redirect(reverse_tournament('importer-csv-wizard', self.tournament, kwargs={'draft_id': draft_id}))
 
 
 class CSVTemplateView(CSVAccessMixin, View):
@@ -178,11 +185,11 @@ class CSVWizardView(CSVAccessMixin, SessionWizardView):
         return _('%(title)s — %(step)s') % {'title': self.page_title, 'step': self.step_titles[self.steps.current]}
 
     def get_prefix(self, request, *args, **kwargs):
-        return 'csv_' + str(self.kwargs['import_id'])
+        return 'csv_' + str(self.kwargs['draft_id'])
 
     def get(self, request, *args, **kwargs):
-        if self.execution_started():
-            return redirect(self.draft_url('importer-csv-results'))
+        if run := self.confirmed_run:
+            return redirect(self.run_url(run))
         if self.storage.current_step not in self.get_form_list():
             self.storage.current_step = self.steps.first
         if self.steps.current != 'types' and not self.get_cleaned_data_for_step('types'):
@@ -190,8 +197,8 @@ class CSVWizardView(CSVAccessMixin, SessionWizardView):
         return self.render(self.get_form(data=self.storage.get_step_data(self.steps.current)))
 
     def post(self, *args, **kwargs):
-        if self.execution_started():
-            return redirect(self.draft_url('importer-csv-results'))
+        if run := self.confirmed_run:
+            return redirect(self.run_url(run))
         if self.request.POST.get('wizard_goto_step') == 'upload':
             return self.render_goto_step('upload')
         posted_step = self.request.POST.get(f'{self.prefix}-current_step')
@@ -439,22 +446,30 @@ class CSVWizardView(CSVAccessMixin, SessionWizardView):
         return data
 
     def done(self, form_list, form_dict, **kwargs):
-        results = []
+        results: list[CSVResultRow] = []
         for source, form in zip(self.source_rows(), form_dict['preview'].forms):
             data = form.cleaned_data.copy()
             skipped = data.pop('DELETE', False)
             kind = CSV_TYPES[source['kind']]
-            if not skipped:
-                data = kind.serialize(data)
             results.append({'file': source['file'], 'line': source['line'],
-                'display_name': kind.preview_summary(form)['name'],
-                'kind': source['kind'], 'status': 'skipped' if skipped else 'pending', 'data': {} if skipped else data, 'errors': ''})
+                'display_name': str(kind.preview_summary(form)['name']), 'kind': source['kind'],
+                'status': 'skipped' if skipped else 'pending', 'data': {} if skipped else kind.serialize(data), 'errors': ''})
         CSVImportRun.objects.filter(expires_at__lte=timezone.now()).delete()
-        CSVImportRun.objects.get_or_create(pk=self.kwargs['import_id'], tournament=self.tournament, owner=self.request.user,
-            defaults={'state': {'rows': results, 'team_choices': self.csv_context.team_options[0]},
-                'expires_at': self.request.session.get_expiry_date()})
+        run = self.confirm_run({'rows': results, 'team_choices': [[str(token), str(label)] for token, label in self.csv_context.team_options[0]]})
         self.request.session.pop(self.draft_key, None)
-        return redirect(self.draft_url('importer-csv-results'))
+        return redirect(self.run_url(run))
+
+
+class CSVLegacyRunView(CSVAccessMixin, View):
+    destination = 'importer-csv-results'
+
+    def get(self, request, *args, **kwargs):
+        run = self.confirmed_run
+        if run is None:
+            raise Http404
+        return redirect(self.run_url(run, self.destination), preserve_request=request.method == 'POST')
+
+    post = get
 
 
 class CSVResultsView(CSVAccessMixin, TemplateView):
@@ -480,25 +495,25 @@ class CSVResultsView(CSVAccessMixin, TemplateView):
     @transaction.atomic
     def post(self, request, *args, **kwargs):
         run = self.get_execution_run(lock=True)
-        draft = run.state
+        state = run.state
         try:
             index = int(request.POST['row'])
             if index < 0:
                 raise ValueError
-            row = draft['rows'][index]
+            row = state['rows'][index]
         except (KeyError, ValueError, IndexError):
             return JsonResponse({'error': _('Invalid import row.')}, status=400)
         if row['status'] in ('pending', 'created') and request.POST.get('status', row['status']) == row['status']:
             if error := self.permission_error(CSV_TYPES[row['kind']], row['data']):
                 return JsonResponse({'error': error}, status=403)
             try:
-                process_csv_row(self.tournament, request.user, draft, row)
+                process_csv_row(self.tournament, request.user, state, row)
             except DependencyPendingError:
                 return JsonResponse({'error': _('Import the referenced rows first.')}, status=409)
-            if all(result['status'] not in ('pending', 'created') for result in draft['rows']):
-                for result in draft['rows']:
+            if all(result['status'] not in ('pending', 'created') for result in state['rows']):
+                for result in state['rows']:
                     result['data'] = {}
-                draft['team_choices'] = []
+                state['team_choices'] = []
             run.save(update_fields=['state'])
         labels = {'pending': _('Pending'), 'imported': _('Imported'), 'skipped': _('Skipped'), 'created': _('Created — linking references'),
             'failed': _('Failed'), 'blocked': _('Blocked')}

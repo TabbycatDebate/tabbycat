@@ -16,10 +16,10 @@ from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedbackQ
 from availability.models import RoundAvailability
 from draw.models import TeamSideAllocation
 from draw.types import DebateSide
-from importer.csv_forms import CSVMappingForm, CSVPreviewFormSet
-from importer.csv_pipeline import CSVImportContext
-from importer.csv_state import remap_step_data
-from importer.csv_types import CSV_TYPES, guess_file_type
+from importer.csv.forms import CSVMappingForm, CSVPreviewFormSet
+from importer.csv.pipeline import CSVImportContext
+from importer.csv.state import remap_step_data
+from importer.csv.types import CSV_TYPES, guess_file_type
 from importer.importers import importer_registry
 from motions.models import RoundMotion
 from participants.models import Adjudicator, Institution, Speaker, Team

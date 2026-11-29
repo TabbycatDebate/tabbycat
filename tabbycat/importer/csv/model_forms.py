@@ -9,11 +9,11 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from .csv_values import convert_bool
 from .references import ImportReferences, reference_value
+from .values import convert_bool
 
 if TYPE_CHECKING:
-    from .csv_model_types import ModelCSVType
+    from .model_types import ModelCSVType
 
 
 class CSVReferenceField(forms.Field):

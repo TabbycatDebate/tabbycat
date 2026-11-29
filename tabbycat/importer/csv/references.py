@@ -12,9 +12,9 @@ from django.utils.translation import gettext_lazy as _
 
 from participants.models import Institution, Speaker, Team
 
-from .csv_models import CSV_MODELS, csv_queryset, IMPLICIT_REFERENCE_TYPES, NAME_FIELDS
-from .csv_typing import CSVChoice, CSVResultRow, CSVRow, DisplayLabel, ReferenceToken
-from .csv_values import convert_bool
+from .reference_models import CSV_MODELS, csv_queryset, IMPLICIT_REFERENCE_TYPES, NAME_FIELDS
+from .typing import CSVChoice, CSVResultRow, CSVRow, DisplayLabel, ReferenceToken
+from .values import convert_bool
 
 if TYPE_CHECKING:
     from tournaments.models import Tournament

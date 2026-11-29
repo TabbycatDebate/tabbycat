@@ -21,25 +21,25 @@ from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback
 from availability.models import RoundAvailability
 from checkins.models import PersonIdentifier, VenueIdentifier
 from draw.types import DebateSide
+from importer.importers.lookups import TournamentDataLookups
 from motions.models import RoundMotion
 from participants.utils import populate_code_names
 from privateurls.utils import populate_url_keys
 from users.permissions import Permission
 
-from .csv_base_types import CSVObjectType, reference_dependencies
-from .csv_model_forms import boolean_field, CSVModelForm
-from .csv_models import CSV_MODELS, IMPLICIT_REFERENCE_TYPES
-from .csv_typing import CSVRow, CSVSource, DisplayLabel, DuplicateKey, FormOptions, PreviewSummary, RowData, SerializedRowData
-from .csv_values import convert_bool
-from .importers.lookups import TournamentDataLookups
+from .base_types import CSVObjectType, reference_dependencies
+from .model_forms import boolean_field, CSVModelForm
+from .reference_models import CSV_MODELS, IMPLICIT_REFERENCE_TYPES
 from .references import reference_value
+from .typing import CSVRow, CSVSource, DisplayLabel, DuplicateKey, FormOptions, PreviewSummary, RowData, SerializedRowData
+from .values import convert_bool
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
 
     from tournaments.models import Round
 
-    from .csv_pipeline import CSVImportContext
+    from .pipeline import CSVImportContext
 
 
 @dataclass(frozen=True)
