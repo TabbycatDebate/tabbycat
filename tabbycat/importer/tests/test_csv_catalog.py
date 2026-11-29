@@ -65,14 +65,17 @@ class CSVCatalogTests(TestCase):
     def post(self, step, data):
         return self.client.post(self.url, {f'{self.prefix}-current_step': step, **data})
 
-    def submit_preview(self, form):
+    def preview_data(self, form):
         values = {'preview-TOTAL_FORMS': len(form.forms), 'preview-INITIAL_FORMS': len(form.forms)}
         for row in form.forms:
             for field in row:
                 value = field.value()
                 if value is not None:
                     values[field.html_name] = value
-        response = self.post('preview', values)
+        return values
+
+    def submit_preview(self, form):
+        response = self.post('preview', self.preview_data(form))
         self.assertEqual(response.context['wizard']['steps'].current, 'confirm', response.context['wizard']['form'].errors)
 
     def execute(self, form):
@@ -233,6 +236,29 @@ class CSVCatalogTests(TestCase):
         self.assertEqual(response.context['wizard']['steps'].current, 'preview')
         self.assertIn('linked row is skipped', str(response.context['wizard']['form'].forms[0].errors))
 
+    def test_removed_round_file_keeps_optional_reference_selected_until_corrected(self):
+        form = self.prepare([
+            ('motions', ['reference', 'text', 'rounds'], [['M', 'Motion', 'R1']]),
+            ('rounds', ['name', 'abbreviation', 'stage', 'draw_type'], [['Round One', 'R1', 'preliminary', 'random']]),
+        ])
+        response = self.post('preview', {**self.preview_data(form), 'wizard_goto_step': 'upload'})
+        upload_url = response.url
+        retained = self.client.get(upload_url).context['csv_vue_data']['retained_files']
+        self.assertRedirects(self.client.post(upload_url, {'retained_files': [retained[0]['id']],
+            'encoding': 'utf-8-sig', 'delimiter': ',', 'header_row': 1}), self.url)
+        response = self.post('types', {'types-file_0': 'motion'})
+        mapping = response.context['wizard']['form']
+        response = self.post('mapping', {field.html_name: field.value() for field in mapping})
+        self.assertContains(response, '<option value="removed" selected>Unavailable reference</option>')
+        preview = response.context['wizard']['form']
+        self.assertIn('rounds', preview.forms[0].errors)
+        response = self.post('preview', self.preview_data(preview))
+        self.assertEqual(response.context['wizard']['steps'].current, 'preview')
+        values = self.preview_data(response.context['wizard']['form'])
+        del values['preview-0-rounds']
+        response = self.post('preview', values)
+        self.assertEqual(response.context['wizard']['steps'].current, 'confirm')
+
     def test_other_tournament_round_cannot_be_selected_by_id(self):
         other = Tournament.objects.create(slug='unrelated')
         other_round = Round.objects.create(tournament=other, seq=1, name='Other round', abbreviation='OTHER')
@@ -302,6 +328,20 @@ class CSVCatalogTests(TestCase):
             data={'name': 'Judge', 'adj_conflicts': ['row:0']})
         self.assertFalse(form.is_valid())
         self.assertIn('adj_conflicts', form.errors)
+
+    def test_deleted_adjudicator_is_reported_while_resuming_conflict_import(self):
+        form = self.prepare([('adjudicators', ['name', 'adj_conflicts'], [['Judge One', 'Judge Two'], ['Judge Two', '']])])
+        self.submit_preview(form)
+        response = self.post('confirm', {'confirm-confirm': 'on'})
+        url = response.url
+        self.assertEqual(self.client.post(url, {'row': 0}).json()['status'], 'created')
+        self.assertEqual(self.client.post(url, {'row': 1}).json()['status'], 'imported')
+        Adjudicator.objects.get(name='Judge One').delete()
+
+        response = self.client.post(url, {'row': 0, 'status': 'created'})
+        self.assertEqual(response.json()['status'], 'failed')
+        self.assertIn('no longer exists', response.json()['errors'])
+        self.assertEqual([row['status'] for row in self.client.get(url).context['rows']], ['failed', 'imported'])
 
     def test_file_changes_remap_references_without_changing_literal_text(self):
         sources = [{'id': name, 'rows': [{'line': 2}]} for name in ('removed', 'motion', 'round')]

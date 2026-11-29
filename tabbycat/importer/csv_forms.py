@@ -13,7 +13,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.utils.translation import gettext_lazy as _
 
-from .csv_row_forms import CSVTeamForm
+from .csv_model_forms import CSVReferenceField
+from .csv_row_forms import CachedInstitutionField, CSVTeamForm
 from .csv_types import CSV_TYPES, guess_file_type
 from .csv_typing import CSVRow, CSVSource
 from .references import ImportReferences
@@ -218,6 +219,15 @@ class CSVPreviewFormSet(forms.BaseFormSet):
         for form in self.forms:
             form.fields['DELETE'].label = _('Skip')
             form.fields['DELETE'].widget.attrs['aria-label'] = _('Skip this row')
+            # Keep unavailable selections visible so resubmitting cannot silently clear them.
+            if self.is_bound:
+                for field in form:
+                    if not isinstance(field.field, (CSVReferenceField, CachedInstitutionField)) or not (value := field.value()):
+                        continue
+                    values = value if isinstance(value, (list, tuple)) else [value]
+                    choices = field.field.widget.choices
+                    available = {str(token) for token, _ in choices}
+                    choices.extend((token, _('Unavailable reference')) for token in dict.fromkeys(values) if str(token) not in available)
 
     def clean(self):
         super().clean()

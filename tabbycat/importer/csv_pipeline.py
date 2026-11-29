@@ -97,7 +97,11 @@ def process_csv_row(tournament: Tournament, user: AbstractBaseUser, draft: CSVEx
             return
     options = kind.form_options(data)
     if row['status'] == 'created':
-        options['instance'] = references.objects(kind.key).get(row['object_id'])
+        instance = references.objects(kind.key).get(row['object_id'])
+        if instance is None:
+            row.update(status='failed', errors=str(_('The imported object no longer exists. Its remaining references could not be saved.')))
+            return
+        options['instance'] = instance
     form = kind.form_class(tournament, data=data, references=references,
         team_choices=draft['team_choices'], **options)
     if not form.is_valid():
