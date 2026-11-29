@@ -119,11 +119,11 @@
 
           <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
             {% if user.is_authenticated %}
-              <a href="{% url 'accounts:dashboard' %}" class="tc-btn tc-btn-primary py-2 px-4 font-weight-bold">
+              <a href="{{ client_portal_url }}" class="tc-btn tc-btn-primary py-2 px-4 font-weight-bold">
                 <i data-feather="grid"></i> Go to Organization Portal
               </a>
               {% if user.is_staff or user.is_superuser %}
-                <a href="{% url 'superadmin:dashboard' %}" class="tc-btn tc-btn-outline py-2 px-3 font-weight-bold">
+                <a href="{{ admin_portal_url }}" class="tc-btn tc-btn-outline py-2 px-3 font-weight-bold">
                   <i data-feather="shield"></i> SuperAdmin Console
                 </a>
               {% endif %}

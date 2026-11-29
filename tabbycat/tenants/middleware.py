@@ -26,6 +26,7 @@ class TenantMiddleware:
 
         request.tenant = None
         request.is_platform_admin = False
+        request.is_client_portal = False
 
         if host in base_domains or host in ('localhost', '127.0.0.1', '0.0.0.0', 'testserver'):
             # Landing page / base domain — no tenant
@@ -53,6 +54,16 @@ class TenantMiddleware:
             if bare in base_domains or bare == 'localhost':
                 # Platform Admin
                 request.is_platform_admin = True
+            else:
+                try:
+                    request.tenant = Tenant.objects.get(custom_domain=host, is_active=True)
+                except Tenant.DoesNotExist:
+                    raise Http404("Tenant custom domain does not exist or is inactive.")
+        elif host.startswith('client.'):
+            bare = host[7:]
+            if bare in base_domains or bare == 'localhost':
+                # Organizational / Client Portal
+                request.is_client_portal = True
             else:
                 try:
                     request.tenant = Tenant.objects.get(custom_domain=host, is_active=True)

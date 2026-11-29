@@ -19,7 +19,7 @@
       <p class="tc-header-subtitle">Manage personal identity, timezone preferences, and organization access</p>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'accounts:dashboard' %}" class="tc-btn tc-btn-outline tc-btn-sm">
+      <a href="{{ client_portal_url }}" class="tc-btn tc-btn-outline tc-btn-sm">
         <i data-feather="grid"></i> Organization Portal
       </a>
     </div>
@@ -151,7 +151,7 @@
             </div>
             <div class="text-right">
               <span class="tc-badge tc-badge-primary">[[ m.role ]]</span><br>
-              <a href="{% url 'accounts:dashboard' %}" class="small font-weight-bold text-primary">Open Portal ➔</a>
+              <a href="{{ client_portal_url }}" class="small font-weight-bold text-primary">Open Portal ➔</a>
             </div>
           </div>
           <div v-if="memberships.length === 0" class="p-4 text-center text-muted">

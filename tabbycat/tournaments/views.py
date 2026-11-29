@@ -46,6 +46,10 @@ class PublicSiteIndexView(WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConf
         tenant = getattr(request, 'tenant', None)
 
         if is_multi_tenant and not tenant:
+            if getattr(request, 'is_platform_admin', False):
+                return redirect('superadmin:dashboard')
+            if getattr(request, 'is_client_portal', False):
+                return redirect('accounts:dashboard')
             if request.GET.get('redirect', '') == 'false':
                 return super().get(request, *args, **kwargs)
             from landing.views import LandingPageView
@@ -102,6 +106,13 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
 
         kwargs["round"] = t.current_round
         kwargs["tournament_slug"] = t.slug
+        kwargs["page_emoji"] = "⏰"
+        kwargs["page_title"] = _("Overview")
+        if t.current_round:
+            kwargs["page_subtitle"] = _("current round: %(round)s, status: %(status)s") % {
+                "round": t.current_round.name,
+                "status": t.current_round.get_draw_status_display().lower(),
+            }
         kwargs["readthedocs_version"] = settings.READTHEDOCS_VERSION
         kwargs["blank"] = not (t.team_set.exists() or t.adjudicator_set.exists() or t.venue_set.exists())
 

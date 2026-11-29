@@ -142,6 +142,12 @@ class TenantOnboardingSuccessView(LoginRequiredMixin, TemplateView):
 class ClientDashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'accounts/client_dashboard.html'
 
+    def dispatch(self, request, *args, **kwargs):
+        if getattr(settings, 'MULTI_TENANT_MODE', False) and not getattr(request, 'is_client_portal', False):
+            from django.http import Http404
+            raise Http404("Organization portal is only accessible via the client domain.")
+        return super().dispatch(request, *args, **kwargs)
+
     def get_active_tenant(self):
         user = self.request.user
         tenant = getattr(self.request, 'tenant', None)

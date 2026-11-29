@@ -53,9 +53,15 @@
             {% endif %}
           </td>
           <td>
-            <a href="/{{ t.slug }}/" target="_blank" class="btn btn-sm btn-outline-primary">
-              View Tab ↗
-            </a>
+            {% if t.tenant %}
+              <a href="{{ portal_scheme }}://{% if t.tenant.custom_domain %}{{ t.tenant.custom_domain }}{% else %}{{ t.tenant.slug }}.{{ portal_base_domain }}{% endif %}{{ portal_port_suffix }}/{{ t.slug }}/" target="_blank" class="btn btn-sm btn-outline-primary">
+                View Tab ↗
+              </a>
+            {% else %}
+              <a href="{{ portal_scheme }}://{{ portal_base_domain }}{{ portal_port_suffix }}/{{ t.slug }}/" target="_blank" class="btn btn-sm btn-outline-primary">
+                View Tab ↗
+              </a>
+            {% endif %}
           </td>
         </tr>
         {% empty %}

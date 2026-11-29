@@ -67,13 +67,13 @@
         <div class="d-flex align-items-center flex-wrap gap-2 mt-3 mt-lg-0">
           {% if user.is_authenticated %}
             <!-- Portal Button -->
-            <a href="{% url 'accounts:dashboard' %}" class="tc-btn tc-btn-primary tc-btn-sm" style="font-weight: 600;">
+            <a href="{{ client_portal_url }}" class="tc-btn tc-btn-primary tc-btn-sm" style="font-weight: 600;">
               <i data-feather="grid" style="width: 14px; height: 14px;"></i> Organization Portal
             </a>
 
             <!-- SuperAdmin Button for Staff -->
             {% if user.is_superuser or user.is_staff %}
-              <a href="{% url 'superadmin:dashboard' %}" class="tc-btn tc-btn-sm" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 600;">
+              <a href="{{ admin_portal_url }}" class="tc-btn tc-btn-sm" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 600;">
                 <i data-feather="shield" style="width: 14px; height: 14px;"></i> SuperAdmin
               </a>
             {% endif %}
@@ -92,12 +92,12 @@
                 <a class="dropdown-item small py-2" href="{% url 'accounts:profile' %}">
                   <i data-feather="user" style="width: 14px; height: 14px;" class="mr-1"></i> My Profile
                 </a>
-                <a class="dropdown-item small py-2" href="{% url 'accounts:dashboard' %}">
+                <a class="dropdown-item small py-2" href="{{ client_portal_url }}">
                   <i data-feather="briefcase" style="width: 14px; height: 14px;" class="mr-1"></i> Organization Portal
                 </a>
                 {% if user.is_superuser or user.is_staff %}
                   <div class="dropdown-divider"></div>
-                  <a class="dropdown-item small py-2" href="{% url 'superadmin:dashboard' %}">
+                  <a class="dropdown-item small py-2" href="{{ admin_portal_url }}">
                     <i data-feather="grid" style="width: 14px; height: 14px;" class="mr-1"></i> SuperAdmin Console
                   </a>
                   <a class="dropdown-item small py-2" href="{% url 'admin:index' %}" target="_blank">

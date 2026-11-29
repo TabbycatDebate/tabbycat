@@ -633,6 +633,22 @@ body.tc-modern-body {
   border-color: var(--tc-info-border) !important;
 }
 
+/* Tournament Admin Main Content Spacing & Sticky Footer */
+body.tc-modern-body {
+  min-height: 100vh;
+  margin-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+}
+
+body.tc-modern-body > .container-fluid:first-of-type {
+  flex: 1 0 auto;
+}
+
+.tc-modern-body main.main {
+  padding: 1.5rem 1.75rem 2.5rem !important;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
   .tc-layout { flex-direction: column; }

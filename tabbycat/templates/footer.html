@@ -1,8 +1,8 @@
 {% load debate_tags static i18n cache %}
 {% get_current_language as LANGUAGE_CODE %}
 
-<footer class="border-top mt-5" style="background: #0f172a; color: #94a3b8; font-size: 0.825rem; letter-spacing: -0.01em;">
-  <div class="container py-5" style="max-width: 1240px;">
+<footer class="border-top mb-0 pb-0" style="background: #0f172a; color: #94a3b8; font-size: 0.825rem; letter-spacing: -0.01em;">
+  <div class="container pt-4 pb-2" style="max-width: 1240px;">
     <div class="row g-4 mb-4">
       
       <!-- Col 1: Platform & Fork Information -->
@@ -30,7 +30,7 @@
           <li><a href="{% url 'landing:features' %}" class="text-muted text-decoration-none">Features</a></li>
           <li><a href="{% url 'landing:pricing' %}" class="text-muted text-decoration-none">Pricing Plans</a></li>
           <li><a href="{% url 'accounts:register' %}" class="text-muted text-decoration-none">Create Portal</a></li>
-          <li><a href="{% url 'accounts:dashboard' %}" class="text-muted text-decoration-none">Organization Hub</a></li>
+          <li><a href="{{ client_portal_url }}" class="text-muted text-decoration-none">Organization Hub</a></li>
           <li><a href="{% url 'login' %}" class="text-muted text-decoration-none">User Sign In</a></li>
         </ul>
       </div>

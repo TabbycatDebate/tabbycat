@@ -122,7 +122,7 @@
                 {% endif %}
               </td>
               <td>
-                <a href="/{{ tournament.slug }}/" target="_blank" class="btn btn-sm btn-outline-secondary">Open ↗</a>
+                <a href="{{ portal_scheme }}://{% if tenant.custom_domain %}{{ tenant.custom_domain }}{% else %}{{ tenant.slug }}.{{ portal_base_domain }}{% endif %}{{ portal_port_suffix }}/{{ tournament.slug }}/" target="_blank" class="btn btn-sm btn-outline-secondary">Open ↗</a>
               </td>
             </tr>
             {% empty %}

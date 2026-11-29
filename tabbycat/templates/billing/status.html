@@ -19,7 +19,7 @@
       <p class="tc-header-subtitle">Manage plan entitlements, renewal cycles, and transaction history for <strong>{{ tenant.name }}</strong></p>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'accounts:dashboard' %}" class="tc-btn tc-btn-outline tc-btn-sm">
+      <a href="{{ client_portal_url }}" class="tc-btn tc-btn-outline tc-btn-sm">
         <i data-feather="grid"></i> Organization Portal
       </a>
       <a href="{% url 'billing:checkout' subscription.id %}" class="tc-btn tc-btn-primary tc-btn-sm">

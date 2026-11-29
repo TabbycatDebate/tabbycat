@@ -37,6 +37,55 @@ logger = logging.getLogger(__name__)
 # Mixins providing access to tournament and round from URL
 # ==============================================================================
 
+def _resolve_scope_tenant(scope):
+    """Resolve (tenant, is_platform_admin) from a Channels WebSocket scope."""
+    if not scope or not getattr(settings, 'MULTI_TENANT_MODE', False):
+        return None, False
+
+    if 'tenant' in scope:
+        return scope['tenant'], bool(scope.get('is_platform_admin', False))
+
+    from tenants.models import Tenant
+
+    headers = dict(scope.get('headers', []))
+    host = headers.get(b'host', b'').decode('latin1').split(':')[0].lower()
+    if not host:
+        return None, False
+
+    configured_domains = {
+        getattr(settings, 'TENANT_BASE_DOMAIN', ''),
+        getattr(settings, 'TABBYCAT_BASE_DOMAIN', ''),
+        'shebafi.xyz',
+        'tabbycatbd.com',
+    }
+    base_domains = {d.strip().lower() for d in configured_domains if d and d.strip()}
+
+    if host in base_domains or host in ('localhost', '127.0.0.1', '0.0.0.0', 'testserver') or host.endswith('.onrender.com'):
+        return None, False
+
+    if host.startswith('admin.'):
+        bare = host[6:]
+        if bare in base_domains or bare == 'localhost':
+            return None, True
+        return Tenant.objects.filter(custom_domain=host, is_active=True).first(), False
+
+    if host.startswith('client.'):
+        bare = host[7:]
+        if bare in base_domains or bare == 'localhost':
+            return None, False
+        return Tenant.objects.filter(custom_domain=host, is_active=True).first(), False
+
+    matched_base = '.localhost' if host.endswith('.localhost') else next(
+        (f'.{d}' for d in base_domains if host.endswith(f'.{d}')),
+        None,
+    )
+    if matched_base:
+        slug = host[:-len(matched_base)]
+        return Tenant.objects.filter(slug=slug, is_active=True).first(), False
+
+    return Tenant.objects.filter(custom_domain=host, is_active=True).first(), False
+
+
 class TournamentFromUrlMixin:
     """Provides the `tournament` property, looking in the cache and URL path,
     and keeping its own local cache.
@@ -60,10 +109,19 @@ class TournamentFromUrlMixin:
 
         # then look in cache,
         slug = self.get_url_kwargs()[self.tournament_slug_url_kwarg]
-        
+
         request = getattr(self, 'request', None) or getattr(self, 'scope', {}).get('request', None)
-        tenant_id = getattr(request, 'tenant_id', getattr(getattr(request, 'tenant', None), 'id', 0)) if request else 0
-        
+        if request:
+            user = getattr(request, 'user', None)
+            tenant = getattr(request, 'tenant', None)
+            is_platform_admin = getattr(request, 'is_platform_admin', False)
+            tenant_id = getattr(request, 'tenant_id', getattr(tenant, 'id', 0))
+        else:
+            scope = getattr(self, 'scope', None)
+            user = scope.get('user', None) if scope else None
+            tenant, is_platform_admin = _resolve_scope_tenant(scope)
+            tenant_id = getattr(tenant, 'id', 0) if tenant else 0
+
         key = self.tournament_cache_key.format(tenant_id=tenant_id, slug=slug)
         cached_tournament = cache.get(key)
         if cached_tournament:
@@ -71,13 +129,10 @@ class TournamentFromUrlMixin:
             return cached_tournament
 
         # and if it was in neither place, retrieve the object
-        tenant = getattr(request, 'tenant', None) if request else None
         if tenant:
             tournament = get_object_or_404(Tournament, slug=slug, tenant=tenant)
         elif getattr(settings, 'MULTI_TENANT_MODE', False):
-            if request and (getattr(request, 'is_platform_admin', False) or (
-                getattr(request, 'user', None) and request.user.is_authenticated and request.user.is_superuser
-            )):
+            if is_platform_admin or (user and user.is_authenticated and user.is_superuser):
                 tournament = get_object_or_404(Tournament, slug=slug)
             else:
                 tournament = get_object_or_404(Tournament, slug=slug, tenant__isnull=True)
@@ -111,6 +166,7 @@ class TournamentMixin(TabbycatPageTitlesMixin, TournamentFromUrlMixin):
 
     def dispatch(self, request, *args, **kwargs):
         t = self.tournament
+        request.tournament = t
 
         if not getattr(settings, 'DISABLE_SENTRY', False):
             from sentry_sdk import set_context
