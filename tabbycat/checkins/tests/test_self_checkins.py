@@ -1,10 +1,10 @@
 from datetime import timedelta
 
 from django.test import TestCase
-from django.utils import timezone
+from django.utils import formats, timezone
 
 from checkins.models import Event, PersonIdentifier
-from checkins.utils import self_checkins_open
+from checkins.utils import get_self_checkin_status, self_checkins_open
 from participants.models import Adjudicator
 from tournaments.models import ScheduleEvent, Tournament
 from utils.misc import reverse_tournament
@@ -112,6 +112,75 @@ class SelfCheckinsOpenTests(SelfCheckinsTestMixin, TestCase):
         self.assertOpen(False)
 
 
+class SelfCheckinStatusTests(SelfCheckinsTestMixin, TestCase):
+
+    def assertStatus(self, is_open, window):  # noqa: N802
+        status = get_self_checkin_status(Tournament.objects.get(pk=self.tournament.pk))
+        self.assertEqual(status, (is_open, window))
+
+    def test_no_window_when_self_checkins_disabled(self):
+        self.tournament.preferences['data_entry__public_checkins_submit'] = False
+        self.add_checkin_event(-10, 10)
+        self.assertStatus(False, None)
+
+    def test_no_window_when_not_scheduled(self):
+        self.tournament.preferences['data_entry__public_checkins_submit_scheduled'] = False
+        self.add_checkin_event(-10, 10)
+        self.assertStatus(True, None)
+
+    def test_current_window_while_open(self):
+        self.add_checkin_event(-30, -20)
+        event = self.add_checkin_event(-10, 10)
+        self.add_checkin_event(20, 30)
+        self.assertStatus(True, (event.start_time, event.end_time))
+
+    def test_next_window_while_closed(self):
+        self.add_checkin_event(-20, -10)
+        event = self.add_checkin_event(10, 20)
+        self.add_checkin_event(30, 40)
+        self.assertStatus(False, (event.start_time, event.end_time))
+
+    def test_no_window_after_last_checkin_event(self):
+        self.add_checkin_event(-20, -10)
+        self.add_event(ScheduleEvent.Types.BRIEFING, 10, 20)
+        self.assertStatus(False, None)
+
+    def test_open_ended_window_closes_when_next_event_starts(self):
+        event = self.add_checkin_event(-10)
+        self.add_event(ScheduleEvent.Types.OTHER, -10)
+        briefing = self.add_event(ScheduleEvent.Types.BRIEFING, 10, 20)
+        self.assertStatus(True, (event.start_time, briefing.start_time))
+
+    def test_open_ended_window_without_later_events_never_closes(self):
+        event = self.add_checkin_event(10)
+        self.assertStatus(False, (event.start_time, None))
+
+    def test_overlapping_windows_merged(self):
+        first = self.add_checkin_event(-10, 10)
+        second = self.add_checkin_event(5, 20)
+        self.assertStatus(True, (first.start_time, second.end_time))
+
+    def test_window_inside_another_window_merged(self):
+        outer = self.add_checkin_event(-20, 20)
+        self.add_checkin_event(-10, 10)
+        self.assertStatus(True, (outer.start_time, outer.end_time))
+
+    def test_open_ended_window_merged_with_following_window(self):
+        first = self.add_checkin_event(-10)
+        second = self.add_checkin_event(10, 20)
+        self.assertStatus(True, (first.start_time, second.end_time))
+
+    def test_window_merged_with_following_window_that_never_closes(self):
+        first = self.add_checkin_event(-10)
+        self.add_checkin_event(10)
+        self.assertStatus(True, (first.start_time, None))
+
+    def test_checkin_event_ending_before_it_starts_ignored(self):
+        self.add_checkin_event(-10, -20)
+        event = self.add_checkin_event(10, 20)
+        self.assertStatus(False, (event.start_time, event.end_time))
+
+
 class ParticipantSelfCheckinViewTestMixin(SelfCheckinsTestMixin):
 
     def setUp(self):
@@ -124,6 +193,9 @@ class ParticipantSelfCheckinViewTestMixin(SelfCheckinsTestMixin):
     def landing_url(self):
         return reverse_tournament('privateurls-person-index', self.tournament,
             kwargs={'url_key': self.adjudicator.url_key})
+
+    def format_time(self, value):
+        return formats.localize(timezone.localtime(value))
 
     def submit(self, action):
         url = reverse_tournament('checkins-public-submit', self.tournament,
@@ -166,6 +238,26 @@ class ScheduledParticipantSelfCheckinViewTests(ParticipantSelfCheckinViewTestMix
         self.assertContains(response, "Self check-in is currently closed.")
         self.assertContains(response, "You have been checked in at")
 
+    def test_landing_page_shows_closing_time_while_open(self):
+        event = self.add_checkin_event(-10, 10)
+        response = self.client.get(self.landing_url())
+        self.assertContains(response, "(open until %s)" % self.format_time(event.end_time))
+
+    def test_landing_page_shows_next_window_while_closed(self):
+        event = self.add_checkin_event(10, 20)
+        response = self.client.get(self.landing_url())
+        self.assertNotContains(response, 'class="checkInForm"')
+        self.assertContains(response, "You are not currently checked in.")
+        self.assertContains(response, "Self check-in is currently closed. It will be open from %s to %s" % (
+            self.format_time(event.start_time), self.format_time(event.end_time)))
+
+    def test_landing_page_shows_next_opening_time_while_closed(self):
+        event = self.add_checkin_event(10)
+        response = self.client.get(self.landing_url())
+        self.assertNotContains(response, 'class="checkInForm"')
+        self.assertContains(response, "Self check-in is currently closed. It will open at %s" % (
+            self.format_time(event.start_time)))
+
 
 class UnscheduledParticipantSelfCheckinViewTests(ParticipantSelfCheckinViewTestMixin, TestCase):
 
@@ -188,3 +280,4 @@ class UnscheduledParticipantSelfCheckinViewTests(ParticipantSelfCheckinViewTestM
         self.assertTrue(response.context['self_checkins_open'])
         self.assertContains(response, 'class="checkInForm"')
         self.assertNotContains(response, "Self check-in is currently closed.")
+        self.assertNotContains(response, "(open until")

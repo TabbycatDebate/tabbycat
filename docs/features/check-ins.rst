@@ -50,7 +50,7 @@ By default, self-check-ins are open whenever this setting is enabled. To only al
 - A check-in event with an end time is open from its start time until its end time.
 - A check-in event without an end time is open from its start time until the next event in the schedule starts. If there is no later event, it stays open.
 
-Outside of these times, participants can still see whether they are checked in on their private URL pages, but cannot check themselves in or revoke their check-ins. Check-ins recorded by tab staff (by scanning identifiers or on the status pages) are not affected.
+While self-check-ins are open, participants' private URL pages show when they will close. Outside of these times, participants can still see whether they are checked in, and when self-check-ins will next open, on their private URL pages, but cannot check themselves in or revoke their check-ins. Check-ins recorded by tab staff (by scanning identifiers or on the status pages) are not affected.
 
 The Check-In 'Window'
 =====================
