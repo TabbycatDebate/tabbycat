@@ -81,6 +81,8 @@ class TournamentMixin(TabbycatPageTitlesMixin, TournamentFromUrlMixin):
     regular expression. They should then call `self.tournament` to
     retrieve the tournament.
     """
+    require_current_round = True
+
     def get_redirect_url(self, *args, **kwargs):
         # Override if self.tournament_redirect_pattern_name is specified,
         # otherwise just pass down the chain
@@ -105,7 +107,7 @@ class TournamentMixin(TabbycatPageTitlesMixin, TournamentFromUrlMixin):
             })
 
         # Lack of current_round caused by creating a tournament without rounds
-        if t.current_round is None:
+        if self.require_current_round and t.current_round is None:
             if hasattr(self.request, 'user') and self.request.user.is_superuser:
                 messages.warning(request, _("You've been redirected to this "
                     "page because tournament %(tournament)s has no rounds. "

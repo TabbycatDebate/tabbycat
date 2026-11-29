@@ -106,10 +106,10 @@ class CSVModelForm(forms.Form):
                 continue
             value = data[name]
             field = kind.model._meta.get_field(name)
-            if value in (None, '') and field.has_default():
-                value = field.get_default()
             if field.get_internal_type() == 'ArrayField':
                 value = value.split('//') if value else []
+            elif value in (None, '') and field.has_default():
+                value = field.get_default()
             setattr(instance, name, value)
         if 'tournament' in {field.name for field in kind.model._meta.fields}:
             instance.tournament = self.tournament

@@ -38,6 +38,7 @@ CSV_STEP_TITLES = {
 
 
 class CSVAccessMixin(AdministratorMixin, TournamentMixin, TabbycatPageTitlesMixin):
+    require_current_round = False
     page_title = gettext_lazy('CSV Importer')
     page_emoji = '📄'
 
@@ -242,8 +243,9 @@ class CSVWizardView(CSVAccessMixin, SessionWizardView):
             if step == 'preview':
                 merged['preview-TOTAL_FORMS'] = len(defaults.forms)
                 merged['preview-INITIAL_FORMS'] = len(defaults.forms)
+                submitted_rows = {'-'.join(name.split('-', 2)[:2]) for name in data}
                 for row in defaults.forms:
-                    if not any(name.startswith(row.prefix + '-') for name in data):
+                    if row.prefix not in submitted_rows:
                         for name in row.fields:
                             value = row[name].value()
                             if name != 'DELETE' and value is not None:

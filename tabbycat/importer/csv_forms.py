@@ -106,9 +106,10 @@ class CSVUploadForm(forms.Form):
                 for values in reader:
                     if not any(value.strip() for value in values):
                         continue
-                    if len(values) != len(headers):
+                    if len(values) > len(headers):
                         raise ValidationError(_("%(file)s, line %(line)s: the number of cells does not match the headers.") % {
                             'file': upload.name, 'line': reader.line_num})
+                    values.extend([''] * (len(headers) - len(values)))
                     rows.append({'line': reader.line_num, 'values': [value.strip() for value in values]})
                     total += 1
                     if total > CSV_MAX_ROWS:

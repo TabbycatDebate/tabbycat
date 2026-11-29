@@ -168,8 +168,9 @@ class ModelCSVType(CSVObjectType[CSVModelForm, Model]):
                     values[name] = context.references.match(reference.kind, raw, create=reference.kind in IMPLICIT_REFERENCE_TYPES)
             elif name in self.model_field_names:
                 field = self.model._meta.get_field(name)
-                if field.has_default() and values.get(name, '') == '':
-                    values[name] = field.get_default()
+                if name not in self.defaults and field.has_default() and values.get(name, '') == '':
+                    default = field.get_default()
+                    values[name] = '//'.join(map(str, default)) if field.get_internal_type() == 'ArrayField' else default
 
         for name in self.form_options(values)['extra_columns']:
             prefix, suffix = name.split(':', 1)
@@ -439,6 +440,7 @@ class AdjudicatorCSVType(AvailabilityCSVType):
     count_label = ngettext_lazy('Adjudicator', 'Adjudicators', 'count')
     filename = 'adjudicators'
     priority = 10
+    defaults = {'base_score': None}
     references = {
         'institution': CSVReference('institution'),
         'institution_conflicts': CSVReference('institution', multiple=True),
@@ -482,7 +484,8 @@ class AdjudicatorCSVType(AvailabilityCSVType):
         populate_code_names([obj])
         if obj.institution_id:
             AdjudicatorInstitutionConflict.objects.get_or_create(adjudicator=obj, institution=obj.institution)
-        AdjudicatorBaseScoreHistory.objects.create(adjudicator=obj, score=obj.base_score, round=None)
+        if data['base_score'] is not None:
+            AdjudicatorBaseScoreHistory.objects.create(adjudicator=obj, score=obj.base_score, round=None)
         for institution in data.get('institution_conflicts', []):
             AdjudicatorInstitutionConflict.objects.get_or_create(adjudicator=obj, institution=institution)
         for team in data.get('team_conflicts', []):

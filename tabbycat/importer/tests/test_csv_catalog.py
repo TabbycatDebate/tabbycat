@@ -12,6 +12,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from adjallocation.models import AdjudicatorAdjudicatorConflict, TeamInstitutionConflict
+from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedbackQuestion
 from availability.models import RoundAvailability
 from draw.models import TeamSideAllocation
 from draw.types import DebateSide
@@ -64,7 +65,7 @@ class CSVCatalogTests(TestCase):
     def post(self, step, data):
         return self.client.post(self.url, {f'{self.prefix}-current_step': step, **data})
 
-    def execute(self, form):
+    def submit_preview(self, form):
         values = {'preview-TOTAL_FORMS': len(form.forms), 'preview-INITIAL_FORMS': len(form.forms)}
         for row in form.forms:
             for field in row:
@@ -73,6 +74,9 @@ class CSVCatalogTests(TestCase):
                     values[field.html_name] = value
         response = self.post('preview', values)
         self.assertEqual(response.context['wizard']['steps'].current, 'confirm', response.context['wizard']['form'].errors)
+
+    def execute(self, form):
+        self.submit_preview(form)
         response = self.post('confirm', {'confirm-confirm': 'on'})
         self.assertEqual(response.status_code, 302)
         self.results_url = response.url
@@ -112,26 +116,30 @@ class CSVCatalogTests(TestCase):
             translate.assert_called_once_with('Team', 'Teams', 3)
 
     def test_all_command_types_in_one_import(self):
+        self.tournament.round_set.all().delete()
+        self.assertContains(self.client.get(reverse_tournament('importer-simple-index', self.tournament)), 'CSV Importer')
         # Deliberately reverse dependency order, including two mutually conflicted adjudicators.
         sources = [
             ('team_venue_constraints', ['team', 'category', 'priority'], [['SCI A', 'Main', 2]]),
             ('adj_venue_constraints', ['adjudicator', 'category', 'priority'], [['Judge One', 'Main', 1]]),
-            ('adj_feedback_questions', ['seq', 'reference', 'name', 'text', 'answer_type', 'required', 'from_team', 'from_adj'],
+            ('adj_feedback_questions', ['seq', 'reference', 'name', 'text', 'answer_type', 'required', 'from_team', 'from_adj', 'choices'],
                 [[1, 'agree', 'Agree', 'Did you agree?', 'yesno', 'yes', 'yes', 'no']]),
             ('sides', ['team_name', 'R1'], [['SCI A', 'aff']]),
             ('team_institution_conflicts', ['team', 'institution'], [['SCI A', 'OTH']]),
             ('adjudicator_conflicts', ['adjudicator1', 'adjudicator2'], [['Judge One', 'Judge Two']]),
             ('institution_conflicts', ['adjudicator', 'institution'], [['Judge One', 'OTH']]),
             ('team_conflicts', ['adjudicator', 'team'], [['Judge Two', 'SCI A']]),
-            ('scores', ['adjudicator', 'score'], [['Judge One', 4.5]]),
+            ('scores', ['adjudicator', 'score'], [['Judge One', 4.5], ['Judge Three', 3]]),
             ('motions', ['reference', 'text', 'rounds', 'seq'], [['M1', 'This house would test CSV imports.', 'R1', 1]]),
             ('adjudicators', ['name', 'institution', 'base_score', 'gender', 'adj_conflicts', 'available:R1'],
-                [['Judge One', 'SCI', 3.5, 'other', 'Judge Two', 'yes'], ['Judge Two', 'SCI', 2.5, 'female', 'Judge One', 'no']]),
+                [['Judge One', 'SCI', 3.5, 'other', 'Judge Two', 'yes'], ['Judge Two', 'SCI', 0, 'female', 'Judge One', 'no'],
+                    ['Judge Three', 'SCI', '', 'female', '', 'no']]),
             ('venues', ['name', 'priority', 'category', 'available:R1'], [['Room One', 10, 'Main', 'yes']]),
             ('speakers', ['name', 'team_name', 'institution', 'gender', 'category'], [['Bob', 'A', 'SCI', 'male', 'Novice']]),
             ('teams', ['reference', 'institution', 'use_institution_prefix', 'break_category', 'speaker1_name', 'speaker1_gender', 'speaker1_category'],
                 [['A', 'SCI', 'yes', 'Open', 'Alice', 'female', 'Novice']]),
-            ('rounds', ['seq', 'name', 'abbreviation', 'stage', 'draw_type'], [[1, 'Round One', 'R1', 'preliminary', 'random']]),
+            ('rounds', ['seq', 'name', 'abbreviation', 'stage', 'draw_type', 'break_category'],
+                [[1, 'Round One', 'R1', 'preliminary', 'random', ''], [2, 'Final', 'F', 'elimination', 'elimination', 'open']]),
             ('speaker_categories', ['name', 'slug', 'seq', 'limit'], [['Novice', 'novice', 1, 0]]),
             ('break_categories', ['name', 'slug', 'seq', 'break_size', 'is_general', 'priority'], [['Open', 'open', 1, 8, 'yes', 0]]),
             ('venue_categories', ['name', 'display_in_venue_name'], [['Main', 'prefix']]),
@@ -139,13 +147,17 @@ class CSVCatalogTests(TestCase):
             ('regions', ['name'], [['North']]),
         ]
         form = self.prepare(sources)
-        self.execute(form)
+        rows = self.execute(form)
         team = Team.objects.get()
         self.assertEqual(team.long_name, 'School A')
         self.assertEqual(team.break_categories.get().slug, 'open')
         self.assertEqual(set(Speaker.objects.values_list('name', flat=True)), {'Alice', 'Bob'})
         self.assertTrue(all(speaker.categories.get().slug == 'novice' for speaker in Speaker.objects.all()))
         self.assertEqual(Adjudicator.objects.get(name='Judge One').base_score, 4.5)
+        self.assertCountEqual(AdjudicatorBaseScoreHistory.objects.values_list('adjudicator__name', 'score'),
+            [('Judge One', 3.5), ('Judge One', 4.5), ('Judge Two', 0), ('Judge Three', 3)])
+        self.assertEqual(AdjudicatorFeedbackQuestion.objects.get().choices, [])
+        self.assertEqual(Round.objects.get(abbreviation='F').break_category.slug, 'open')
         self.assertEqual(AdjudicatorAdjudicatorConflict.objects.count(), 2)
         self.assertEqual(RoundMotion.objects.count(), 1)
         self.assertEqual(VenueConstraint.objects.count(), 2)
@@ -153,8 +165,9 @@ class CSVCatalogTests(TestCase):
         self.assertEqual(RoundAvailability.objects.count(), 2)
         self.assertEqual(Institution.objects.get(code='SCI').region.name, 'North')
         # Reposting a completed row cannot recreate its objects or relationships.
-        self.client.post(self.results_url, {'row': 10})
-        self.assertEqual(Adjudicator.objects.count(), 2)
+        adjudicator_row = next(index for index, row in enumerate(rows) if row['file'] == 'adjudicators.csv')
+        self.client.post(self.results_url, {'row': adjudicator_row})
+        self.assertEqual(Adjudicator.objects.count(), 3)
         self.assertEqual(AdjudicatorAdjudicatorConflict.objects.count(), 2)
 
     def test_command_team_setup_preserves_format_specific_short_names(self):
@@ -337,3 +350,7 @@ class CSVCatalogTests(TestCase):
         initial = context.initial_rows()[0]
         self.assertEqual(initial['seq'], 1)
         self.assertEqual(initial['schedule_group'], 1)
+
+    def test_large_preview_submits_under_default_field_limit(self):
+        form = self.prepare([('venues', ['name', 'priority'], [[f'Room {i}', i] for i in range(250)])])
+        self.submit_preview(form)

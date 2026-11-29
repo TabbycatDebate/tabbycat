@@ -100,6 +100,8 @@ class ImportReferences:
             if kind == 'round' and not attributes.get('seq'):
                 attributes['seq'] = row.get('row_index', row.get('line', index + 2) - 2) + 1
             obj = model(**attributes)
+            if hasattr(obj, 'tournament_id'):
+                obj.tournament = self.tournament
             obj._csv_token = f'row:{index}'
             obj._csv_object_id = row.get('team_id') if row.get('kind') == 'speaker' else row.get('object_id')
             obj._csv_kind = kind
@@ -125,7 +127,7 @@ class ImportReferences:
                     team.institution_id == (institution or None) and name in (team.reference, team.short_name, team.long_name)
                     for team in self.teams):
                 continue
-            obj = Team(reference=name)
+            obj = Team(tournament=self.tournament, reference=name)
             obj._csv_kind = 'team'
             obj._csv_token = f'row:{index}'
             obj._csv_object_id = None

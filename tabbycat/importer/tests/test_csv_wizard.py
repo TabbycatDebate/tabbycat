@@ -226,12 +226,14 @@ class CSVWizardTests(TestCase):
         self.assertFalse(Venue.objects.exists())
         self.assertEqual(self.client.get(url).context['rows'][0]['status'], 'pending')
 
-    def test_upload_parses_bom_semicolon_multiline_and_rejects_ragged_rows(self):
+    def test_upload_pads_short_rows_and_rejects_extra_cells(self):
         form = CSVUploadForm(data={'encoding': 'utf-8-sig', 'delimiter': ';', 'header_row': 1}, files={
-            'files': SimpleUploadedFile('teams.csv', '\ufeffTeam;Notes\nA;"hello\nworld"\n'.encode()),
+            'files': SimpleUploadedFile('teams.csv', '\ufeffTeam;Notes\nA;"hello\nworld"\nB\n'.encode()),
         })
         self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data['parsed'][0]['rows'][0]['values'], ['A', 'hello\nworld'])
+        self.assertEqual(form.cleaned_data['parsed'][0]['rows'], [
+            {'line': 3, 'values': ['A', 'hello\nworld']}, {'line': 4, 'values': ['B', '']},
+        ])
         form = CSVUploadForm(data={'encoding': 'utf-8-sig', 'delimiter': ',', 'header_row': 1}, files={
             'files': SimpleUploadedFile('teams.csv', b'Team,Notes\nA,B,C\n'),
         })
