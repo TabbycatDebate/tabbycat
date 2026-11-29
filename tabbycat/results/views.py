@@ -82,7 +82,7 @@ class BaseResultsEntryForRoundView(RoundMixin, VueTableTemplateView):
         table.add_ballot_status_columns(draw, key="status")
         table.add_ballot_entry_columns(draw, self.view_role, self.request.user)
         if self.tournament.pref('enable_postponements'):
-            table.add_debate_postponement_column(draw)
+            table.add_debate_postponement_column(draw, self.request)
         table.add_debate_venue_columns(draw, for_admin=True)
         table.add_debate_results_columns(draw, iron=True, n_cols=self._get_draw().aggregate(n=Coalesce(Max('debateteam__side'), self.tournament.pref('teams_in_debate')-1))['n']+1)
         table.add_debate_adjudicators_column(draw, show_splits=True, for_admin=True)
@@ -180,7 +180,10 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
 
         table = TabbycatTableBuilder(view=self, sort_key="venue")
         table.add_debate_venue_columns(debates)
-        table.add_debate_results_columns(debates, n_cols=debates.aggregate(n=Max('debateteam__side'))['n']+1)
+        n_cols = debates.aggregate(
+            n=Coalesce(Max('debateteam__side'), self.tournament.pref('teams_in_debate') - 1),
+        )['n'] + 1
+        table.add_debate_results_columns(debates, n_cols=n_cols)
         if not (self.tournament.pref('teams_in_debate') == 4 and self.round.is_break_round):
             table.add_debate_ballot_link_column(debates)
         table.add_debate_adjudicators_column(debates, show_splits=True)
@@ -343,7 +346,7 @@ class BaseBallotSetView(LogActionMixin, TournamentMixin, FormView):
     def form_valid(self, form):
         self.ballotsub = form.save()
         if self.ballotsub.confirmed:
-            self.ballotsub.confirmer = self.request.user
+            self.ballotsub.confirmer = self.request.user if self.request.user.is_authenticated else None
             self.ballotsub.confirm_timestamp = timezone.now()
             self.ballotsub.save()
 
@@ -623,14 +626,16 @@ class BasePublicNewBallotSetView(PersonalizablePublicTournamentPageMixin, RoundM
 
     def set_motions(self, former_ballot):
         if self.tournament.pref('enable_motions'):
-            self.ballotsub._roundmotion = self.round_motions[former_ballot.motion_id]
-            self.prefilled = True
+            self.ballotsub._roundmotion = self.round_motions.get(former_ballot.motion_id)
+            if self.ballotsub._roundmotion is not None:
+                self.prefilled = True
         if self.tournament.pref('motion_vetoes_enabled'):
             self.vetos = {}
             for dtmp in former_ballot.debateteammotionpreference_set.filter(preference=3):
                 self.vetos[dtmp.debate_team.side] = dtmp
-                self.vetos[dtmp.debate_team.side]._roundmotion = self.round_motions[dtmp.motion_id]
-            self.prefilled = True
+                self.vetos[dtmp.debate_team.side]._roundmotion = self.round_motions.get(dtmp.motion_id)
+            if self.vetos:
+                self.prefilled = True
 
     def error_page(self, message):
         # This bypasses the normal TemplateResponseMixin and ContextMixin
@@ -676,6 +681,7 @@ class BasePublicNewBallotSetView(PersonalizablePublicTournamentPageMixin, RoundM
 
             if len(errors) == 0:
                 has_errors = False
+                merged_bs.self_split = any(bs.self_split for bs in bses)
                 merged_bs.save()
                 merged_result.save()
 
@@ -777,7 +783,7 @@ class BasePublicBallotScoresheetsView(PublicTournamentPageMixin, SingleObjectFro
         if error:
             return self.response_error(error)
 
-        return super().get(self, request, *args, **kwargs)
+        return super().get(request, *args, **kwargs)
 
 
 class PublicBallotScoresheetsView(BasePublicBallotScoresheetsView):
@@ -944,7 +950,7 @@ class BaseMergeLatestBallotsView(BaseNewBallotSetView):
     def get_form(self):
         form = super().get_form()
         for error in self.errors:
-            msg, t, side, pos = error.args
+            msg, t, side, pos = error.args[:4]
             if t == 'speaker':
                 field = form._fieldname_speaker(side, pos)
             elif t == 'ghost':
@@ -956,6 +962,8 @@ class BaseMergeLatestBallotsView(BaseNewBallotSetView):
                     field = form._fieldname_declared_winner()
             elif t == 'scores':
                 field = form._fieldname_score(side, pos)
+            elif t == 'criterion':
+                field = form._fieldname_criterion_score(side, pos, error.args[4])
             elif t == 'speaker_ranks':
                 field = form._fieldname_srank(side, pos)
             form.cleaned_data = {}
@@ -972,6 +980,7 @@ class BaseMergeLatestBallotsView(BaseNewBallotSetView):
             ).annotate(ordering=Window(Rank(), partition_by="participant_submitter", order_by="-version")).filter(ordering=1).select_related('participant_submitter')
             populate_results(bses, self.tournament)
             self.merged_ballots = bses
+            self.ballotsub.self_split = any(bs.self_split for bs in bses)
 
         # Handle result conflicts
         criteria = ScoreCriterion.objects.filter(tournament=self.tournament)

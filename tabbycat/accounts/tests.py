@@ -239,8 +239,14 @@ class ClientDashboardAndQueueTestCase(TestCase):
             current_period_end=timezone.now() + timedelta(days=30)
         )
         self.tournament = Tournament.objects.create(name="IUB IV", slug="iub-iv", tenant=self.tenant)
-        self.client = Client()
+        self.client = Client(HTTP_HOST='client.localhost')
         self.client.login(username='org_admin', password='TestPassword123!')
+
+    def test_client_dashboard_requires_client_portal_host(self):
+        non_portal_client = Client(HTTP_HOST='localhost')
+        non_portal_client.login(username='org_admin', password='TestPassword123!')
+        res = non_portal_client.get(reverse('accounts:dashboard'))
+        self.assertEqual(res.status_code, 404)
 
     def test_client_dashboard_render(self):
         res = self.client.get(reverse('accounts:dashboard'))

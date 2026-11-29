@@ -282,6 +282,22 @@ class TenantIsolationViewAndAPITestCase(TestCase):
         self.assertTrue(team_admin.has_change_permission(req))
         self.assertTrue(team_admin.has_add_permission(req))
 
+    def test_tournament_format_allowed_during_creation(self):
+        from tournaments.forms import TournamentConfigureForm
+
+        form = TournamentConfigureForm(instance=Tournament(), user=self.user1)
+        self.assertFalse(form.fields['preset_rules'].disabled)
+
+    def test_debate_context_scopes_all_tournaments_to_tenant(self):
+        from utils.context_processors import debate_context
+
+        req = self.factory.get(f'/{self.tournament1.slug}/')
+        req.tenant = self.tenant1
+        req.tournament = self.tournament1
+        ctx = debate_context(req)
+        self.assertIn(self.tournament1, ctx['all_tournaments'])
+        self.assertNotIn(self.tournament2, ctx['all_tournaments'])
+
 
 class RenderSettingsTestCase(TestCase):
     def test_multi_tenant_parsing(self):

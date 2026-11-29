@@ -25,10 +25,10 @@ WORKDIR /tcd
 COPY requirements.txt /tcd/
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Node via nvm and production-only npm dependencies
+# Install Node via nvm and npm dependencies (needed for Vite build; node_modules is removed after build)
 COPY .nvmrc package.json package-lock.json .npmrc /tcd/
 RUN nvm install && nvm use && \
-    npm ci --only=production && \
+    npm ci && \
     npm cache clean --force
 
 # Copy project files

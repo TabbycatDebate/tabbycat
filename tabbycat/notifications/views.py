@@ -1,6 +1,7 @@
 import json
 import logging
 from datetime import datetime, timezone
+from email.utils import formataddr
 from smtplib import SMTPException, SMTPResponseException
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
@@ -8,6 +9,8 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import Prefetch, Q
 from django.http import HttpResponse
 from django.urls import reverse_lazy
@@ -167,7 +170,10 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
                         },
                     }
                     emails_status.append(status_cell)
-                    emails_time.append({'text': formats.time_format(latest_status.timestamp.astimezone(tz=site_tz), use_l10n=True), 'sort': latest_status.timestamp})
+                    emails_time.append({
+                        'text': formats.time_format(latest_status.timestamp.astimezone(tz=site_tz), use_l10n=True),
+                        'sort': latest_status.timestamp.timestamp(),
+                    })
                 else:
                     emails_status.append(self.NA_CELL)
                     emails_time.append(self.NA_CELL)
@@ -242,6 +248,12 @@ class BaseSelectPeopleEmailView(AdministratorMixin, TournamentMixin, VueTableTem
         """Whether the person should be emailed by default"""
         return p in default_send_queryset
 
+    def get_selected_recipients(self) -> Optional[set[int]]:
+        """Recipient IDs selected in the submitted form, if this is a POST request."""
+        if self.request.method != "POST":
+            return None
+        return {int(recipient_id) for recipient_id in self.request.POST.getlist('recipients')}
+
     def add_sent_notification(self, email_count: int) -> None:
         text = ngettext("%(email_count)s email has been queued for sending.",
                         "%(email_count)s emails have been queued for sending.",
@@ -249,7 +261,7 @@ class BaseSelectPeopleEmailView(AdministratorMixin, TournamentMixin, VueTableTem
         if email_count > 0:
             messages.success(self.request, text)
         else:
-            messages.warning(self.request, _("No emails were sent — likely because no recipients were selected."))
+            messages.warning(self.request, _("No emails were queued — likely because no valid recipients were selected."))
 
     def get_person_type(self, person: Person, **kwargs) -> str:
         return 'adj' if kwargs['mixed'] and hasattr(person, 'adjudicator') else 'spk'
@@ -259,10 +271,11 @@ class BaseSelectPeopleEmailView(AdministratorMixin, TournamentMixin, VueTableTem
 
         queryset = self.get_queryset()
         default_send_queryset = self.get_default_send_queryset()
+        selected_recipients = self.get_selected_recipients()
 
         table.add_column({'key': 'send', 'title': _("Send Email")}, [{
             'component': 'check-cell',
-            'checked': self.default_send(p, default_send_queryset),
+            'checked': p.id in selected_recipients if selected_recipients is not None else self.default_send(p, default_send_queryset),
             'id': p.id,
             'name': 'recipients',
             'value': p.id,
@@ -313,20 +326,49 @@ class TemplateEmailCreateView(BaseSelectPeopleEmailView):
 
         return initial
 
+    def get_valid_email_recipient_ids(self, selected_ids: List[int]) -> List[int]:
+        recipients = self.get_queryset().in_bulk(selected_ids)
+        valid_ids = []
+        invalid_recipients = []
+
+        for recipient_id in selected_ids:
+            recipient = recipients.get(recipient_id)
+            if recipient is None:
+                continue
+            try:
+                validate_email(recipient.email)
+                formataddr((recipient.name.strip(), recipient.email))
+            except (ValidationError, UnicodeError, ValueError):
+                invalid_recipients.append(recipient)
+            else:
+                valid_ids.append(recipient_id)
+
+        if invalid_recipients:
+            recipient_names = ", ".join(recipient.name for recipient in invalid_recipients)
+            messages.warning(self.request, ngettext(
+                "The email to %(recipients)s was not queued because the email address is invalid.",
+                "Emails to %(recipients)s were not queued because their email addresses are invalid.",
+                len(invalid_recipients),
+            ) % {'recipients': recipient_names})
+
+        return valid_ids
+
     def form_valid(self, form: BasicEmailForm) -> 'HttpResponseRedirect':
         if hasattr(self, 'subject_template'):
             self.tournament.preferences[self.subject_template] = form.cleaned_data['subject_line']
             self.tournament.preferences[self.message_template] = form.cleaned_data['message_body']
-        email_recipients = list(map(int, self.request.POST.getlist('recipients')))
+        selected_ids = list(map(int, self.request.POST.getlist('recipients')))
+        email_recipients = self.get_valid_email_recipient_ids(selected_ids)
 
-        async_to_sync(get_channel_layer().send)("notifications", {
-            "type": "email",
-            "message": self.event,
-            "extra": self.get_extra(),
-            "send_to": email_recipients,
-            "subject": form.cleaned_data['subject_line'],
-            "body": form.cleaned_data['message_body'],
-        })
+        if email_recipients:
+            async_to_sync(get_channel_layer().send)("notifications", {
+                "type": "email",
+                "message": self.event,
+                "extra": self.get_extra(),
+                "send_to": email_recipients,
+                "subject": form.cleaned_data['subject_line'],
+                "body": form.cleaned_data['message_body'],
+            })
 
         self.add_sent_notification(len(email_recipients))
         return super().form_valid(form)

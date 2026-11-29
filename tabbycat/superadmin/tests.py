@@ -54,7 +54,13 @@ class SuperAdminPanelsTestCase(TestCase):
             status=Payment.Status.PENDING
         )
 
-        self.client = Client()
+        self.client = Client(HTTP_HOST='admin.localhost')
+
+    def test_superadmin_requires_admin_portal_host(self):
+        non_admin_client = Client(HTTP_HOST='localhost')
+        non_admin_client.login(username='admin_boss', password='AdminPassword123!')
+        res = non_admin_client.get(reverse('superadmin:dashboard'))
+        self.assertEqual(res.status_code, 404)
 
     def test_non_staff_cannot_access_superadmin(self):
         self.client.login(username='regular_joe', password='UserPassword123!')

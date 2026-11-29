@@ -30,7 +30,7 @@ RUN if [ -f "requirements.txt" ]; then \
     else \
         pip install pipenv && pipenv install --system --deploy; \
     fi
-RUN npm ci --only=production
+RUN npm ci
 
 # Compile all the static files
 RUN npm run build

@@ -1,10 +1,19 @@
 import json
+from unittest.mock import AsyncMock, patch
 
 from django.conf import settings
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
+from actionlog.models import ActionLogEntry
+from adjallocation.models import PreformedPanel
+from availability.models import RoundAvailability
+from checkins.models import Event
+from participants.models import Team
+from results.models import BallotSubmission, SpeakerScore
 from tournaments.models import Round
 from utils.tests import CompletedTournamentTestMixin, V1_ROOT_URL
 
@@ -33,6 +42,17 @@ class RootTests(APITestCase):
         })
 
 
+class APIExceptionHandlerTests(CompletedTournamentTestMixin, APITestCase):
+
+    @patch('api.views.TournamentViewSet.list', side_effect=RuntimeError('deliberate failure'))
+    def test_unhandled_exception_returns_json(self, _mock):
+        response = self.client.get(reverse('api-tournament-list'))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn('application/json', response['Content-Type'])
+        payload = json.loads(response.content)
+        self.assertIn('detail', payload)
+
+
 class TournamentViewsetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_get_tournament_list(self):
@@ -44,6 +64,34 @@ class TournamentViewsetTests(CompletedTournamentTestMixin, APITestCase):
         response = self.client.get(self.reverse_url('api-tournament-detail'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["id"], self.tournament.id)
+
+
+class ParticipantNameValidationTests(CompletedTournamentTestMixin, APITestCase):
+
+    def test_create_participant_with_overlong_name(self):
+        self.client.login(username="admin", password="admin")
+        team = self.tournament.team_set.first()
+        payloads = {
+            'adjudicator': {
+                'institution': None,
+                'institution_conflicts': [],
+                'team_conflicts': [],
+                'adjudicator_conflicts': [],
+            },
+            'speaker': {
+                'team': 'http://testserver' + self.reverse_url('api-team-detail', pk=team.pk),
+                'categories': [],
+            },
+        }
+        for participant, payload in payloads.items():
+            with self.subTest(participant=participant):
+                response = self.client.post(self.reverse_url(f'api-{participant}-list'), {
+                    **payload,
+                    'name': 'a' * 71,
+                }, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(set(response.data), {'name'})
+                self.assertEqual(response.data['name'][0].code, 'max_length')
 
 
 class MotionViewsetTests(CompletedTournamentTestMixin, APITestCase):
@@ -90,6 +138,12 @@ class RoundViewsetTests(CompletedTournamentTestMixin, APITestCase):
     def test_get_round_list(self):
         self.round_seq = None  # Unset since it isn't used for list
         response = self.client.get(self.reverse_url('api-round-list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 10)
+
+    def test_get_paginated_round_list(self):
+        self.round_seq = None  # Unset since it isn't used for list
+        response = self.client.get(self.reverse_url('api-round-list'), {'limit': 100, 'offset': 0})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 10)
 
@@ -163,6 +217,88 @@ class SpeakerCategoryViewsetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(len(response.data), 2)
 
 
+class SpeakerRoundStandingsViewsetTests(CompletedTournamentTestMixin, APITestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+
+    def get_speeches(self, params=None):
+        response = self.client.get(self.reverse_url('api-speaker-round-standings'), params or {})
+        self.assertEqual(response.status_code, 200)
+        return [
+            speech
+            for speaker in response.data
+            for round_data in speaker['rounds']
+            for speech in round_data['speeches']
+        ]
+
+    def test_paginates_before_loading_round_scores(self):
+        url = self.reverse_url('api-speaker-round-standings')
+        full_response = self.client.get(url)
+        self.assertEqual(full_response.status_code, 200)
+        self.assertGreater(len(full_response.data), 1)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url, {'limit': 1, 'offset': 1})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, full_response.data[1:2])
+        self.assertIn('rel="next"', response['Link'])
+        self.assertIn('rel="prev"', response['Link'])
+        speaker_id = int(response.data[0]['speaker'].rsplit('/', 1)[1])
+        score_queries = [q['sql'] for q in queries if 'FROM "results_speakerscore"' in q['sql']]
+        self.assertEqual(len(score_queries), 1)
+        self.assertIn('"results_speakerscore"."speaker_id" IN (%d)' % speaker_id, score_queries[0])
+
+        response = self.client.get(url, {'limit': 1, 'offset': len(full_response.data)})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+    def test_defaults_to_substantive_speeches(self):
+        self.assertTrue(SpeakerScore.objects.filter(position=self.tournament.reply_position).exists())
+
+        speeches = self.get_speeches()
+
+        self.assertTrue(speeches)
+        self.assertTrue(all(speech['position'] <= self.tournament.last_substantive_position for speech in speeches))
+
+    def test_can_filter_for_reply_speeches(self):
+        speeches = self.get_speeches({'replies': 'true'})
+
+        self.assertTrue(speeches)
+        self.assertTrue(all(speech['position'] == self.tournament.reply_position for speech in speeches))
+
+    def test_can_filter_for_ghost_speeches(self):
+        SpeakerScore.objects.filter(ballot_submission__confirmed=True).update(ghost=True)
+
+        speeches = self.get_speeches({'ghost': 'true', 'substantive': 'false'})
+
+        self.assertTrue(speeches)
+        self.assertTrue(all(speech['ghost'] for speech in speeches))
+
+    def test_includes_scores_from_speakers_previous_team(self):
+        score = SpeakerScore.objects.filter(
+            ballot_submission__confirmed=True, position__lte=self.tournament.last_substantive_position,
+        ).select_related(
+            'speaker__team', 'debate_team__debate__round',
+        ).first()
+        speaker = score.speaker
+        new_team = Team.objects.filter(tournament=self.tournament).exclude(pk=speaker.team_id).first()
+        speaker.team = new_team
+        speaker.save(update_fields=['team'])
+
+        response = self.client.get(self.reverse_url('api-speaker-round-standings'))
+
+        self.assertEqual(response.status_code, 200)
+        speaker_data = next(item for item in response.data if item['speaker'].endswith('/%d' % speaker.pk))
+        previous_round = next(
+            item for item in speaker_data['rounds']
+            if item['round'].endswith('/%d' % score.debate_team.debate.round.seq)
+        )
+        self.assertIn(score.score, [speech['score'] for speech in previous_round['speeches']])
+
+
 class BreakEligibilityViewsetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_get_eligible_teams(self):
@@ -217,6 +353,34 @@ class BreakingTeamsViewsetTests(CompletedTournamentTestMixin, APITestCase):
 
 class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
+    def get_ballot_url(self, ballot):
+        return self.reverse_url('api-ballot-detail', round_seq=ballot.debate.round.seq, debate_pk=ballot.debate_id, pk=ballot.pk)
+
+    def test_patch_discarded_preserves_confirmation(self):
+        self.client.login(username="admin", password="admin")
+        ballot = BallotSubmission.objects.filter(debate__round__tournament=self.tournament, confirmed=True).first()
+        confirmation = (ballot.confirmer_id, ballot.confirm_timestamp)
+
+        response = self.client.patch(self.get_ballot_url(ballot), {'discarded': True})
+
+        self.assertEqual(response.status_code, 200)
+        ballot.refresh_from_db()
+        self.assertTrue(ballot.discarded)
+        self.assertTrue(ballot.confirmed)
+        self.assertEqual((ballot.confirmer_id, ballot.confirm_timestamp), confirmation)
+
+    def test_delete_discards_and_logs_ballot(self):
+        self.client.login(username="admin", password="admin")
+        ballot = BallotSubmission.objects.filter(debate__round__tournament=self.tournament).first()
+
+        response = self.client.delete(self.get_ballot_url(ballot))
+
+        self.assertEqual(response.status_code, 200)
+        ballot.refresh_from_db()
+        self.assertTrue(ballot.discarded)
+        log = ActionLogEntry.objects.get(type=ActionLogEntry.ActionType.BALLOT_DISCARD, agent=ActionLogEntry.Agent.API)
+        self.assertEqual(log.content_object, ballot)
+
     def test_access_with_user_auth(self):
         self.client.login(username="admin", password="admin")
         response = self.client.get(reverse('api-ballot-list', kwargs={'tournament_slug': self.tournament.slug, 'round_seq': 1, 'debate_pk': 12}))
@@ -225,3 +389,103 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
     def test_access_with_private_url(self):
         response = self.client.get(reverse('api-ballot-list', kwargs={'tournament_slug': self.tournament.slug, 'round_seq': 1, 'debate_pk': 12}), headers={"Authorization": "Key urlkey"})
         self.assertEqual(response.status_code, 200)
+
+
+class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
+    round_seq = 1
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+
+    def assert_round_action_logged(self, action_type):
+        log = ActionLogEntry.objects.get(type=action_type, agent=ActionLogEntry.Agent.API)
+        self.assertEqual(log.content_object, self.round)
+        self.assertEqual(log.round, self.round)
+        self.assertEqual(log.tournament, self.tournament)
+
+    def test_delete_all_pairings(self):
+        self.assertTrue(self.round.debate_set.exists())
+        response = self.client.delete(self.reverse_url('api-pairing-list'))
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(self.round.debate_set.exists())
+        self.assert_round_action_logged(ActionLogEntry.ActionType.DRAW_REGENERATE)
+
+    def test_delete_all_preformed_panels(self):
+        PreformedPanel.objects.create(round=self.round, room_rank=1)
+        response = self.client.delete(self.reverse_url('api-preformedpanel-list'))
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(PreformedPanel.objects.filter(round=self.round).exists())
+        self.assert_round_action_logged(ActionLogEntry.ActionType.PREFORMED_PANELS_DELETE)
+
+    def test_add_blank_preformed_panels(self):
+        response = self.client.put(self.reverse_url('api-preformedpanel-list'))
+
+        self.assertEqual(response.status_code, 200)
+        expected_panels = self.tournament.team_set.count() // self.tournament.pref('teams_in_debate')
+        self.assertGreater(expected_panels, 0)
+        self.assertEqual(PreformedPanel.objects.filter(round=self.round).count(), expected_panels)
+        self.assertEqual(len(response.data), expected_panels)
+        self.assert_round_action_logged(ActionLogEntry.ActionType.PREFORMED_PANELS_CREATE)
+
+    @patch('api.views.get_channel_layer')
+    def test_debate_checkin_broadcasts_matchup(self, get_channel_layer):
+        group_send = AsyncMock()
+        get_channel_layer.return_value.group_send = group_send
+        debate = self.round.debate_set.first()
+        url = self.reverse_url('api-debate-checkin', debate_pk=debate.pk)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 201)
+
+        response = self.client.put(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['checked'])
+        self.assertIsNotNone(response.data['timestamp'])
+        self.assertEqual(Event.objects.filter(identifier=debate.checkin_identifier).count(), 1)
+        group_send.assert_awaited_once()
+        message = group_send.call_args.args[1]
+        self.assertTrue(message['created'])
+        self.assertEqual(message['checkins'][0]['owner_name'], debate.matchup)
+
+
+class AvailabilitiesViewSetTests(CompletedTournamentTestMixin, APITestCase):
+    round_seq = 1
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+        RoundAvailability.objects.filter(round=self.round).delete()
+        self.objects = {
+            'adjudicators': self.tournament.adjudicator_set.first(),
+            'teams': self.tournament.team_set.first(),
+            'venues': self.tournament.venue_set.first(),
+        }
+        for obj in self.objects.values():
+            RoundAvailability.objects.create(round=self.round, content_object=obj)
+
+    def get_availabilities(self, params=None):
+        response = self.client.get(self.reverse_url('api-availability-list'), params or {})
+        self.assertEqual(response.status_code, 200)
+        return response.data
+
+    def test_no_types_returns_no_availabilities(self):
+        self.assertEqual(self.get_availabilities(), [])
+
+    def test_filters_availabilities_by_requested_type(self):
+        for param, obj in self.objects.items():
+            with self.subTest(param=param):
+                availabilities = self.get_availabilities({param: 'true'})
+                self.assertEqual(len(availabilities), 1)
+                self.assertTrue(availabilities[0].endswith('/%d' % obj.pk))
+
+    def test_can_request_multiple_availability_types(self):
+        availabilities = self.get_availabilities({'teams': 'true', 'venues': 'true'})
+
+        self.assertEqual(len(availabilities), 2)
+        self.assertEqual(
+            {int(url.rsplit('/', 1)[-1]) for url in availabilities},
+            {self.objects['teams'].pk, self.objects['venues'].pk},
+        )
