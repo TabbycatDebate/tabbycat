@@ -13,10 +13,11 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.utils.translation import gettext_lazy as _
 
-from .csv_row_forms import CSVTeamForm
-from .csv_types import CSV_TYPES, guess_file_type
-from .csv_typing import CSVRow, CSVSource
+from .model_forms import CSVReferenceField
 from .references import ImportReferences
+from .row_forms import CachedInstitutionField, CSVTeamForm
+from .types import CSV_TYPES, guess_file_type
+from .typing import CSVRow, CSVSource
 
 
 # Bound session storage and the number of controls rendered in a preview.
@@ -106,9 +107,10 @@ class CSVUploadForm(forms.Form):
                 for values in reader:
                     if not any(value.strip() for value in values):
                         continue
-                    if len(values) != len(headers):
+                    if len(values) > len(headers):
                         raise ValidationError(_("%(file)s, line %(line)s: the number of cells does not match the headers.") % {
                             'file': upload.name, 'line': reader.line_num})
+                    values.extend([''] * (len(headers) - len(values)))
                     rows.append({'line': reader.line_num, 'values': [value.strip() for value in values]})
                     total += 1
                     if total > CSV_MAX_ROWS:
@@ -217,6 +219,15 @@ class CSVPreviewFormSet(forms.BaseFormSet):
         for form in self.forms:
             form.fields['DELETE'].label = _('Skip')
             form.fields['DELETE'].widget.attrs['aria-label'] = _('Skip this row')
+            # Keep unavailable selections visible so resubmitting cannot silently clear them.
+            if self.is_bound:
+                for field in form:
+                    if not isinstance(field.field, (CSVReferenceField, CachedInstitutionField)) or not (value := field.value()):
+                        continue
+                    values = value if isinstance(value, (list, tuple)) else [value]
+                    choices = field.field.widget.choices
+                    available = {str(token) for token, _ in choices}
+                    choices.extend((token, _('Unavailable reference')) for token in dict.fromkeys(values) if str(token) not in available)
 
     def clean(self):
         super().clean()

@@ -10,7 +10,7 @@ from django.core.exceptions import FieldError, MultipleObjectsReturned, ObjectDo
 
 from adjallocation.models import TeamInstitutionConflict
 
-from ..csv_values import convert_bool
+from ..csv.values import convert_bool
 from ..participant_services import initialize_teams
 
 NON_FIELD_ERRORS = '__all__'

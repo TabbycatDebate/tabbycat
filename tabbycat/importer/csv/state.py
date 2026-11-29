@@ -4,7 +4,7 @@ import re
 
 from django.http import QueryDict
 
-from .csv_types import CSV_TYPES
+from .types import CSV_TYPES
 
 
 PREVIEW_FIELD = re.compile(r'^preview-(\d+)-(.+)$')

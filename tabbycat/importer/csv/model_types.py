@@ -21,25 +21,25 @@ from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback
 from availability.models import RoundAvailability
 from checkins.models import PersonIdentifier, VenueIdentifier
 from draw.types import DebateSide
+from importer.importers.lookups import TournamentDataLookups
 from motions.models import RoundMotion
 from participants.utils import populate_code_names
 from privateurls.utils import populate_url_keys
 from users.permissions import Permission
 
-from .csv_base_types import CSVObjectType, reference_dependencies
-from .csv_model_forms import boolean_field, CSVModelForm
-from .csv_models import CSV_MODELS, IMPLICIT_REFERENCE_TYPES
-from .csv_typing import CSVRow, CSVSource, DisplayLabel, DuplicateKey, FormOptions, PreviewSummary, RowData, SerializedRowData
-from .csv_values import convert_bool
-from .importers.lookups import TournamentDataLookups
+from .base_types import CSVObjectType, reference_dependencies
+from .model_forms import boolean_field, CSVModelForm
+from .reference_models import CSV_MODELS, IMPLICIT_REFERENCE_TYPES
 from .references import reference_value
+from .typing import CSVRow, CSVSource, DisplayLabel, DuplicateKey, FormOptions, PreviewSummary, RowData, SerializedRowData
+from .values import convert_bool
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
 
     from tournaments.models import Round
 
-    from .csv_pipeline import CSVImportContext
+    from .pipeline import CSVImportContext
 
 
 @dataclass(frozen=True)
@@ -168,8 +168,9 @@ class ModelCSVType(CSVObjectType[CSVModelForm, Model]):
                     values[name] = context.references.match(reference.kind, raw, create=reference.kind in IMPLICIT_REFERENCE_TYPES)
             elif name in self.model_field_names:
                 field = self.model._meta.get_field(name)
-                if field.has_default() and values.get(name, '') == '':
-                    values[name] = field.get_default()
+                if name not in self.defaults and field.has_default() and values.get(name, '') == '':
+                    default = field.get_default()
+                    values[name] = '//'.join(map(str, default)) if field.get_internal_type() == 'ArrayField' else default
 
         for name in self.form_options(values)['extra_columns']:
             prefix, suffix = name.split(':', 1)
@@ -439,6 +440,7 @@ class AdjudicatorCSVType(AvailabilityCSVType):
     count_label = ngettext_lazy('Adjudicator', 'Adjudicators', 'count')
     filename = 'adjudicators'
     priority = 10
+    defaults = {'base_score': None}
     references = {
         'institution': CSVReference('institution'),
         'institution_conflicts': CSVReference('institution', multiple=True),
@@ -482,7 +484,8 @@ class AdjudicatorCSVType(AvailabilityCSVType):
         populate_code_names([obj])
         if obj.institution_id:
             AdjudicatorInstitutionConflict.objects.get_or_create(adjudicator=obj, institution=obj.institution)
-        AdjudicatorBaseScoreHistory.objects.create(adjudicator=obj, score=obj.base_score, round=None)
+        if data['base_score'] is not None:
+            AdjudicatorBaseScoreHistory.objects.create(adjudicator=obj, score=obj.base_score, round=None)
         for institution in data.get('institution_conflicts', []):
             AdjudicatorInstitutionConflict.objects.get_or_create(adjudicator=obj, institution=institution)
         for team in data.get('team_conflicts', []):

@@ -77,6 +77,6 @@ class CSVUploadDraft(CSVImportDraft):
     format_options: SerializedRowData
 
 
-class CSVExecutionDraft(TypedDict):
+class CSVImportState(TypedDict):
     rows: list[CSVResultRow]
-    team_choices: list[CSVChoice]
+    team_choices: list[list[str]]

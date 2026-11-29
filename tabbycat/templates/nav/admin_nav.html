@@ -204,6 +204,7 @@
     </div>
   </div>
 
+  {% if current_round %}
   <div class="list-group-item d-inline-block">
     <a href="#standh" data-toggle="collapse" data-parent="#sidebar" aria-expanded="false"
        data-parent="#sidebar" class="collapsed">
@@ -267,6 +268,7 @@
       </a>
     </div>
   </div>
+  {% endif %}
 
   {% for r in tournament.rounds_for_nav %}
     {% ifchanged r.stage %}

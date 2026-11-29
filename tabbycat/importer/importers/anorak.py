@@ -8,7 +8,7 @@ import motions.models as mm
 import participants.models as pm
 import tournaments.models as tm
 import venues.models as vm
-from importer.references import ImportReferences
+from importer.csv.references import ImportReferences
 
 from .base import BaseTournamentDataImporter, make_interpreter
 from .lookups import TournamentDataLookups
