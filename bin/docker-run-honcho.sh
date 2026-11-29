@@ -11,6 +11,9 @@ cd tabbycat
 # Migrate (can't do it during build; no db connnection)
 python ./manage.py migrate --no-input
 
+# Auto-create superuser from .env if configured
+python ./manage.py ensure_superuser
+
 # Needed to ensure daphne works properly
 rm -f /tmp/asgi.socket /tmp/asgi.socket.lock
 

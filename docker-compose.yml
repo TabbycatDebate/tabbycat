@@ -1,18 +1,15 @@
-# Docker-compose is a way to run multiple containers at once and connect them
-# This sets up and runs postgres and the django dev server as services
+# Docker-compose configuration for DEVELOPMENT
 # Reference: https://docs.docker.com/compose/compose-file/
-
-# Initial setup with
-# $ docker-compose -f docker-compose.yml up
-
-# Can run management commands with
-# $ docker-compose run web /code/manage.py whatever
-
-version: '3'
+#
+# Start development environment:
+#   docker compose up --build
+#
+# Start production environment:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
 
 services:
   db:
-    image: postgres:18
+    image: postgres:19
     environment:
       - POSTGRES_PASSWORD=tabbycat
       - POSTGRES_USER=tabbycat
@@ -21,12 +18,14 @@ services:
       - pgdata:/var/lib/postgresql
 
   redis:
-    image: redis:6
+    image: redis:8
     volumes:
-     - redis_data:/data
+      - redis_data:/data
 
   web:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
     # Hack to wait until Postgres is up before running things
     command: ["./bin/docker-wait.sh", "--timeout=0", "db:5432", "--", "./bin/docker-run-honcho.sh"]
     depends_on:
@@ -34,6 +33,8 @@ services:
       - redis
     expose:
       - "8000"
+    env_file:
+      - .env
     environment:
       - DEBUG=1
       - IN_DOCKER=1
@@ -42,24 +43,40 @@ services:
       - USING_NGINX=1
     ports:
       - "8000:8000"
+    volumes:
+      - .:/tcd
+      - node_modules:/tcd/node_modules
+      - static_vue:/tcd/tabbycat/static/vue
+      - staticfiles:/tcd/tabbycat/staticfiles
     working_dir: /tcd
 
   worker:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
     # Hack to wait until migration is done before running things
     command: ["./bin/docker-wait.sh", "--timeout=0", "web:8000", "--", "./bin/docker-run-worker.sh"]
     depends_on:
       - db
       - redis
+    env_file:
+      - .env
     environment:
       - DEBUG=1
       - IN_DOCKER=1
       - DISABLE_SENTRY=1
       - DOCKER_REDIS=1
       - USING_NGINX=1
+    volumes:
+      - .:/tcd
+      - node_modules:/tcd/node_modules
+      - static_vue:/tcd/tabbycat/static/vue
+      - staticfiles:/tcd/tabbycat/staticfiles
     working_dir: /tcd
 
 volumes:
   pgdata:
   node_modules:
   redis_data:
+  static_vue:
+  staticfiles:

@@ -1,0 +1,37 @@
+# Development Dockerfile
+# Includes full dev dependencies and source-friendly setup for local development.
+FROM python:3.13
+SHELL ["/bin/bash", "--login", "-c"]
+
+ENV PYTHONUNBUFFERED=1
+ENV IN_DOCKER=1
+ENV DEBUG=1
+
+# System dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl nginx && \
+    rm -rf /var/lib/apt/lists/* && \
+    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+
+WORKDIR /tcd
+
+# Install Python dependencies first for better layer caching
+COPY requirements.txt /tcd/
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Node via nvm and npm dependencies (including devDependencies)
+COPY .nvmrc package.json package-lock.json .npmrc /tcd/
+RUN nvm install && nvm use && npm ci
+
+# Copy project files
+COPY . /tcd/
+
+# Set git to use HTTPS (SSH is often blocked by firewalls)
+RUN git config --global url."https://".insteadOf git://
+
+# Build frontend assets and collect static files
+RUN npm run build && \
+    python ./tabbycat/manage.py collectstatic --noinput -v 0
+
+EXPOSE 8000
+CMD ["./bin/docker-run-honcho.sh"]

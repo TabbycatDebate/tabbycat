@@ -35,12 +35,20 @@ else:
 
 # Multi-tenancy & CSRF
 MULTI_TENANT_MODE = os.environ.get('MULTI_TENANT_MODE', 'true').lower() in ('true', '1', 'yes')
-TABBYCAT_BASE_DOMAIN = os.environ.get('TABBYCAT_BASE_DOMAIN', 'dash.tab.work.gd')
+TABBYCAT_BASE_DOMAIN = os.environ.get('TABBYCAT_BASE_DOMAIN', 'example.com')
 TENANT_BASE_DOMAIN = os.environ.get('TENANT_BASE_DOMAIN', TABBYCAT_BASE_DOMAIN)
 
 CSRF_TRUSTED_ORIGINS = [
+    f"http://{TABBYCAT_BASE_DOMAIN}",
+    f"http://{TABBYCAT_BASE_DOMAIN}:8000",
     f"https://{TABBYCAT_BASE_DOMAIN}",
+    f"http://*.{TABBYCAT_BASE_DOMAIN}",
+    f"http://*.{TABBYCAT_BASE_DOMAIN}:8000",
     f"https://*.{TABBYCAT_BASE_DOMAIN}",
+    "http://localhost",
+    "http://localhost:8000",
+    "http://*.localhost",
+    "http://*.localhost:8000",
 ]
 if os.environ.get('CSRF_TRUSTED_ORIGINS'):
     CSRF_TRUSTED_ORIGINS.extend(
@@ -73,7 +81,7 @@ if REDIS_URL:
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
             "CONFIG": {
-                "hosts": [REDIS_URL],
+                "hosts": [{"address": REDIS_URL, "socket_timeout": 10}],
                 "group_expiry": 10800,
             },
         },
@@ -95,7 +103,7 @@ elif bool(int(os.environ.get('DOCKER_REDIS', 0))):
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
             "CONFIG": {
-                "hosts": [("redis", 6379)],
+                "hosts": [{"host": "redis", "port": 6379, "socket_timeout": 10}],
                 "group_expiry": 10800,
             },
         },
