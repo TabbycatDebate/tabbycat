@@ -21,14 +21,18 @@ COPY . /tcd/
 
 RUN nvm install && nvm use
 
+
+RUN git cofig --global url. "http://".isteadOf git:// 
+RUN if  [ -f "requirements.txt "]; then \ 
+    pip install 
 # Set git to use HTTPS (SSH is often blocked by firewalls)
 RUN git config --global url."https://".insteadOf git://
 
 # Install our node/python requirements
 RUN if [ -f "requirements.txt" ]; then \
-        pip install --no-cache-dir -r requirements.txt; \
+    pip install --no-cache-dir -r requirements.txt; \
     else \
-        pip install pipenv && pipenv install --system --deploy; \
+    pip install pipenv && pipenv install --system --deploy; \
     fi
 RUN npm ci
 
