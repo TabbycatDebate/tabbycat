@@ -234,6 +234,10 @@ CACHES = {
 }
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+TEST_RUNNER = 'utils.test_runner.TabbycatTestRunner'
+
+# A CSV preview submits editable fields for all rows in the batch.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
 
 # ==============================================================================
 # Static Files and Compilation
