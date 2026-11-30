@@ -380,7 +380,7 @@ class SpeakerCategoryRankStandingsView(AdministratorMixin, CategoryRankColumnsMi
     def get_category_standings(self, category):
         metrics, extra_metrics = self.get_metrics()
         generator = SpeakerStandingsGenerator(metrics, self.rankings, extra_metrics, rank_filter=self.get_rank_filter())
-        return generator.generate(category.speaker_set.all(), round=self.round)
+        return generator.generate(self.get_speakers().filter(categories=category), round=self.round)
 
 
 class PublicSpeakerTabView(PublicTabMixin, BaseSubstantiveSpeakerStandingsView):
@@ -396,7 +396,7 @@ class BaseSpeakerCategoryStandingsView(SingleObjectFromTournamentMixin, BaseSubs
     slug_url_kwarg = 'category'
 
     def get_speakers(self):
-        return self.object.speaker_set.all()
+        return super().get_speakers().filter(categories=self.object)
 
     def get_page_title(self):
         return _("%(category)s Speaker Standings") % {'category': self.object.name}

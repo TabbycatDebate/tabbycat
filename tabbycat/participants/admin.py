@@ -97,8 +97,28 @@ class CoachAdmin(ModelAdmin):
 # ==============================================================================
 
 
+class SpeakerAdminForm(forms.ModelForm):
+
+    class Meta:
+        model = Speaker
+        fields = '__all__'
+
+    def clean(self):
+        cleaned_data = super().clean()
+        team = cleaned_data.get('team')
+        if team is not None:
+            for category in cleaned_data.get('categories', ()):
+                if category.tournament_id != team.tournament_id:
+                    self.add_error('categories', ValidationError(
+                        _("The speaker can't be in a category of a different tournament. Please remove: %(category)s"),
+                        code='invalid_speaker_category', params={'category': str(category)},
+                    ))
+        return cleaned_data
+
+
 @admin.register(Speaker)
 class SpeakerAdmin(ModelAdmin):
+    form = SpeakerAdminForm
     list_filter = ('team__tournament', 'team__institution')
     list_display = ('name', 'team', 'gender')
     search_fields = ('name', 'team__short_name', 'team__long_name',
