@@ -339,7 +339,7 @@ class BaseSpeakerCategoryStandingsView(SingleObjectFromTournamentMixin, BaseSubs
     slug_url_kwarg = 'category'
 
     def get_speakers(self):
-        return self.object.speaker_set.all()
+        return super().get_speakers().filter(categories=self.object)
 
     def get_page_title(self):
         return _("%(category)s Speaker Standings") % {'category': self.object.name}
