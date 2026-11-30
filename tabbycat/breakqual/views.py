@@ -365,6 +365,8 @@ class EditTeamEligibilityView(AdministratorMixin, TournamentMixin, VueTableTempl
 class UpdateEligibilityEditView(BaseUpdateEligibilityEditView):
     action_log_type = ActionLogEntry.ActionType.BREAK_ELIGIBILITY_EDIT
     participant_model = Team
+    participant_tournament_field = 'tournament'
+    category_model = BreakCategory
     many_to_many_field = 'break_categories'
     edit_permission = Permission.EDIT_BREAK_ELIGIBILITY
 
