@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import AutoSaveCounter from '../../templates/allocations/AutoSaveCounter.vue'
 import TablesContainer from './TablesContainer.vue'
 import { useAjax } from '../composables/useAjax.js'
+import { useCheckboxAutosave } from '../composables/useCheckboxAutosave.js'
 import { useCookie } from '../composables/useCookie.js'
 import { useDjangoI18n } from '../composables/useDjangoI18n.js'
 
@@ -27,6 +28,7 @@ const onSaveSuccess = (time) => {
 }
 
 const { ajaxSave } = useAjax(onSaveSuccess)
+const queueSave = useCheckboxAutosave(ajaxSave)
 
 const tablesData = ref(props.tablesData)
 
@@ -51,7 +53,7 @@ const csrftoken = computed(() => getCookie('csrftoken'))
 const saveChecks = (type) => {
   const payload = checked.value[type]
   const message = `Checks for ${payload?.id} as ${payload?.checked}`
-  ajaxSave(props.urls.save, payload, message, null, null, null, null)
+  queueSave(type, props.urls.save, payload, message)
 }
 
 const toggleChecked = (cd) => {
