@@ -201,7 +201,7 @@ for (const completion of ['success', 'failure']) {
     const container = component('./CheckboxTablesContainer.vue', {
       tablesData: [{ data: rows.value }], categories: [{ id: 0 }], urls: { save: '/save' },
     }, {
-      TablesContainer: {}, AutoSaveCounter: {},
+      TablesContainer: {}, AutoSaveCounter: {}, SvgIcon: {},
       useCookie: () => ({ getCookie: () => null }),
       useAjax: () => ({
         ajaxSave: (_url, payload, _message, success, failure) => {
