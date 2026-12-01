@@ -37,7 +37,7 @@ _postpone_button_html = """
     <input type="hidden" name="csrfmiddlewaretoken" value="{}"/>
     <button type="submit" class="btn btn-sm btn-success">
         <div class="d-flex justify-content-center align-items-center">
-            <i data-feather="clock" style="height: 16px;width: 16px;margin-bottom: -2.5px;"></i>
+            <i data-icon="clock" style="height: 16px;width: 16px;margin-bottom: -2.5px;"></i>
         </div>
     </button>
 </form>"""
@@ -486,16 +486,21 @@ class TabbycatTableBuilder(BaseTableBuilder):
             return {'text': self.BLANK_TEXT}
 
         other_teams = {dt.side: self._team_short_name(dt.team) for dt in ts.debate_team.debate.debateteam_set.all()}
+        team_points = {dt.side: getattr(dt, '_points', None) for dt in ts.debate_team.debate.debateteam_set.all()}
         n_teams = max(other_teams.keys()) + 1
+        places = [ordinal(n) for n in reversed(range(1, 5))]
         other_team_strs = [_("Teams in debate:")]
         for side in range(n_teams):
+            line = other_teams.get(side, _("??"))
+            points = team_points.get(side)
+            if points is not None and not ts.debate_team.debate.round.is_break_round:
+                place = places[points] if points < 4 else _("??")
+                line = _("%(team)s (%(place)s)") % {'team': line, 'place': place}
             if ts.debate_team.debate.sides_confirmed:
-                line = _("%(team)s (%(side)s)") % {
-                    'team': other_teams.get(side, _("??")),
+                line = _("%(side)s: %(team)s") % {
                     'side': get_side_name(self.tournament, side, 'abbr'),
+                    'team': line,
                 }
-            else:
-                line = other_teams.get(side, _("??"))
             if side == ts.debate_team.side:
                 line = "<strong>" + line + "</strong>"
             other_team_strs.append(line)
@@ -576,7 +581,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
         if show_institutions and self.tournament.pref('show_adjudicator_institutions'):
             self.add_column({
                 'key': "institution",
-                'icon': 'home',
+                'icon': 'house',
                 'tooltip': _("Institution"),
             }, [escape(adj.institution.code) if adj.institution else self.BLANK_TEXT for adj in adjudicators])
 
@@ -723,7 +728,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
         if self.tournament.pref('show_team_institutions'):
             self.add_column({
                 'key': "institution",
-                'icon': 'home',
+                'icon': 'house',
                 'tooltip': _("Institution"),
             }, [
                 escape(team.institution.code)

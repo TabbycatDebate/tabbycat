@@ -32,7 +32,10 @@ if USE_REDIS_LOCALLY:
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
             "CONFIG": {
-                "hosts": [("localhost", 6379)],
+                "hosts": [{
+                    "address": "redis://localhost:6379",
+                    "socket_timeout": 10,
+                }],
             },
         },
     }
@@ -75,7 +78,7 @@ if ENABLE_DEBUG_TOOLBAR:
 # Email Backend (print all emails to STDOUT)
 # ==============================================================================
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
 
 # ==============================================================================
 # REST Framework (Browse through APIs)
