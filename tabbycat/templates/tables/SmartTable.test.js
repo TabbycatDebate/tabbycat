@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc'
 import { computed, nextTick, shallowReactive, ref, toRef, watch } from 'vue'
 import _ from 'lodash'
+import { useCheckboxAutosave } from '../composables/useCheckboxAutosave.js'
 import { useCheckboxSelection } from '../composables/useCheckboxSelection.js'
 import { useSortableTable } from '../composables/useSortableTable.js'
 
@@ -14,7 +15,7 @@ function component (filename, props, services = {}, emit = () => {}) {
   const script = compileScript(descriptor, { id: filename, genDefaultAs: 'component' })
   const dependencies = {
     _, computed, nextTick, shallowReactive, ref, toRef, watch, onBeforeUnmount() {}, defineAsyncComponent: () => ({}),
-    useCheckboxSelection, useSortableTable, useDjangoI18n: () => ({ gettext: text => text }),
+    useCheckboxAutosave, useCheckboxSelection, useSortableTable, useDjangoI18n: () => ({ gettext: text => text }),
     SmartHeader: {}, SmartCell: {}, CheckCell: {}, AjaxSelectCell: {}, BallotsCell: {},
     ...services,
   }
@@ -25,11 +26,14 @@ function component (filename, props, services = {}, emit = () => {}) {
 
 const checkbox = extra => ({ component: 'check-cell', checked: false, type: 0, ...extra })
 
-function table (cells, save = () => {}) {
+function table (cells, save = () => {}, onToggle = () => {}) {
   const events = []
   const props = shallowReactive({ tableHeaders: [{ key: 'check' }], tableContent: cells.map(cell => [cell]) })
   const view = component('./SmartTable.vue', props, {},
-    (...event) => events.push(event))
+    (...event) => {
+      events.push(event)
+      if (event[0] === 'toggle-checked') onToggle(event[1])
+    })
   for (const cell of cells) {
     const instance = component('./CheckCell.vue', { cellData: cell }, { useAjax: () => ({ ajaxSave: save }) },
       (...event) => events.push(event))
@@ -189,3 +193,38 @@ test('cancelled drags do not steal focus, and an outside release cannot swallow 
     delete globalThis.document
   }
 })
+
+for (const completion of ['success', 'failure']) {
+  test(`pressing Space twice queues the latest snapshot after the first save ends in ${completion}`, () => {
+    const rows = ref([[checkbox({ id: 1 })], [checkbox({ id: 2 })]])
+    const requests = []
+    const container = component('./CheckboxTablesContainer.vue', {
+      tablesData: [{ data: rows.value }], categories: [{ id: 0 }], urls: { save: '/save' },
+    }, {
+      TablesContainer: {}, AutoSaveCounter: {}, SvgIcon: {},
+      useCookie: () => ({ getCookie: () => null }),
+      useAjax: () => ({
+        ajaxSave: (_url, payload, _message, success, failure) => {
+          requests.push({ payload, success, failure })
+        },
+      }),
+    })
+    const { view } = table(rows.value.flat(), undefined, container.toggleChecked)
+    const target = Object.freeze({})
+    view.tableElement.value = target
+    view.start(rows.value, 0, 0)
+    view.extend(1, 0)
+
+    const space = { target, preventDefault() {} }
+    view.toggleSelectedWithSpace(space)
+    view.toggleSelectedWithSpace(space)
+
+    assert.equal(requests.length, 1)
+    assert.deepEqual(Object.values(requests[0].payload).map(cell => cell.checked), [true, true])
+    assert.deepEqual(rows.value.flat().map(cell => cell.checked), [false, false])
+
+    requests[0][completion]()
+    assert.equal(requests.length, 2)
+    assert.deepEqual(Object.values(requests[1].payload).map(cell => cell.checked), [false, false])
+  })
+}
