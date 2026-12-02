@@ -15,6 +15,7 @@ from operator import attrgetter
 from adjallocation.models import DebateAdjudicator
 from adjfeedback.models import AdjudicatorFeedback
 from draw.models import DebateTeam
+from draw.types import DebateSide
 from results.prefetch import populate_confirmed_ballots
 from tournaments.models import Round
 
@@ -262,10 +263,7 @@ class FeedbackProgressForTeam(BaseFeedbackProgress):
         self.team = team
         if tournament is None:
             tournament = team.tournament
-        self.enforce_orallist_prelim = (tournament.pref("show_splitting_adjudicators") and
-                                        tournament.pref("ballots_per_debate_prelim") == 'per-adj')
-        self.enforce_orallist_elim = (tournament.pref("show_splitting_adjudicators") and
-                                      tournament.pref("ballots_per_debate_elim") == 'per-adj')
+        self.orallist_stages = self._orallist_stages(tournament)
         feedback_policy = tournament.pref("feedback_from_teams")
         expected_targets = team_feedback_expected_targets(feedback_policy)
         self.allow_multiple = feedback_policy in ['all-voting-adjs-allowed', 'all-adjs-allowed']
@@ -275,10 +273,15 @@ class FeedbackProgressForTeam(BaseFeedbackProgress):
         self.stages = feedback_stages(tournament, 'feedback_from_teams_rounds')
         super().__init__(tournament)
 
-    def _enforce_orallist(self, rd):
-        if rd.stage == Round.Stage.ELIMINATION:
-            return self.enforce_orallist_elim
-        return self.enforce_orallist_prelim
+    @staticmethod
+    def _orallist_stages(tournament):
+        if (team_feedback_expected_targets(tournament.pref("feedback_from_teams")) != "orallist" or
+                not tournament.pref("show_splitting_adjudicators")):
+            return set()
+        return {stage for stage, preference in (
+            (Round.Stage.PRELIMINARY, "ballots_per_debate_prelim"),
+            (Round.Stage.ELIMINATION, "ballots_per_debate_elim"),
+        ) if tournament.pref(preference) == "per-adj"}
 
     @staticmethod
     def _submitted_feedback_queryset_operations(queryset, stages):
@@ -292,20 +295,23 @@ class FeedbackProgressForTeam(BaseFeedbackProgress):
         return self._submitted_feedback_queryset_operations(queryset, self.stages)
 
     @staticmethod
-    def _debateteam_queryset_operations(queryset, stages):
+    def _debateteam_queryset_operations(queryset, stages, orallist_stages):
         # this is also used by get_feedback_progress
-        debateteams = queryset.filter(
+        debateteams = queryset.exclude(side=DebateSide.BYE).filter(
             debate__ballotsubmission__confirmed=True,
+            debate__ballotsubmission__forfeit=False,
             debate__round__silent=False,
             debate__round__stage__in=stages,
         ).select_related('debate', 'debate__round').prefetch_related(
             'debate__debateadjudicator_set__adjudicator')
-        populate_confirmed_ballots([dt.debate for dt in debateteams], results=True)
+        if debates := [dt.debate for dt in debateteams if dt.debate.round.stage in orallist_stages]:
+            populate_confirmed_ballots(debates, results=True)
         return debateteams
 
     def _get_debateteams(self):
         if not hasattr(self, '_debateteams'):
-            self._debateteams = self._debateteam_queryset_operations(self.team.debateteam_set, self.stages)
+            self._debateteams = self._debateteam_queryset_operations(
+                self.team.debateteam_set, self.stages, self.orallist_stages)
         return self._debateteams
 
     def get_expected_trackers(self):
@@ -327,7 +333,7 @@ class FeedbackProgressForTeam(BaseFeedbackProgress):
             # debate for which there is a confirmed ballot, and the round is not
             # silent.
             trackers = [FeedbackExpectedSubmissionFromTeamTracker(
-                            dt, self._enforce_orallist(dt.debate.round), self.allow_multiple)
+                            dt, dt.debate.round.stage in self.orallist_stages, self.allow_multiple)
                         for dt in debateteams]
             self._prefetch_tracker_acceptable_submissions(trackers,
                         attrgetter('source'), attrgetter('source_team'))
@@ -408,7 +414,7 @@ def get_feedback_progress(tournament):
     teams_progress = []
     adjs_progress = []
 
-    teams = tournament.team_set.prefetch_related('speaker_set').all()
+    teams = tournament.team_set.select_related('institution').prefetch_related('speaker_set')
 
     submitted_feedback_by_team_id = {team.id: [] for team in teams}
     submitted_feedback_teams = AdjudicatorFeedback.objects.filter(
@@ -421,17 +427,18 @@ def get_feedback_progress(tournament):
 
     debateteams_by_team_id = {team.id: [] for team in teams}
     debateteams = DebateTeam.objects.filter(team__in=teams)
-    debateteams = FeedbackProgressForTeam._debateteam_queryset_operations(debateteams, team_stages)
+    debateteams = FeedbackProgressForTeam._debateteam_queryset_operations(
+        debateteams, team_stages, FeedbackProgressForTeam._orallist_stages(tournament))
     for debateteam in debateteams:
         debateteams_by_team_id[debateteam.team_id].append(debateteam)
 
     for team in teams:
-        progress = FeedbackProgressForTeam(team)
+        progress = FeedbackProgressForTeam(team, tournament)
         progress._submitted_feedback = submitted_feedback_by_team_id[team.id]
         progress._debateteams = debateteams_by_team_id[team.id]
         teams_progress.append(progress)
 
-    adjudicators = tournament.adjudicator_set.all()
+    adjudicators = tournament.adjudicator_set.select_related('institution')
 
     submitted_feedback_by_adj_id = {adj.id: [] for adj in adjudicators}
     submitted_feedback_adjs = AdjudicatorFeedback.objects.filter(
@@ -449,7 +456,7 @@ def get_feedback_progress(tournament):
         debateadjs_by_adj_id[debateadj.adjudicator_id].append(debateadj)
 
     for adj in adjudicators:
-        progress = FeedbackProgressForAdjudicator(adj)
+        progress = FeedbackProgressForAdjudicator(adj, tournament)
         progress._submitted_feedback = submitted_feedback_by_adj_id[adj.id]
         progress._debateadjudicators = debateadjs_by_adj_id[adj.id]
         adjs_progress.append(progress)

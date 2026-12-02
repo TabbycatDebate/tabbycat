@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from adjallocation.models import DebateAdjudicator
 from adjfeedback.models import AdjudicatorFeedback
+from draw.manager import BaseDrawManager
 from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
 from participants.models import Adjudicator, Institution, Speaker, Team
@@ -336,6 +337,20 @@ class TestFeedbackProgress(TestCase):
         self.assertEqual(progress.num_unsubmitted(), unsubmitted)
         self.assertAlmostEqual(progress.coverage(), coverage)
         return progress
+
+    def test_team_owes_no_feedback_for_bye_with_automatic_ballot(self):
+        self.tournament.preferences['draw_rules__bye_team_results'] = 'points'
+        team = self._team(0)
+        debate, = BaseDrawManager(self.rd)._make_bye_debates([team], room_rank=0)
+        self.assertTrue(debate.ballotsubmission_set.filter(
+            confirmed=True, submitter_type=BallotSubmission.Submitter.AUTOMATION).exists())
+        self.assertTeamProgress('orallist', False, 0, 0, 0, 0, 0, 1.0)
+
+    def test_teams_owe_no_feedback_for_confirmed_forfeit(self):
+        debate = self._create_debate((0, 1), (0,), "a")
+        debate.ballotsubmission_set.update(forfeit=True)
+        for team in (0, 1):
+            self.assertTeamProgress('all-adjs', False, team, 0, 0, 0, 0, 1.0)
 
     def test_team_progress_all_good_orallist(self):
         self.tournament.preferences['feedback__feedback_from_teams'] = 'all-adjs'
