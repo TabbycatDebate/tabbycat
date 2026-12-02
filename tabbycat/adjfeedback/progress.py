@@ -10,12 +10,16 @@ adjudicator).
  """
 
 import logging
+from collections import defaultdict
 from operator import attrgetter
+
+from django.db.models import F
 
 from adjallocation.models import DebateAdjudicator
 from adjfeedback.models import AdjudicatorFeedback
 from draw.models import DebateTeam
 from draw.types import DebateSide
+from results.models import TeamScoreByAdj
 from results.prefetch import populate_confirmed_ballots
 from tournaments.models import Round
 
@@ -92,8 +96,12 @@ class FeedbackExpectedSubmissionFromTeamTracker(BaseFeedbackExpectedSubmissionTr
         enforced, so instead we just expect it to be on any adjudicator on the
         panel."""
 
-        if self.enforce_orallist and self.source.debate.confirmed_ballot:
-            majority = self.source.debate.confirmed_ballot.result.majority_adjudicators()
+        if self.enforce_orallist and hasattr(self.source.debate, '_feedback_orallists'):
+            return self.source.debate._feedback_orallists
+
+        ballot = self.source.debate.confirmed_ballot if self.enforce_orallist else None
+        if ballot and ballot.result.is_voting:
+            majority = ballot.result.majority_adjudicators()
             chair = self.source.debate.adjudicators.chair
             if chair in majority:
                 return [chair]
@@ -256,6 +264,36 @@ class BaseFeedbackProgress:
                 tracker._acceptable_submissions.append(feedback)
 
 
+def _populate_feedback_orallists(debates):
+    # The saved team result already includes the chair's casting vote, if needed.
+    # Read each adjudicator's vote on that same ballot's winning team.
+    saved_votes = TeamScoreByAdj.objects.filter(
+        ballot_submission__debate_id__in={debate.pk for debate in debates},
+        ballot_submission__confirmed=True, ballot_submission__single_adj=False,
+        debate_team__teamscore__ballot_submission_id=F('ballot_submission_id'),
+        debate_team__teamscore__win=True, win__isnull=False,
+    ).values_list('ballot_submission__debate_id', 'debate_adjudicator__adjudicator_id', 'win')
+    votes_by_debate = defaultdict(list)
+    for debate_id, adj_id, win in saved_votes:
+        votes_by_debate[debate_id].append((adj_id, win))
+
+    missing = []
+    for debate in debates:
+        panel = debate.adjudicators
+        voting = {adj.pk: adj for adj in panel.voting()}
+        votes = votes_by_debate[debate.pk]
+        if len(votes) == len(voting) and voting.keys() == {adj_id for adj_id, _ in votes}:
+            majority = [voting[adj_id] for adj_id, win in votes if win]
+            if majority:
+                debate._feedback_orallists = [panel.chair] if panel.chair in majority else majority
+                continue
+        missing.append(debate)
+
+    # Older ballots may lack the saved per-adjudicator results.
+    if missing:
+        populate_confirmed_ballots(missing, results=True)
+
+
 class FeedbackProgressForTeam(BaseFeedbackProgress):
     """Class to compute feedback submitted or owed by a team."""
 
@@ -305,7 +343,7 @@ class FeedbackProgressForTeam(BaseFeedbackProgress):
         ).select_related('debate', 'debate__round').prefetch_related(
             'debate__debateadjudicator_set__adjudicator')
         if debates := [dt.debate for dt in debateteams if dt.debate.round.stage in orallist_stages]:
-            populate_confirmed_ballots(debates, results=True)
+            _populate_feedback_orallists(debates)
         return debateteams
 
     def _get_debateteams(self):

@@ -352,6 +352,16 @@ class TestFeedbackProgress(TestCase):
         for team in (0, 1):
             self.assertTeamProgress('all-adjs', False, team, 0, 0, 0, 0, 1.0)
 
+    def test_orallist_progress_with_incomplete_saved_votes(self):
+        debate = self._create_debate((0, 1), (0, 1, 2), "ann")
+        self._create_feedback(self._dt(debate, 0), 1)
+        self._create_feedback(self._dt(debate, 1), 0)
+        # Remove one vote from the winning team's summary on a rolled-chair ballot.
+        debate.confirmed_ballot.teamscorebyadj_set.filter(
+            debate_team__side=DebateSide.NEG, debate_adjudicator=self._da(debate, 1)).delete()
+        self.assertTeamProgress('orallist', True, 0, 1, 1, 1, 0, 1.0)
+        self.assertTeamProgress('orallist', True, 1, 1, 1, 0, 1, 0.0)
+
     def test_team_progress_all_good_orallist(self):
         self.tournament.preferences['feedback__feedback_from_teams'] = 'all-adjs'
         self._create_team_progress_dataset(0, 4, 6)
