@@ -8,6 +8,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.fields import DateTimeField
+from rest_framework.response import Response
 from rest_framework.test import APITestCase
 
 from actionlog.models import ActionLogEntry
@@ -15,13 +16,15 @@ from adjallocation.models import PreformedPanel
 from adjfeedback.models import AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from availability.models import RoundAvailability
 from breakqual.models import BreakingTeam
-from checkins.models import Event
+from checkins.models import Event, PersonIdentifier
+from draw.models import TeamSideAllocation
 from options.models import TournamentPreferenceModel
 from participants.models import Adjudicator, Institution, Speaker, Team, TournamentInstitution
 from results.models import BallotSubmission, SpeakerScore
 from tournaments.models import Round, Tournament
 from users.models import UserPermission
 from users.permissions import Permission
+from utils.misc import reverse_tournament
 from utils.tests import CompletedTournamentTestMixin, V1_ROOT_URL
 from venues.models import Venue
 
@@ -76,6 +79,34 @@ class TournamentViewsetTests(CompletedTournamentTestMixin, APITestCase):
         response = self.client.get(self.reverse_url('api-tournament-detail'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["id"], self.tournament.id)
+
+    def test_tournament_writes_require_staff(self):
+        list_url = reverse('api-tournament-list')
+        detail_url = self.reverse_url('api-tournament-detail')
+        write_actions = (
+            (self.client.post, list_url, 'create'),
+            (self.client.post, detail_url, 'update'),
+            (self.client.patch, detail_url, 'partial_update'),
+            (self.client.delete, detail_url, 'destroy'),
+        )
+        user_model = get_user_model()
+        for user, expected_status in ((None, 401), (user_model(), 403), (user_model(is_staff=True), 204)):
+            self.client.force_authenticate(user=user)
+            for request, url, action in write_actions:
+                with self.subTest(action=action, expected_status=expected_status):
+                    with patch(f'api.views.TournamentViewSet.{action}', return_value=Response(status=204)):
+                        self.assertEqual(request(url).status_code, expected_status)
+
+
+class GlobalInstitutionViewsetTests(APITestCase):
+
+    def test_list_global_institutions_requires_staff(self):
+        url = reverse('api-global-institution-list')
+        user_model = get_user_model()
+        for user, expected_status in ((None, 401), (user_model(), 403), (user_model(is_staff=True), 200)):
+            with self.subTest(expected_status=expected_status):
+                self.client.force_authenticate(user=user)
+                self.assertEqual(self.client.get(url).status_code, expected_status)
 
 
 class ParticipantNameValidationTests(CompletedTournamentTestMixin, APITestCase):
@@ -545,8 +576,42 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_access_with_private_url(self):
+        self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
         response = self.client.get(reverse('api-ballot-list', kwargs={'tournament_slug': self.tournament.slug, 'round_seq': 1, 'debate_pk': 12}), headers={"Authorization": "Key urlkey"})
         self.assertEqual(response.status_code, 200)
+
+    def test_read_ballots_requires_explicit_release_or_private_url_access(self):
+        url = self.reverse_url('api-ballot-list', round_seq=1, debate_pk=12)
+        headers = {"Authorization": "Key urlkey"}
+        self.tournament.preferences['data_entry__participant_ballots'] = 'off'
+        self.tournament.preferences['tab_release__private_ballots_released'] = False
+        self.tournament.preferences['tab_release__ballots_released'] = False
+        self.tournament.preferences['tab_release__all_results_released'] = False
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 403)
+
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
+
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class ParticipantCheckinTests(CompletedTournamentTestMixin, APITestCase):
+
+    def test_participant_self_checkin_requires_enabled_private_key(self):
+        adjudicator = Adjudicator.objects.create(tournament=self.tournament, name='Check-in adjudicator', url_key='checkin-test-key')
+        PersonIdentifier.objects.create(person=adjudicator)
+        url = self.reverse_url('api-adjudicator-checkin', pk=adjudicator.pk)
+        headers = {"Authorization": f"Key {adjudicator.url_key}"}
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = False
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 403)
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = True
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
+        self.assertEqual(self.client.post(url, headers=headers).status_code, 403)
 
 
 class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
@@ -726,6 +791,143 @@ class AvailabilitiesViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
                         self.assertEqual(response.status_code, 400)
                         self.assertEqual(set(RoundAvailability.objects.values_list('pk', flat=True)), before)
+
+
+class SideAllocationsViewTests(CompletedTournamentTestMixin, APITestCase):
+    round_seq = 4
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+        self.tournament.preferences['public_features__public_side_allocations'] = False
+        self.teams = list(self.tournament.team_set.order_by('id')[:4])
+        self.url = self.reverse_url('api-sideallocation-list')
+
+    def team_url(self, team):
+        return 'http://testserver' + reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': team.pk})
+
+    def allocate(self, team, side, round=None):
+        TeamSideAllocation.objects.create(round=round or self.round, team=team, side=side)
+
+    def get_allocations(self):
+        return dict(TeamSideAllocation.objects.filter(round=self.round).values_list('team_id', 'side'))
+
+    def test_get_side_allocations(self):
+        self.allocate(self.teams[1], 1)
+        self.allocate(self.teams[0], 0)
+        self.allocate(self.teams[2], 1, round=self.tournament.round_set.get(seq=3))
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [
+            {'team': self.team_url(self.teams[0]), 'side': 'aff'},
+            {'team': self.team_url(self.teams[1]), 'side': 'neg'},
+        ])
+
+    def test_put_replaces_side_allocations(self):
+        self.allocate(self.teams[0], 0)
+        self.allocate(self.teams[1], 0)
+
+        response = self.client.put(self.url, [
+            {'team': self.team_url(self.teams[1]), 'side': 'neg'},
+            {'team': self.team_url(self.teams[2]), 'side': 0},
+            {'team': self.team_url(self.teams[3]), 'side': None},
+        ], format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [
+            {'team': self.team_url(self.teams[1]), 'side': 'neg'},
+            {'team': self.team_url(self.teams[2]), 'side': 'aff'},
+        ])
+        self.assertEqual(self.get_allocations(), {self.teams[1].id: 1, self.teams[2].id: 0})
+
+    def test_patch_updates_included_teams(self):
+        self.allocate(self.teams[0], 0)
+        self.allocate(self.teams[1], 1)
+        self.allocate(self.teams[2], 1)
+
+        response = self.client.patch(self.url, [
+            {'team': self.team_url(self.teams[0]), 'side': 'neg'},
+            {'team': self.team_url(self.teams[1]), 'side': None},
+            {'team': self.team_url(self.teams[3]), 'side': 'aff'},
+        ], format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.get_allocations(), {self.teams[0].id: 1, self.teams[2].id: 1, self.teams[3].id: 0})
+        self.assertEqual(len(response.json()), 3)
+
+    def test_delete_side_allocations(self):
+        other_round = self.tournament.round_set.get(seq=3)
+        self.allocate(self.teams[0], 0)
+        self.allocate(self.teams[1], 1)
+        self.allocate(self.teams[0], 1, round=other_round)
+
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.get_allocations(), {})
+        self.assertTrue(TeamSideAllocation.objects.filter(round=other_round).exists())
+
+    def test_logs_action(self):
+        response = self.client.patch(self.url, [{'team': self.team_url(self.teams[0]), 'side': 'aff'}], format='json')
+        self.assertEqual(response.status_code, 200)
+        log = ActionLogEntry.objects.get(type=ActionLogEntry.ActionType.SIDE_PREALLOCATIONS_SAVE)
+        self.assertEqual(log.agent, ActionLogEntry.Agent.API)
+        self.assertEqual(log.round, self.round)
+
+    def test_rejects_invalid_allocations(self):
+        other_tournament = Tournament.objects.create(slug='other', name='Other')
+        other_team = other_tournament.team_set.create(reference='Other')
+        other_team_url = 'http://testserver' + reverse_tournament('api-team-detail', other_tournament, kwargs={'pk': other_team.pk})
+        self.allocate(self.teams[0], 0)
+
+        payloads = {
+            'duplicate team': [
+                {'team': self.team_url(self.teams[1]), 'side': 'aff'},
+                {'team': self.team_url(self.teams[1]), 'side': 'neg'},
+            ],
+            'side not in format': [{'team': self.team_url(self.teams[1]), 'side': 'co'}],
+            'bye': [{'team': self.team_url(self.teams[1]), 'side': 'bye'}],
+            'side out of range': [{'team': self.team_url(self.teams[1]), 'side': 2}],
+            'missing side': [{'team': self.team_url(self.teams[1])}],
+            'team in other tournament': [{'team': other_team_url, 'side': 'aff'}],
+            'not a list': {'team': self.team_url(self.teams[1]), 'side': 'aff'},
+        }
+        for method in ['put', 'patch']:
+            for name, payload in payloads.items():
+                with self.subTest(method=method, payload=name):
+                    response = getattr(self.client, method)(self.url, payload, format='json')
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(self.get_allocations(), {self.teams[0].id: 0})
+
+    def test_public_access(self):
+        self.client.logout()
+        self.allocate(self.teams[0], 0)
+        payload = [{'team': self.team_url(self.teams[1]), 'side': 'aff'}]
+
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+
+        self.tournament.preferences['public_features__public_side_allocations'] = True
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [{'team': self.team_url(self.teams[0]), 'side': 'aff'}])
+
+        for method in ['put', 'patch', 'delete']:
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(self.url, payload, format='json')
+                self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.get_allocations(), {self.teams[0].id: 0})
+
+    def test_requires_permission(self):
+        user = get_user_model().objects.create_user(username='sides', password='sides')
+        self.client.force_authenticate(user=user)
+        payload = [{'team': self.team_url(self.teams[0]), 'side': 'aff'}]
+
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.patch(self.url, payload, format='json').status_code, 403)
+        self.assertEqual(self.get_allocations(), {})
+
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.EDIT_ALLOCATESIDES)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.client.patch(self.url, payload, format='json').status_code, 200)
+        self.assertEqual(self.get_allocations(), {self.teams[0].id: 0})
 
 
 class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
