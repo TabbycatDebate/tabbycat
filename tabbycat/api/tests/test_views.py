@@ -982,7 +982,7 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
         debate = round.debate_set.first()
         ballot = debate.ballotsubmission_set.first()
         panel = PreformedPanel.objects.create(round=round, room_rank=1)
-        self.tournament.preferences.all()  # Populate preferences
+        self.tournament.preferences['ui_options__team_code_names'] = 'off'  # Store the preference in the database
         preference = TournamentPreferenceModel.objects.get(instance=self.tournament, section='ui_options', name='team_code_names')
         adjudicator = self.tournament.adjudicator_set.first()
         feedback = AdjudicatorFeedback.objects.create(adjudicator=adjudicator, source_team=debate.debateteam_set.first(), score=3)
@@ -1092,3 +1092,17 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual([listed['id'] for listed in self.get_entries()], [entry.id])
         response = self.client.get(self.reverse_url('api-actionlogentry-detail', pk=entry.pk))
         self.assertEqual(response.status_code, 200)
+
+    def test_ip_address_only_shown_to_staff(self):
+        entry = self.log(ip_address='127.0.0.1')
+        detail_url = self.reverse_url('api-actionlogentry-detail', pk=entry.pk)
+        self.assertEqual(self.get_entries()[0]['ip_address'], '127.0.0.1')
+        self.assertEqual(self.client.get(detail_url).data['ip_address'], '127.0.0.1')
+
+        user = get_user_model().objects.create_user('log-viewer', password='log-viewer')
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_ACTIONLOGENTRIES)
+        self.client.login(username='log-viewer', password='log-viewer')
+        self.assertNotIn('ip_address', self.get_entries()[0])
+        response = self.client.get(detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('ip_address', response.data)
