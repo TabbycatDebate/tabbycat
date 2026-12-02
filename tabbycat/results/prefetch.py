@@ -4,6 +4,7 @@ from itertools import groupby
 from adjallocation.models import DebateAdjudicator
 from checkins.utils import get_checkins
 from draw.models import DebateTeam
+from draw.types import DebateSide
 from tournaments.models import Tournament
 
 from .models import BallotSubmission, SpeakerScore, SpeakerScoreByAdj, TeamScore, TeamScoreByAdj
@@ -99,11 +100,15 @@ def populate_results(ballotsubs, tournament=None):
         debate__ballotsubmission__in=ballotsubs,
     ).select_related('team', 'team__tournament').order_by('debate_id').distinct()
     nsides_per_debate = {d_id: max([dt.side for dt in dts]) + 1 for d_id, dts in groupby(debateteams, key=lambda dt: dt.debate_id)}
+    bye_debate_ids = {dt.debate_id for dt in debateteams if dt.side == DebateSide.BYE}
     criteria = tournament.scorecriterion_set.all()
 
     # Create the DebateResults
     for ballotsub in ballotsubs:
-        sides = [-1] if ballotsub.debate.is_bye else range(nsides_per_debate.get(ballotsub.debate_id, tournament.pref('teams_in_debate')))
+        if ballotsub.debate_id in bye_debate_ids:
+            sides = [DebateSide.BYE]
+        else:
+            sides = range(nsides_per_debate.get(ballotsub.debate_id, tournament.pref('teams_in_debate')))
         result = DebateResult(ballotsub, load=False, sides=sides, criteria=criteria)
         result.init_blank_buffer()
 
