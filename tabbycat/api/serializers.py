@@ -1129,7 +1129,15 @@ class ActionLogEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = ActionLogEntry
         fields = ('id', 'url', 'type', 'timestamp', 'user', 'ip_address', 'agent', 'round', 'object')
-        read_only_fields = fields
+
+    def get_fields(self):
+        fields = super().get_fields()
+        # IP addresses are only shown to staff, as in the Edit Database area.
+        # The schema is generated without a view, so it keeps the field.
+        if 'view' in self.context and not self.context['request'].user.is_staff:
+            fields.pop('ip_address')
+
+        return fields
 
 
 def get_metrics_field_type(generator):
