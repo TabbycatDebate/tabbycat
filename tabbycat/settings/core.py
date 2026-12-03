@@ -215,7 +215,10 @@ TEMPLATES = [
 
 PUBLIC_FAST_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_FAST_CACHE_TIMEOUT', 60 * 1))
 PUBLIC_SLOW_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_SLOW_CACHE_TIMEOUT', 60 * 3.5))
-TAB_PAGES_CACHE_TIMEOUT = int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', 60 * 120))
+# Keep tabs within the fast cache window so changes to published rankings take effect promptly.
+TAB_PAGES_CACHE_TIMEOUT = min(
+    PUBLIC_FAST_CACHE_TIMEOUT, int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', PUBLIC_FAST_CACHE_TIMEOUT)),
+)
 
 # Default non-heroku cache is to use local memory
 CACHES = {

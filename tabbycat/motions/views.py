@@ -16,7 +16,8 @@ from notifications.views import RoleColumnMixin, RoundTemplateEmailCreateView
 from participants.models import Speaker
 from results.models import BallotSubmission
 from tournaments.mixins import (CurrentRoundMixin, OptionalAssistantTournamentPageMixin,
-                                PublicTournamentPageMixin, RoundMixin, TournamentMixin)
+                                PublicTournamentPageMixin, refresh_publication_cache, RoundMixin,
+                                TournamentMixin, TournamentPublicationCacheMixin)
 from tournaments.models import Round
 from users.permissions import Permission
 from utils.misc import redirect_round, reverse_tournament
@@ -27,8 +28,9 @@ from .models import Motion, RoundMotion
 from .statistics import MotionBPStatsCalculator, MotionTwoTeamStatsCalculator, RoundMotionBPStatsCalculator, RoundMotionTwoTeamStatsCalculator
 
 
-class PublicMotionsView(PublicTournamentPageMixin, TemplateView):
+class PublicMotionsView(PublicTournamentPageMixin, TournamentPublicationCacheMixin, TemplateView):
     public_page_preference = 'public_motions'
+    publication_cache_group = 'motions'
     template_name = 'public_motions.html'
 
     def get_context_data(self, **kwargs):
@@ -169,6 +171,7 @@ class BaseReleaseMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Pos
         round = self.round
         round.motions_status = self.motions_status
         round.save()
+        refresh_publication_cache(self.tournament.pk, 'motions')
         self.log_action()
 
         if self.motions_status == Round.MotionsStatus.MOTIONS_RELEASED and settings.ENABLE_PUSH_NOTIFICATIONS:

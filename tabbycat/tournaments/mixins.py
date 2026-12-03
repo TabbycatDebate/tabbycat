@@ -1,11 +1,14 @@
 import json
 import logging
+from uuid import uuid4
 
 from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.contrib import messages
-from django.core.cache import cache
+from django.core.cache import cache, caches, DEFAULT_CACHE_ALIAS
+from django.core.cache.backends.locmem import LocMemCache
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
@@ -340,6 +343,28 @@ class PublicTournamentPageMixin(PersonalizablePublicTournamentPageMixin, CacheMi
     """
 
     pass
+
+
+def _publication_cache_key(tournament_id, group):
+    return f'public-page-publication:{tournament_id}:{group}'
+
+
+def refresh_publication_cache(tournament_id, group):
+    key = _publication_cache_key(tournament_id, group)
+    transaction.on_commit(lambda: cache.set(key, uuid4(), None))
+
+
+class TournamentPublicationCacheMixin(CacheMixin):
+    publication_cache_group = None
+
+    def get_cache_key_prefix(self):
+        # Another web worker cannot see invalidations in a process-local cache.
+        if isinstance(caches[DEFAULT_CACHE_ALIAS], LocMemCache):
+            return None
+
+        key = _publication_cache_key(self.tournament.pk, self.publication_cache_group)
+        version = cache.get_or_set(key, uuid4, None)
+        return f'{super().get_cache_key_prefix()}:{key}:{version}'
 
 
 class OptionalAssistantTournamentPageMixin(AssistantMixin, TournamentAccessControlledPageMixin):
