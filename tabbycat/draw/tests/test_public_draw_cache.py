@@ -48,13 +48,13 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
         self.admin.force_login(get_user_model().objects.create_superuser('tab-director'))
         self.client.cookies[settings.CSRF_COOKIE_NAME] = 'a' * 32
 
-    def change_draw_status(self, view_name):
-        response = self.admin.post(reverse_round(view_name, self.round))
+    def change_draw_status(self, view_name, *, language='en'):
+        response = self.admin.post(reverse_round(view_name, self.round), headers={'Accept-Language': language})
         self.assertRedirects(response, reverse_round('draw-display', self.round),
             fetch_redirect_response=False)
         self.round.refresh_from_db()
 
-    def test_release_publishes_tables_before_a_burst_of_public_requests(self):
+    def test_release_publishes_one_snapshot_in_the_publishers_locale(self):
         self.tournament.preferences['public_features__public_draw'] = 'current'
         url = reverse_tournament('draw-public-current-rounds', self.tournament)
         self.assertContains(self.client.get(url), 'has yet to be released')
@@ -74,7 +74,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
                 client.cookies[settings.CSRF_COOKIE_NAME] = self.client.cookies[settings.CSRF_COOKIE_NAME].value
                 response = client.get(url, headers={'Accept-Language': language})
                 payload = response.content.decode().split('tablesData:', 1)[1].lstrip()
-                return response.status_code, json.JSONDecoder().raw_decode(payload)[0]
+                return response.status_code, response.headers['Content-Language'], json.JSONDecoder().raw_decode(payload)[0]
             finally:
                 connections.close_all()
 
@@ -82,19 +82,16 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
             patch('draw.cache.build_public_draw_table', side_effect=build_table) as build,
             patch('draw.views.build_public_draw_table', side_effect=AssertionError('Public request rebuilt the table')),
         ):
-            self.change_draw_status('draw-release')
-            self.assertEqual(build.call_count, 2)
-            snapshots = {
-                language: json.loads(cache.get(draw_table_key(self.round.pk, language))[1])
-                for language in set(languages)
-            }
+            self.change_draw_status('draw-release', language='fr')
+            build.assert_called_once()
+            snapshot = json.loads(cache.get(draw_table_key(self.round.pk))[1])
             with ThreadPoolExecutor(max_workers=readers) as pool:
                 responses = list(pool.map(get_draw, languages))
-            self.assertEqual(build.call_count, 2)
+            build.assert_called_once()
 
-        self.assertEqual(responses, [(200, [snapshots[language]]) for language in languages])
-        self.assertEqual(len(snapshots['en']['data']), self.round.debate_set.count())
-        self.assertCountEqual(built_languages, ('en', 'fr'))
+        self.assertEqual(responses, [(200, language, [snapshot]) for language in languages])
+        self.assertEqual(len(snapshot['data']), self.round.debate_set.count())
+        self.assertEqual(built_languages, ['fr'])
 
     def test_unrelease_rotates_cached_pages_and_rerelease_publishes_a_fresh_table(self):
         token_key = draw_page_token_key(self.tournament.slug)
@@ -127,7 +124,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
                 self.assertNoTables(self.client.get(url, headers={'Accept-Language': 'fr'}))
                 self.assertNotEqual(cache.get(token_key), token)
                 self.assertTrue(all(cache.get(key) for key in old_keys))
-                self.assertIsNone(cache.get(draw_table_key(self.round.pk, 'en')))
+                self.assertIsNone(cache.get(draw_table_key(self.round.pk)))
 
                 self.change_draw_status('draw-teams-release')
                 teams_only = self.get_table_data(self.client.get(url))
@@ -149,7 +146,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
     def test_public_page_can_render_a_missing_snapshot_without_refilling_it(self):
         self.tournament.preferences['public_features__public_draw'] = 'current'
         self.change_draw_status('draw-release')
-        key = draw_table_key(self.round.pk, 'en')
+        key = draw_table_key(self.round.pk)
         self.assertTrue(cache.delete(key))
         url = reverse_tournament('draw-public-current-rounds', self.tournament)
         self.assertResponseTableRowCountsEqual(self.client.get(url), [self.round.debate_set.count()])
@@ -163,7 +160,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
         api_url = reverse_round('api-round-detail', self.round)
         page_url = reverse_round('draw-public-for-round', self.round)
         token_key = draw_page_token_key(self.tournament.slug)
-        snapshot_key = draw_table_key(self.round.pk, 'en')
+        snapshot_key = draw_table_key(self.round.pk)
 
         self.assertNoTables(self.client.get(page_url))
         start_token = cache.get(token_key)

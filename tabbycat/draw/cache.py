@@ -5,7 +5,6 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.utils.cache import add_never_cache_headers
-from django.utils.translation import override
 from django.views.decorators.cache import cache_page
 from django.views.decorators.vary import vary_on_cookie
 
@@ -20,22 +19,20 @@ def invalidate_draw_pages(tournament_slug):
     cache.set(draw_page_token_key(tournament_slug), uuid4().hex, None)
 
 
-def draw_table_key(round_id, language):
-    return f'public-draw-table:{round_id}:{language}'
+def draw_table_key(round_id):
+    return f'public-draw-table:{round_id}'
 
 
 def update_draw_publication(round):
-    keys = {language: draw_table_key(round.pk, language) for language, _ in settings.LANGUAGES}
+    key = draw_table_key(round.pk)
     timeout = settings.PUBLIC_FAST_CACHE_TIMEOUT
     if round.draw_released_for_public and timeout > 0:
         debates = list(round.debate_set_with_prefetches())
-        snapshots = {}
-        for language, key in keys.items():
-            with override(language):
-                snapshots[key] = (round.draw_status, json.dumps(build_public_draw_table(round, debates)))
-        cache.set_many(snapshots, timeout=timeout)
+        # The release request's active locale supplies the table language for all readers.
+        snapshot = (round.draw_status, json.dumps(build_public_draw_table(round, debates)))
+        cache.set(key, snapshot, timeout=timeout)
     else:
-        cache.delete_many(keys.values())
+        cache.delete(key)
     slug = round.tournament.slug
     transaction.on_commit(lambda: invalidate_draw_pages(slug))
 

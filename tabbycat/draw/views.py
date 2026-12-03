@@ -18,8 +18,8 @@ from django.utils.functional import cached_property
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import get_current_timezone_name
-from django.utils.translation import get_language, gettext_lazy, ngettext, override
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext, override
 from django.views.generic.base import TemplateView, View
 from django.views.generic.edit import FormView
 
@@ -222,7 +222,7 @@ class PublicDrawMixin(DrawPageCacheMixin, PersonalizablePublicTournamentPageMixi
 
         tables = []
         for round in self.rounds:
-            snapshot = cache.get(draw_table_key(round.pk, get_language())) if round.draw_released_for_public else None
+            snapshot = cache.get(draw_table_key(round.pk)) if round.draw_released_for_public else None
             if snapshot is not None and snapshot[0] == round.draw_status:
                 table = json.loads(snapshot[1])
             else:
