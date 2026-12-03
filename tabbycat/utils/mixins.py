@@ -167,10 +167,6 @@ class CacheMixin:
 
     cache_timeout = settings.PUBLIC_FAST_CACHE_TIMEOUT
 
-    def get_cache_key_prefix(self):
-        # Keep entries from before the personalized-request bypass out of this cache.
-        return 'public-page-v2'
-
     def dispatch(self, request, *args, **kwargs):
         dispatch = super().dispatch
         user = getattr(request, 'user', None)
@@ -180,9 +176,8 @@ class CacheMixin:
             'Authorization' in request.headers
         )
         if not personalized:
-            key_prefix = self.get_cache_key_prefix()
-            if key_prefix is not None:
-                dispatch = cache_page(self.cache_timeout, key_prefix=key_prefix)(dispatch)
+            # Version the namespace to avoid reading old, potentially personalized entries.
+            dispatch = cache_page(self.cache_timeout, key_prefix='public-page-v2')(dispatch)
         response = dispatch(request, *args, **kwargs)
 
         def prevent_browser_cache(response):

@@ -10,7 +10,6 @@ from django.contrib import messages
 from django.db import DatabaseError, transaction
 from django.db.models import OuterRef, Subquery
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.html import escape, format_html
@@ -38,8 +37,8 @@ from standings.base import StandingsError
 from standings.teams import TeamStandingsGenerator
 from standings.views import BaseStandingsView
 from tournaments.mixins import (CurrentRoundMixin, DebateDragAndDropMixin,
-    OptionalAssistantTournamentPageMixin, PublicTournamentPageMixin, refresh_publication_cache,
-    RoundMixin, TournamentMixin, TournamentPublicationCacheMixin)
+    OptionalAssistantTournamentPageMixin, PublicTournamentPageMixin, RoundMixin,
+    TournamentMixin)
 from tournaments.models import Round
 from tournaments.utils import get_side_name
 from users.permissions import Permission
@@ -178,11 +177,10 @@ class BaseDisplayDrawForCurrentRoundsTableView(BaseDisplayDrawTableView):
 # ==============================================================================
 
 
-class PublicDrawMixin(PublicTournamentPageMixin, TournamentPublicationCacheMixin):
+class PublicDrawMixin(PublicTournamentPageMixin):
     """Governs permissions, particularly those relating to draw release."""
 
     empty_table_title = gettext_lazy("The draw for this round hasn't been released.")
-    publication_cache_group = 'draw'
 
     @cached_property
     def draws_available(self):
@@ -224,11 +222,6 @@ class PublicDrawMixin(PublicTournamentPageMixin, TournamentPublicationCacheMixin
 
 
 class PublicDrawForRoundView(PublicDrawMixin, BaseDisplayDrawForSpecificRoundTableView):
-
-    @cached_property
-    def round(self):
-        # Read the saved release state when rendering a fresh page.
-        return get_object_or_404(self.tournament.round_set, seq=self.kwargs[self.round_seq_url_kwarg])
 
     def is_page_enabled(self, tournament):
         return tournament.pref('public_draw') == 'all-released'
@@ -821,7 +814,6 @@ class DrawReleaseView(DrawStatusEdit):
 
         self.round.draw_status = Round.Status.RELEASED
         self.round.save()
-        refresh_publication_cache(self.tournament.pk, 'draw')
         self.log_action()
 
         if settings.ENABLE_PUSH_NOTIFICATIONS:
@@ -889,7 +881,6 @@ class DrawTeamsReleaseView(DrawStatusEdit):
 
         self.round.draw_status = Round.Status.TEAMS_RELEASED
         self.round.save()
-        refresh_publication_cache(self.tournament.pk, 'draw')
         self.log_action()
 
         messages.success(request, _("Released the draw (teams only)."))
@@ -908,7 +899,6 @@ class DrawUnreleaseView(DrawStatusEdit):
 
         self.round.draw_status = Round.Status.CONFIRMED
         self.round.save()
-        refresh_publication_cache(self.tournament.pk, 'draw')
         self.log_action()
         messages.success(request, _("Unreleased the draw."))
         return super().post(request, *args, **kwargs)
