@@ -21,6 +21,7 @@ from rest_framework.settings import api_settings
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from breakqual.models import BreakCategory, BreakingTeam
+from draw.cache import update_draw_publication
 from draw.manager import DrawManager
 from draw.models import Debate, DebateTeam, TeamSideAllocation
 from motions.models import DebateTeamMotionPreference, Motion, RoundMotion
@@ -36,6 +37,7 @@ from results.models import BallotSubmission, ScoreCriterion, SpeakerScore, Submi
 from results.result import DebateResult, ResultError
 from standings.speakers import SpeakerStandingsGenerator
 from standings.teams import TeamStandingsGenerator
+from tournaments.cache import invalidate_public_pages
 from tournaments.models import Round, ScheduleEvent, Tournament
 from users.models import Group, Membership, UserPermission
 from users.permissions import has_permission, Permission
@@ -382,10 +384,18 @@ class RoundSerializer(serializers.ModelSerializer):
             motion.save()
             RoundMotion.objects.update_or_create(round=instance, motion=motion, defaults={'seq': roundmotion['seq']})
 
+        previous_draw_status = instance.draw_status
+        previous_motions_status = instance.motions_status
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        instance.save()
+        was_public = previous_draw_status in (Round.Status.RELEASED, Round.Status.TEAMS_RELEASED)
+        with transaction.atomic():
+            instance.save()
+            if instance.draw_status != previous_draw_status and (was_public or instance.draw_released_for_public):
+                update_draw_publication(instance)
+            if instance.motions_status != previous_motions_status:
+                invalidate_public_pages(instance.tournament.slug, 'motions')
         return instance
 
     """Remove once DRF supports the serializer's structure"""

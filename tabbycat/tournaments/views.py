@@ -31,11 +31,12 @@ from tournaments.models import Round
 from users.permissions import has_permission, Permission
 from utils.ical import ICalendar
 from utils.misc import redirect_round, redirect_tournament, reverse_round, reverse_tournament
-from utils.mixins import (AdministratorMixin, AssistantMixin, CacheMixin, TabbycatPageTitlesMixin,
+from utils.mixins import (AdministratorMixin, AssistantMixin, TabbycatPageTitlesMixin,
                           WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin)
 from utils.tables import TabbycatTableBuilder
 from utils.views import ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
 
+from .cache import PublicTournamentPageCacheMixin
 from .forms import (clear_all_round_caches, RoundRobinPrelimSetupForm, RoundWeightForm, ScheduleEventForm,
                     SetCurrentRoundMultipleBreakCategoriesForm, SetCurrentRoundSingleBreakCategoryForm,
                     TournamentConfigureForm, TournamentStartForm)
@@ -74,8 +75,9 @@ class PublicSiteIndexView(WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConf
         return super().get_context_data(**kwargs)
 
 
-class TournamentPublicHomeView(CacheMixin, TournamentMixin, TemplateView):
+class TournamentPublicHomeView(PublicTournamentPageCacheMixin, TournamentMixin, TemplateView):
     template_name = 'public_tournament_index.html'
+    page_cache_group = 'draw'
 
     def get_context_data(self, **kwargs):
         kwargs['public_index'] = True

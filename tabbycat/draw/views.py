@@ -2,14 +2,17 @@ import datetime
 import json
 import logging
 import unicodedata
+from hashlib import sha256
 from itertools import combinations, product
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.db import DatabaseError, transaction
 from django.db.models import OuterRef, Subquery
 from django.http import HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.html import escape, format_html
@@ -36,9 +39,10 @@ from participants.utils import get_side_history
 from standings.base import StandingsError
 from standings.teams import TeamStandingsGenerator
 from standings.views import BaseStandingsView
+from tournaments.cache import PublicTournamentPageCacheMixin
 from tournaments.mixins import (CurrentRoundMixin, DebateDragAndDropMixin,
-    OptionalAssistantTournamentPageMixin, PublicTournamentPageMixin, RoundMixin,
-    TournamentMixin)
+    OptionalAssistantTournamentPageMixin, PersonalizablePublicTournamentPageMixin,
+    PublicTournamentPageMixin, RoundMixin, TournamentMixin)
 from tournaments.models import Round
 from tournaments.utils import get_side_name
 from users.permissions import Permission
@@ -50,6 +54,7 @@ from venues.allocator import allocate_venues
 from venues.models import VenueConstraint
 from venues.utils import venue_conflicts_display
 
+from .cache import draw_table_key, update_draw_publication
 from .dbutils import delete_round_draw
 from .forms import ConfirmDrawDeletionForm
 from .generator import DrawFatalError, DrawUserError
@@ -57,12 +62,20 @@ from .manager import DrawManager
 from .models import Debate, DebateTeam, TeamSideAllocation
 from .prefetch import populate_history
 from .serializers import EditDebateTeamsDebateSerializer, EditDebateTeamsTeamSerializer
-from .tables import (AdminDrawTableBuilder, PositionBalanceReportDrawTableBuilder,
-        PositionBalanceReportSummaryTableBuilder, PublicDrawTableBuilder)
+from .tables import (AdminDrawTableBuilder, build_public_draw_table, PositionBalanceReportDrawTableBuilder,
+        PositionBalanceReportSummaryTableBuilder, PUBLIC_DRAW_EMPTY_TITLE, PublicDrawTableBuilder)
 from .types import DebateSide
 from .utils import opposite_side
 
 logger = logging.getLogger(__name__)
+
+
+def round_start_subtitle(round, debate_count):
+    return ngettext(
+        "debate starts at %(time)s",
+        "debates start at %(time)s",
+        debate_count,
+    ) % {'time': round.starts_at.astimezone(ZoneInfo(get_current_timezone_name())).strftime('%H:%M')}
 
 
 class BaseDisplayDrawTableView(TournamentMixin, VueTableTemplateView):
@@ -131,14 +144,7 @@ class BaseDisplayDrawTableView(TournamentMixin, VueTableTemplateView):
         tables = []
         for r in self.tournament.current_rounds:
             debates = self.get_debates_for_round(r)
-            if r.starts_at:
-                subtitle = ngettext(
-                    "debate starts at %(time)s",
-                    "debates start at %(time)s",
-                    debates.count(),
-                ) % {'round_name': r.name, 'time': r.starts_at.astimezone(ZoneInfo(get_current_timezone_name())).strftime('%H:%M')}
-            else:
-                subtitle = ""
+            subtitle = round_start_subtitle(r, debates.count()) if r.starts_at else ""
             table = PublicDrawTableBuilder(view=self, sort_key=self.sort_key,
                 admin=False, title=r.name, subtitle=subtitle,
                 empty_title=self.empty_table_title)
@@ -177,10 +183,16 @@ class BaseDisplayDrawForCurrentRoundsTableView(BaseDisplayDrawTableView):
 # ==============================================================================
 
 
-class PublicDrawMixin(PublicTournamentPageMixin):
+class PublicDrawMixin(PublicTournamentPageCacheMixin, PersonalizablePublicTournamentPageMixin):
     """Governs permissions, particularly those relating to draw release."""
 
-    empty_table_title = gettext_lazy("The draw for this round hasn't been released.")
+    empty_table_title = PUBLIC_DRAW_EMPTY_TITLE
+    page_cache_group = 'draw'
+
+    def get_page_cache_state(self):
+        # Gate page-cache hits with the committed visibility of every selected round.
+        rounds = [(r.pk, r.draw_status) for r in self.rounds]
+        return sha256(json.dumps(rounds).encode()).hexdigest()
 
     @cached_property
     def draws_available(self):
@@ -192,13 +204,9 @@ class PublicDrawMixin(PublicTournamentPageMixin):
             return Debate.objects.none()
         return super().get_debates_for_round(round)
 
-    def populate_table(self, debates, table, highlight=[], round=None):
-        table.add_debate_venue_columns(debates)
-        table.add_debate_scheduled_at_column_if_needed(debates)
-        table.add_debate_team_columns(debates, highlight)
-
-        if getattr(round, 'draw_status', None) == Round.Status.RELEASED or (len(self.rounds) > 0 and all(r.draw_status == Round.Status.RELEASED for r in self.rounds)):
-            table.add_debate_adjudicators_column(debates, show_splits=False)
+    @staticmethod
+    def populate_table(debates, table, highlight=(), round=None):
+        table.add_public_draw_columns(debates, getattr(round, 'draw_status', None) == Round.Status.RELEASED, highlight)
 
     def get_template_names(self):
         if not self.draws_available:
@@ -209,6 +217,25 @@ class PublicDrawMixin(PublicTournamentPageMixin):
         if not self.draws_available:
             return []
         return super().get_tables()
+
+    def get_serialized_tables(self):
+        if not self.draws_available:
+            return '[]', 0
+
+        tables = []
+        for round in self.rounds:
+            snapshot = cache.get(draw_table_key(round.pk)) if round.draw_released_for_public else None
+            if snapshot is not None and snapshot[0] == round.draw_status:
+                table = json.loads(snapshot[1])
+            else:
+                # Existing releases and evicted snapshots can still render through the page cache.
+                table = build_public_draw_table(round, self.get_debates_for_round(round))
+            if len(self.rounds) > 1:
+                table['title'] = round.name
+                if round.starts_at:
+                    table['subtitle'] = round_start_subtitle(round, len(table['data']))
+            tables.append(table)
+        return json.dumps(tables), len(tables)
 
     def get_page_emoji(self):
         if not self.draws_available:
@@ -222,6 +249,11 @@ class PublicDrawMixin(PublicTournamentPageMixin):
 
 
 class PublicDrawForRoundView(PublicDrawMixin, BaseDisplayDrawForSpecificRoundTableView):
+
+    @cached_property
+    def round(self):
+        # Check visibility against the database, independently of the round URL cache.
+        return get_object_or_404(self.tournament.round_set, seq=self.kwargs['round_seq'])
 
     def is_page_enabled(self, tournament):
         return tournament.pref('public_draw') == 'all-released'
@@ -687,6 +719,13 @@ class DrawStatusEdit(LogActionMixin, AdministratorMixin, RoundMixin, PostOnlyRed
     round_redirect_pattern_name = 'draw'
     view_permission = Permission.GENERATE_DEBATE
 
+    def set_public_draw_status(self, status):
+        round = self.round
+        with transaction.atomic():
+            round.draw_status = status
+            round.save(update_fields=['draw_status'])
+            update_draw_publication(round)
+
 
 class CreateDrawView(DrawStatusEdit):
     edit_permission = Permission.GENERATE_DEBATE
@@ -828,8 +867,7 @@ class DrawReleaseView(DrawStatusEdit):
                 messages.error(request, _("The draw must be confirmed before being released."))
             return HttpResponseRedirect(reverse_round('draw', self.round))
 
-        self.round.draw_status = Round.Status.RELEASED
-        self.round.save()
+        self.set_public_draw_status(Round.Status.RELEASED)
         self.log_action()
 
         if settings.ENABLE_PUSH_NOTIFICATIONS:
@@ -902,8 +940,7 @@ class DrawTeamsReleaseView(DrawStatusEdit):
                 messages.error(request, _("The draw must be confirmed before being released."))
             return HttpResponseRedirect(reverse_round('draw', self.round))
 
-        self.round.draw_status = Round.Status.TEAMS_RELEASED
-        self.round.save()
+        self.set_public_draw_status(Round.Status.TEAMS_RELEASED)
         self.log_action()
 
         messages.success(request, _("Released the draw (teams only)."))
@@ -920,8 +957,7 @@ class DrawUnreleaseView(DrawStatusEdit):
             messages.info(request, _("The draw had been unreleased."))
             return HttpResponseRedirect(reverse_round('draw', self.round))
 
-        self.round.draw_status = Round.Status.CONFIRMED
-        self.round.save()
+        self.set_public_draw_status(Round.Status.CONFIRMED)
         self.log_action()
         messages.success(request, _("Unreleased the draw."))
         return super().post(request, *args, **kwargs)
