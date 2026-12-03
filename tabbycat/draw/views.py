@@ -39,6 +39,7 @@ from participants.utils import get_side_history
 from standings.base import StandingsError
 from standings.teams import TeamStandingsGenerator
 from standings.views import BaseStandingsView
+from tournaments.cache import PublicTournamentPageCacheMixin
 from tournaments.mixins import (CurrentRoundMixin, DebateDragAndDropMixin,
     OptionalAssistantTournamentPageMixin, PersonalizablePublicTournamentPageMixin,
     PublicTournamentPageMixin, RoundMixin, TournamentMixin)
@@ -53,7 +54,7 @@ from venues.allocator import allocate_venues
 from venues.models import VenueConstraint
 from venues.utils import venue_conflicts_display
 
-from .cache import draw_table_key, DrawPageCacheMixin, update_draw_publication
+from .cache import draw_table_key, update_draw_publication
 from .dbutils import delete_round_draw
 from .forms import ConfirmDrawDeletionForm
 from .generator import DrawFatalError, DrawUserError
@@ -182,12 +183,13 @@ class BaseDisplayDrawForCurrentRoundsTableView(BaseDisplayDrawTableView):
 # ==============================================================================
 
 
-class PublicDrawMixin(DrawPageCacheMixin, PersonalizablePublicTournamentPageMixin):
+class PublicDrawMixin(PublicTournamentPageCacheMixin, PersonalizablePublicTournamentPageMixin):
     """Governs permissions, particularly those relating to draw release."""
 
     empty_table_title = PUBLIC_DRAW_EMPTY_TITLE
+    page_cache_group = 'draw'
 
-    def get_draw_page_cache_state(self):
+    def get_page_cache_state(self):
         # Gate page-cache hits with the committed visibility of every selected round.
         rounds = [(r.pk, r.draw_status) for r in self.rounds]
         return sha256(json.dumps(rounds).encode()).hexdigest()

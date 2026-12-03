@@ -15,8 +15,10 @@ from notifications.models import BulkNotification, ParticipantWebPushDevice
 from notifications.views import RoleColumnMixin, RoundTemplateEmailCreateView
 from participants.models import Speaker
 from results.models import BallotSubmission
+from tournaments.cache import invalidate_public_pages, PublicTournamentPageCacheMixin
 from tournaments.mixins import (CurrentRoundMixin, OptionalAssistantTournamentPageMixin,
-                                PublicTournamentPageMixin, RoundMixin, TournamentMixin)
+                                PersonalizablePublicTournamentPageMixin, PublicTournamentPageMixin,
+                                RoundMixin, TournamentMixin)
 from tournaments.models import Round
 from users.permissions import Permission
 from utils.misc import redirect_round, reverse_tournament
@@ -27,9 +29,10 @@ from .models import Motion, RoundMotion
 from .statistics import MotionBPStatsCalculator, MotionTwoTeamStatsCalculator, RoundMotionBPStatsCalculator, RoundMotionTwoTeamStatsCalculator
 
 
-class PublicMotionsView(PublicTournamentPageMixin, TemplateView):
+class PublicMotionsView(PublicTournamentPageCacheMixin, PersonalizablePublicTournamentPageMixin, TemplateView):
     public_page_preference = 'public_motions'
     template_name = 'public_motions.html'
+    page_cache_group = 'motions'
 
     def get_context_data(self, **kwargs):
         order_by = 'seq' if self.tournament.pref('public_motions_order') == 'forward' else '-seq'
@@ -169,6 +172,7 @@ class BaseReleaseMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Pos
         round = self.round
         round.motions_status = self.motions_status
         round.save()
+        invalidate_public_pages(self.tournament.slug, PublicMotionsView.page_cache_group)
         self.log_action()
 
         if self.motions_status == Round.MotionsStatus.MOTIONS_RELEASED and settings.ENABLE_PUSH_NOTIFICATIONS:
