@@ -14,9 +14,10 @@ from django.test import Client, override_settings, TransactionTestCase
 from django.utils.cache import get_cache_key
 from django.utils.translation import get_language
 
-from draw.cache import draw_page_token_key, draw_table_key
+from draw.cache import draw_table_key
 from draw.tables import build_public_draw_table
 from draw.views import PublicDrawForCurrentRoundsView
+from tournaments.cache import public_page_token_key
 from tournaments.models import Round
 from utils.misc import reverse_round, reverse_tournament
 from utils.tests import CompletedTournamentTestMixin, TableViewTestsMixin
@@ -94,7 +95,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
         self.assertEqual(built_languages, ['fr'])
 
     def test_unrelease_rotates_cached_pages_and_rerelease_publishes_a_fresh_table(self):
-        token_key = draw_page_token_key(self.tournament.slug)
+        token_key = public_page_token_key(self.tournament.slug, 'draw')
         for mode, url in (
             ('current', reverse_tournament('draw-public-current-rounds', self.tournament)),
             ('all-released', reverse_round('draw-public-for-round', self.round)),
@@ -106,7 +107,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
                 self.assertResponseTableRowCountsEqual(released, [self.round.debate_set.count()])
                 self.assertIn('no-store', released.headers['Cache-Control'])
                 token = cache.get(token_key)
-                state = released.context['view'].get_draw_page_cache_state()
+                state = released.context['view'].get_page_cache_state()
                 prefix = f'{self.tournament.slug}:{token}:{state}'
                 french = self.client.get(url, headers={'Accept-Language': 'fr'})
                 old_keys = [get_cache_key(page.wsgi_request, key_prefix=prefix) for page in (released, french)]
@@ -159,7 +160,7 @@ class PublicDrawCacheTests(CompletedTournamentTestMixin, TableViewTestsMixin, Tr
         self.tournament.preferences['public_features__public_draw'] = 'all-released'
         api_url = reverse_round('api-round-detail', self.round)
         page_url = reverse_round('draw-public-for-round', self.round)
-        token_key = draw_page_token_key(self.tournament.slug)
+        token_key = public_page_token_key(self.tournament.slug, 'draw')
         snapshot_key = draw_table_key(self.round.pk)
 
         self.assertNoTables(self.client.get(page_url))
