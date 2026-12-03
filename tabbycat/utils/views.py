@@ -70,14 +70,16 @@ class VueTableTemplateView(TemplateView):
     tables_orientation = 'columns' # Layout option: tables as rows or as columns
 
     def get_context_data(self, **kwargs):
-        tables = self.get_tables()
-
-        tables_dicts = [tb.jsondict() for tb in tables if tb is not None]
-        kwargs["tables_data"] = json.dumps(tables_dicts)
-
-        kwargs["tables_count"] = list(range(len(tables)))
+        tables_data, count = self.get_serialized_tables()
+        kwargs["tables_data"] = tables_data
+        kwargs["tables_count"] = list(range(count))
         kwargs["tables_orientation"] = self.tables_orientation
         return super().get_context_data(**kwargs)
+
+    def get_serialized_tables(self):
+        tables = self.get_tables()
+        tables_dicts = [tb.jsondict() for tb in tables if tb is not None]
+        return json.dumps(tables_dicts), len(tables)
 
     def get_table(self):
         raise NotImplementedError("subclasses must implement get_table()")

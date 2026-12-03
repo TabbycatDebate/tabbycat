@@ -23,6 +23,7 @@ from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
 from breakqual.models import BreakCategory
 from breakqual.utils import auto_make_break_rounds
+from draw.cache import DrawPageCacheMixin
 from draw.models import Debate
 from notifications.models import BulkNotification
 from results.models import BallotSubmission
@@ -31,7 +32,7 @@ from tournaments.models import Round
 from users.permissions import has_permission, Permission
 from utils.ical import ICalendar
 from utils.misc import redirect_round, redirect_tournament, reverse_round, reverse_tournament
-from utils.mixins import (AdministratorMixin, AssistantMixin, CacheMixin, TabbycatPageTitlesMixin,
+from utils.mixins import (AdministratorMixin, AssistantMixin, TabbycatPageTitlesMixin,
                           WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin)
 from utils.tables import TabbycatTableBuilder
 from utils.views import ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
@@ -74,7 +75,7 @@ class PublicSiteIndexView(WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConf
         return super().get_context_data(**kwargs)
 
 
-class TournamentPublicHomeView(CacheMixin, TournamentMixin, TemplateView):
+class TournamentPublicHomeView(DrawPageCacheMixin, TournamentMixin, TemplateView):
     template_name = 'public_tournament_index.html'
 
     def get_context_data(self, **kwargs):
