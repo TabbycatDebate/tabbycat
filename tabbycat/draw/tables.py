@@ -19,6 +19,16 @@ if TYPE_CHECKING:
     from .models import Debate
 
 
+PUBLIC_DRAW_EMPTY_TITLE = gettext_lazy("The draw for this round hasn't been released.")
+
+
+def build_public_draw_table(round, debates):
+    table = PublicDrawTableBuilder(tournament=round.tournament, sort_key='venue',
+        empty_title=PUBLIC_DRAW_EMPTY_TITLE)
+    table.add_public_draw_columns(debates, round.draw_status == round.Status.RELEASED)
+    return table.jsondict()
+
+
 class BaseDrawTableBuilder(TabbycatTableBuilder):
 
     def __init__(self, *args, **kwargs):
@@ -54,6 +64,13 @@ class BaseDrawTableBuilder(TabbycatTableBuilder):
 
 
 class PublicDrawTableBuilder(BaseDrawTableBuilder):
+
+    def add_public_draw_columns(self, debates, show_adjudicators, highlight=()):
+        self.add_debate_venue_columns(debates)
+        self.add_debate_scheduled_at_column_if_needed(debates)
+        self.add_debate_team_columns(debates, highlight)
+        if show_adjudicators:
+            self.add_debate_adjudicators_column(debates, show_splits=False)
 
     def get_sides(self, debates: List['Debate']) -> int:
         return max([dt.side for debate in debates for dt in debate.debateteams], default=self.tournament.pref('teams_in_debate') - 1) + 1

@@ -26,6 +26,7 @@ class DrawReleaseNotificationTests(SimpleTestCase):
         error = RuntimeError('Push service unavailable')
         with (
             patch.object(self.view, 'send_push_notifications', side_effect=error),
+            patch.object(self.view, 'set_public_draw_status') as publish,
             patch.object(self.view, 'log_action'),
             patch.object(DrawStatusEdit, 'post', return_value=HttpResponseRedirect('/draw/')),
             self.assertLogs('draw.views', level='ERROR') as logs,
@@ -33,8 +34,7 @@ class DrawReleaseNotificationTests(SimpleTestCase):
             response = self.view.post(self.request)
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.view.round.draw_status, Round.Status.RELEASED)
-        self.view.round.save.assert_called_once_with()
+        publish.assert_called_once_with(Round.Status.RELEASED)
         self.assertIs(logs.records[0].exc_info[1], error)
         self.assertIn('Released the draw.', [str(message) for message in self.request._messages])
 

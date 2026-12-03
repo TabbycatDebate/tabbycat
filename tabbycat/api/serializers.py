@@ -21,6 +21,7 @@ from rest_framework.settings import api_settings
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from breakqual.models import BreakCategory, BreakingTeam
+from draw.cache import update_draw_publication
 from draw.manager import DrawManager
 from draw.models import Debate, DebateTeam, TeamSideAllocation
 from motions.models import DebateTeamMotionPreference, Motion, RoundMotion
@@ -382,10 +383,15 @@ class RoundSerializer(serializers.ModelSerializer):
             motion.save()
             RoundMotion.objects.update_or_create(round=instance, motion=motion, defaults={'seq': roundmotion['seq']})
 
+        previous_draw_status = instance.draw_status
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        instance.save()
+        was_public = previous_draw_status in (Round.Status.RELEASED, Round.Status.TEAMS_RELEASED)
+        with transaction.atomic():
+            instance.save()
+            if instance.draw_status != previous_draw_status and (was_public or instance.draw_released_for_public):
+                update_draw_publication(instance)
         return instance
 
     """Remove once DRF supports the serializer's structure"""
