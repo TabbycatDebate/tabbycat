@@ -1,7 +1,7 @@
 import json
 import logging
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -26,7 +26,6 @@ from breakqual.utils import auto_make_break_rounds
 from draw.models import Debate
 from notifications.models import BulkNotification
 from results.models import BallotSubmission
-from results.prefetch import populate_results
 from tournaments.models import Round
 from users.permissions import has_permission, Permission
 from utils.ical import ICalendar
@@ -101,18 +100,10 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         else:
             kwargs["initialActions"] = json.dumps([])
 
-        results_perm = has_permission(self.request.user, 'view.ballotsubmission', self.tournament)
-        if results_perm:
-            ballots = list(BallotSubmission.objects.filter(
-                debate__round=t.current_round, confirmed=True,
-            ).select_related('debate__round__tournament').prefetch_related(
-                'debate__debateadjudicator_set__adjudicator__institution',
-            ).order_by('-timestamp', '-pk')[:updates])
-            populate_results(ballots, tournament=t)
-            subs = [ballot.serialize_like_actionlog for ballot in ballots]
-            kwargs["initialBallots"] = json.dumps(subs)
-        else:
-            kwargs["initialBallots"] = json.dumps([])
+        # Users who can edit the schedule can also view its page
+        edit_schedule_perm = has_permission(self.request.user, Permission.EDIT_EVENTS, self.tournament)
+        schedule_perm = edit_schedule_perm or has_permission(self.request.user, Permission.VIEW_EVENTS, self.tournament)
+        kwargs["schedule_events"] = self.get_schedule_events() if schedule_perm else []
 
         status = t.current_round.draw_status
         kwargs["total_debates"] = t.current_round.debate_set.count()
@@ -129,10 +120,38 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         kwargs["overview_permissions"] = json.dumps({
             "graph": graph_perm,
             "actionlog": action_perm,
-            "results": results_perm,
+            "schedule": schedule_perm,
+            "editSchedule": edit_schedule_perm,
         })
 
         return super().get_context_data(**kwargs)
+
+    def get_schedule_events(self):
+        """Returns today's schedule events, in chronological order, serialized
+        for the overview. Events that started on an earlier day but have not
+        finished by the start of today are included."""
+        today = timezone.localdate()
+        day_start = timezone.make_aware(datetime.combine(today, time.min))
+        day_end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
+
+        events = self.tournament.scheduleevent_set.filter(
+            Q(end_time__gt=day_start) | Q(end_time__isnull=True, start_time__gte=day_start),
+            start_time__lt=day_end,
+        ).select_related('round').order_by('start_time', 'end_time', 'pk')
+
+        def format_event_time(value):
+            value = timezone.localtime(value)
+            if value.date() == today:
+                return formats.time_format(value, format='TIME_FORMAT', use_l10n=True)
+            return formats.date_format(value, format='DATETIME_FORMAT', use_l10n=True)
+
+        return [{
+            'id': event.pk,
+            'title': event.title or str(event.get_type_display()),
+            'round': {'name': event.round.name, 'abbreviation': event.round.abbreviation} if event.round else None,
+            'start': format_event_time(event.start_time),
+            'end': format_event_time(event.end_time) if event.end_time else None,
+        } for event in events]
 
 
 class TournamentAssistantHomeView(AssistantMixin, BaseTournamentDashboardHomeView):
