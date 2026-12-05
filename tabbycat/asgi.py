@@ -14,7 +14,7 @@ from adjallocation.consumers import AdjudicatorAllocationWorkerConsumer, PanelEd
 from checkins.consumers import CheckInEventConsumer # noqa: E402 (has to come after settings)
 from draw.consumers import DebateEditConsumer # noqa: E402 (has to come after settings)
 from notifications.consumers import NotificationQueueConsumer # noqa: E402 (has to come after settings)
-from results.consumers import BallotResultConsumer, BallotStatusConsumer # noqa: E402 (has to come after settings)
+from results.consumers import BallotStatusConsumer # noqa: E402 (has to come after settings)
 from venues.consumers import VenuesWorkerConsumer # noqa: E402 (has to come after settings)
 
 application = ProtocolTypeRouter({
@@ -27,7 +27,6 @@ application = ProtocolTypeRouter({
         URLRouter([
             # TournamentOverviewContainer
             re_path(r'^ws/(?P<tournament_slug>[-\w_]+)/action_logs/$', ActionLogEntryConsumer.as_asgi()),
-            re_path(r'^ws/(?P<tournament_slug>[-\w_]+)/ballot_results/$', BallotResultConsumer.as_asgi()),
             re_path(r'^ws/(?P<tournament_slug>[-\w_]+)/ballot_statuses/$', BallotStatusConsumer.as_asgi()),
             # CheckInStatusContainer
             re_path(r'^ws/(?P<tournament_slug>[-\w_]+)/checkins/$', CheckInEventConsumer.as_asgi()),

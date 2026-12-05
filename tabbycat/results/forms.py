@@ -18,7 +18,7 @@ from participants.models import Speaker, Team
 from participants.templatetags.team_name_for_data_entry import team_name_for_data_entry
 from tournaments.utils import get_side_name
 
-from .consumers import BallotResultConsumer, BallotStatusConsumer
+from .consumers import BallotStatusConsumer
 from .result import (ConsensusDebateResult, ConsensusDebateResultWithScores,
                      DebateResultByAdjudicator, DebateResultByAdjudicatorWithScores)
 from .utils import get_status_meta, side_and_position_names
@@ -106,15 +106,7 @@ class ReplyScoreField(BaseScoreField):
 def broadcast_results(ballotsub: 'BallotSubmission', debate: Debate):
     t = debate.round.tournament
 
-    # 5. Notify the Latest Results consumer (for results/overview)
-    if ballotsub.confirmed and debate.result_status == Debate.STATUS_CONFIRMED:
-        group_name = BallotResultConsumer.group_prefix + "_" + t.slug
-        async_to_sync(get_channel_layer().group_send)(group_name, {
-            "type": "send_json",
-            "data": ballotsub.serialize_like_actionlog,
-        })
-
-    # 6. Notify the Results Page/Ballots Status Graph
+    # 5. Notify the Results Page/Ballots Status Graph
     group_name = BallotStatusConsumer.group_prefix + "_" + t.slug
     meta = get_status_meta(debate)
     async_to_sync(get_channel_layer().group_send)(group_name, {

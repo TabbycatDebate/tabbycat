@@ -9,11 +9,10 @@ from django.utils.translation import gettext_lazy as _
 
 from motions.models import RoundMotion
 from tournaments.models import Tournament
-from utils.misc import badge_datetime_format, reverse_tournament
+from utils.misc import reverse_tournament
 from utils.models import UniqueConstraint
 
 from .result import DebateResult
-from .utils import readable_ballotsub_result
 
 logger = logging.getLogger(__name__)
 
@@ -156,25 +155,6 @@ class BallotSubmission(Submission):
 
         if self.confirmed and self.discarded:
             raise ValidationError(_("A ballot can't be both confirmed and discarded!"))
-
-    @property
-    def serialize_like_actionlog(self):
-        if hasattr(self, '_result'):
-            dr = self._result
-        else:
-            from results.result import DebateResult
-            dr = DebateResult(self)
-        result_winner, result = readable_ballotsub_result(dr)
-        return {
-            'user': result_winner,
-            'id': self.id,
-            'type': result,
-            'param': '',
-            'timestamp': badge_datetime_format(self.timestamp),
-            'confirmed': self.confirmed,
-            'debate': self.debate.id,
-            'result_status': self.debate.result_status,
-        }
 
     def serialize(self, tournament=None):
         if not tournament:
