@@ -24,9 +24,7 @@ DEBUG = bool(int(os.environ['DEBUG'])) if 'DEBUG' in os.environ else False
 ENABLE_DEBUG_TOOLBAR = False # Must default to false; overriden in Dev config
 DISABLE_SENTRY = True # Overriden in Heroku config
 
-SECRET_KEY = r'#2q43u&tp4((4&m3i8v%w-6z6pp7m(v0-6@w@i!j5n)n15epwc'
-if os.environ.get('DJANGO_SECRET_KEY', ''):
-    SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or r'#2q43u&tp4((4&m3i8v%w-6z6pp7m(v0-6@w@i!j5n)n15epwc'
 
 # ==============================================================================
 # Version
@@ -458,15 +456,17 @@ AUTH_PASSWORD_VALIDATORS = [
 # ==============================================================================
 # Email sending
 # ==============================================================================
-if os.environ.get('EMAIL_HOST', ''):
-    SERVER_EMAIL = os.environ['DEFAULT_FROM_EMAIL']
-    DEFAULT_FROM_EMAIL = os.environ['DEFAULT_FROM_EMAIL']
-    EMAIL_HOST = os.environ['EMAIL_HOST']
-    EMAIL_HOST_USER = os.environ['EMAIL_HOST_USER']
-    EMAIL_HOST_PASSWORD = os.environ['EMAIL_HOST_PASSWORD']
-    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
-    EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
-    EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'true').lower() == 'true'
+if os.environ.get('EMAIL_HOST'):
+    SERVER_EMAIL = DEFAULT_FROM_EMAIL = os.environ['DEFAULT_FROM_EMAIL']
+    smtp_use_ssl = os.environ.get('EMAIL_USE_SSL', 'false').lower() == 'true'
+    MAILERS['default']['OPTIONS'].update({
+        'host': os.environ['EMAIL_HOST'],
+        'username': os.environ['EMAIL_HOST_USER'],
+        'password': os.environ['EMAIL_HOST_PASSWORD'],
+        'port': int(os.environ.get('EMAIL_PORT', 465 if smtp_use_ssl else 587)),
+        'use_tls': os.environ.get('EMAIL_USE_TLS', 'false' if smtp_use_ssl else 'true').lower() == 'true',
+        'use_ssl': smtp_use_ssl,
+    })
 
 # ==============================================================================
 # Push Notifications (WebPush)
