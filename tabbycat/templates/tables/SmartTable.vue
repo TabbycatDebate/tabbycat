@@ -92,7 +92,16 @@ const {
   externalFilterKey: toRef(props, 'externalFilterKey'),
 })
 
-const { gettext } = useDjangoI18n()
+const { gettext, ngettext, interpolate } = useDjangoI18n()
+const itemCount = computed(() => {
+  const total = rows.value.length
+  const visible = dataFilteredByKey.value.length
+  if (visible < total) {
+    return interpolate(ngettext('%s of %s item', '%s of %s items', total), [visible, total])
+  }
+  return interpolate(ngettext('%s item', '%s items', total), [total])
+})
+
 const { selected, start, extend, stop, clear } = useCheckboxSelection()
 const tableElement = ref(null)
 const cellRefs = new Map()
@@ -342,6 +351,16 @@ const resolveCellComponent = (cellData) => {
             />
           </tr>
         </tbody>
+        <tfoot>
+          <tr>
+            <td
+              :colspan="Math.max(1, headers.length)"
+              class="text-muted"
+            >
+              <span role="status">{{ itemCount }}</span>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   </div>
