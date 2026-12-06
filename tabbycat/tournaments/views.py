@@ -135,7 +135,7 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         day_end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
 
         events = self.tournament.scheduleevent_set.filter(
-            Q(end_time__gt=day_start) | Q(end_time__isnull=True, start_time__gte=day_start),
+            Q(end_time__gt=day_start) | Q(start_time__gte=day_start),
             start_time__lt=day_end,
         ).select_related('round').order_by('start_time', 'end_time', 'pk')
 
