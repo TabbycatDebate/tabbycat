@@ -302,7 +302,10 @@ class BaseRecordView(SingleObjectFromTournamentMixin, VueTableTemplateView):
         adjudicator has a debate (in `allocations`) is released."""
         draw_statuses = BaseRecordView.released_draw_statuses(obj)
 
-        # No round is current while waiting for the next elimination draws
+        # Elimination rounds are only current once their draws are created, so
+        # after the preliminary rounds, no round is current if no incomplete
+        # round has a draw, e.g. before the first elimination draws are created
+        # or once all rounds are completed. Then use `current_round` instead.
         rounds = tournament.current_rounds or [r for r in [tournament.current_round] if r is not None]
         if all(r.draw_status in draw_statuses for r in rounds):
             return True
