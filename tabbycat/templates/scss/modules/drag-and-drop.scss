@@ -9,7 +9,7 @@
   overflow: hidden; // Need to cut off text (because it doesn't wrap)
 
   .vue-draggable-muted {
-    color: $text-muted; // Can't rely on text-muted as we need to override on hover
+    color: var(--bs-secondary-color); // Can't rely on text-muted as we need to override on hover
   }
 
   &:hover,
@@ -23,10 +23,10 @@
     }
 
     .vue-draggable {
-      color: $body-color; // Don't highlight draggable items within this one
+      color: var(--bs-body-color); // Don't highlight draggable items within this one
 
       .vue-draggable-muted {
-        color: $text-muted;
+        color: var(--bs-secondary-color);
       }
     }
 

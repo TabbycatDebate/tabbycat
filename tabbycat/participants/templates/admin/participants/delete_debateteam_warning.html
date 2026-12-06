@@ -1,7 +1,7 @@
 {% load i18n %}
 
 {% if protected %}
-  <div style="background-color: #f0dada; padding: 15px 15px 5px; margin-bottom: 20px; border-radius: 4px;">
+  <div style="background-color: var(--message-error-bg); padding: 15px 15px 5px; margin-bottom: 20px; border-radius: 4px;">
     <p>
       {% if object_name %}
         {% blocktrans trimmed %}

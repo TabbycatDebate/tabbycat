@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
       <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
         <h3
           :id="`heading-${section.prefix}`"
-          class="mb-1 mr-2"
+          class="mb-1 me-2"
           tabindex="-1"
         >
           {{ section.title }}
@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
                 {{ question.label }}
               </label>
               <strong v-else>{{ question.label }}</strong>
-              <span class="badge badge-light">{{ question.type }}</span>
+              <span class="badge text-bg-light">{{ question.type }}</span>
             </div>
             <small
               v-if="question.help_text"
@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
     </section>
     <div
       v-if="initialData.canEdit"
-      class="question-editor-actions d-flex justify-content-end bg-white border-top p-2"
+      class="question-editor-actions d-flex justify-content-end bg-body border-top p-2"
     >
       <button
         type="submit"

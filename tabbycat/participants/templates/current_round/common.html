@@ -62,7 +62,7 @@
         {% with motion=debate.round.motion_set.first %}
         <strong>{% trans "Motion:" %}</strong> {{ motion.text }}
             {% if motion.info_slide %}
-              <span class="h6 badge text-bg-light text-secondary mx-auto mb-3 mt-0 hover-target"
+              <span class="h6 badge text-bg-light mx-auto mb-3 mt-0 hover-target"
                     data-bs-toggle="modal" data-bs-target="#info_{{ motion.id }}">
                 {% trans "View Info-slide" %}
               </span>
@@ -77,7 +77,7 @@
             {{ rm.motion.text }}
 
             {% if rm.motion.info_slide %}
-              <span class="h6 badge text-bg-light text-secondary mx-auto mb-3 mt-0 hover-target"
+              <span class="h6 badge text-bg-light mx-auto mb-3 mt-0 hover-target"
                     data-bs-toggle="modal" data-bs-target="#info_{{ rm.motion.id }}">
                 {% trans "View Info-slide" %}
               </span>

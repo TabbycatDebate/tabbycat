@@ -4,7 +4,7 @@
    {% if data_toggle %}data-bs-toggle="{{ data_toggle }}"{% endif %} {% if data_target %}data-bs-target="{{ data_target }}"{% endif %}
    class="{% if not child %}list-group-item {% endif %}list-group-item-action
    {% if to_complete %}
-    bg-{% if type %}{{ type }}{% else %}primary{% endif %} text-white
+    text-bg-{% if type %}{{ type }}{% else %}primary{% endif %}
    {% else %}
     text-{% if type %}{{ type }}{% else %}primary{% endif %}
    {% endif %}">
@@ -33,7 +33,7 @@
         {% endif %}
 
         {% if subtext %}
-          <span class="text-muted">{{ subtext }}</span>
+          <span{% if not to_complete %} class="text-muted"{% endif %}>{{ subtext }}</span>
         {% endif %}
 
       </div>

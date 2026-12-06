@@ -60,13 +60,21 @@
       <div class="col mt-2">
         <ul class="nav justify-content-center">
           <li class="nav-item p-2">
-            <i data-icon="sun" class="theme-icon-light" style="display:none"></i>
-            <i data-icon="moon" class="theme-icon-dark" style="display:none"></i>
-            <i data-icon="monitor" class="theme-icon-auto" style="display:none"></i>
-            <a class="nav-link p-0 d-inline-block" href="#" id="theme-toggle"
-               role="button" aria-label="{% trans 'Toggle theme' %}" title="{% trans 'Toggle theme' %}">
+            <button class="theme-toggle btn btn-link nav-link p-0 d-inline-block" id="theme-toggle" type="button">
+              <span class="theme-option" data-theme-option="light">
+                <i data-icon="sun" aria-hidden="true"></i>
+                <span class="visually-hidden">{% trans "Light theme" %}</span>
+              </span>
+              <span class="theme-option" data-theme-option="dark">
+                <i data-icon="moon" aria-hidden="true"></i>
+                <span class="visually-hidden">{% trans "Dark theme" %}</span>
+              </span>
+              <span class="theme-option" data-theme-option="auto">
+                <i data-icon="monitor" aria-hidden="true"></i>
+                <span class="visually-hidden">{% trans "System theme" %}</span>
+              </span>
               {% trans "Theme" %}
-            </a>
+            </button>
           </li>
           <li class="nav-item p-2">
             <i data-icon="globe"></i>

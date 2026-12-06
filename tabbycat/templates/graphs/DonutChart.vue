@@ -24,7 +24,7 @@ function InitChart (vueContext) {
     .data(pie([...vueContext.graphData].reverse()))
     .enter().append('path')
     .attr('class', d => `hoverable ${vueContext.colorclass(d.data.label)}`)
-    .style('stroke', 'white')
+    .style('stroke', 'var(--bs-body-bg)')
     .style('stroke-width', '1')
     .attr('d', arc)
 
