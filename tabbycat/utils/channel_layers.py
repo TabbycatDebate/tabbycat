@@ -1,10 +1,24 @@
 """Tabbycat-specific channel layer backends."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from weakref import WeakValueDictionary
 
 import psycopg
 from channels_postgres.core import PostgresChannelLayer
+from channels_postgres.db import DatabaseLayer
+
+
+class ChannelDatabaseLayer(DatabaseLayer):
+    """Use connections in the calling loop, including short-lived WSGI loops."""
+
+    async def get_db_pool(self, db_params):
+        return self
+
+    @asynccontextmanager
+    async def connection(self):
+        async with await psycopg.AsyncConnection.connect(**self.db_params, autocommit=True) as connection:
+            yield connection
 
 
 class SingleListenerPostgresChannelLayer(PostgresChannelLayer):
@@ -12,7 +26,17 @@ class SingleListenerPostgresChannelLayer(PostgresChannelLayer):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.django_db = ChannelDatabaseLayer({}, self.db_params, using='default')
         self._listeners = {}
+
+    async def send(self, channel, message):
+        self.require_valid_channel_name(channel)
+        assert isinstance(message, dict) and '__asgi_channel__' not in message
+        await self.django_db.send_to_channel('', self.serialize(message), self.expiry, channel=channel)
+
+    async def group_send(self, group, message):
+        self.require_valid_group_name(group)
+        await self.django_db.send_to_channel(self._group_key(group), self.serialize(message), self.expiry)
 
     async def _listen(self, ready, channel_events):
         try:
@@ -20,9 +44,9 @@ class SingleListenerPostgresChannelLayer(PostgresChannelLayer):
                 await connection.execute('LISTEN channels_postgres_messages')
                 ready.set()
                 async for notification in connection.notifies():
-                    channel = notification.payload.split(':', 2)[1]
-                    if channel in channel_events:
-                        channel_events[channel].set()
+                    channel = notification.payload.partition(':')[2].partition(':')[0]
+                    if (event := channel_events.get(channel)) is not None:
+                        event.set()
         finally:
             ready.set()
             for event in channel_events.values():

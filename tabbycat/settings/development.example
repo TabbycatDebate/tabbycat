@@ -24,8 +24,6 @@ USE_WEBPACK_SERVER = True
 # Channels & cache (PostgreSQL by default; optional Redis)
 # ==============================================================================
 
-import copy
-
 from .postgres_channels_cache import postgres_channel_layers, postgres_database_cache
 
 # Set TABBYCAT_USE_REDIS_CHANNELS_CACHE=1 to use Redis for channels and page
@@ -58,9 +56,8 @@ if USE_REDIS_LOCALLY:
         },
     }
 else:
-    DATABASES['channels_postgres'] = copy.deepcopy(DATABASES['default'])
     CACHES = postgres_database_cache()
-    CHANNEL_LAYERS = postgres_channel_layers(copy.deepcopy(DATABASES['default']))
+    CHANNEL_LAYERS = postgres_channel_layers(DATABASES['default'])
 
 # ==============================================================================
 # Debug Toolbar (development aid; helps diagnose queries and performance)

@@ -33,7 +33,7 @@ def postgres_channel_layers(
 
     # ``channels_postgres`` constructs Django's PostgreSQL DatabaseWrapper
     # directly, so it doesn't benefit from ConnectionHandler's normalisation of
-    # DATABASES. Django 5.2's wrapper expects these keys to be present even when
+    # DATABASES. The wrapper expects these keys to be present even when
     # their values are the defaults. Without TIME_ZONE in particular, Channels
     # catches the resulting KeyError and misleadingly reports that no channel
     # layer is configured.

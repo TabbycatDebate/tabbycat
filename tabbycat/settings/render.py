@@ -1,4 +1,3 @@
-import copy
 import logging
 import os
 
@@ -80,9 +79,8 @@ if USE_REDIS_CHANNELS_CACHE:
         },
     }
 else:
-    DATABASES['channels_postgres'] = copy.deepcopy(DATABASES['default'])
     CACHES = postgres_database_cache()
-    CHANNEL_LAYERS = postgres_channel_layers(copy.deepcopy(DATABASES['default']))
+    CHANNEL_LAYERS = postgres_channel_layers(DATABASES['default'])
 
 # ==============================================================================
 # Sentry

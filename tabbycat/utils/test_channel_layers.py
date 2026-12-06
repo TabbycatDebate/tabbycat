@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 
+from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.db import connection
 from django.test import TransactionTestCase
@@ -16,19 +17,13 @@ class PostgresChannelLayerTests(TransactionTestCase):
     def test_cross_process_delivery(self):
         if connection.vendor != 'postgresql':
             self.skipTest('PostgreSQL channel layer requires PostgreSQL')
+        python_path = os.pathsep.join(filter(None, (settings.BASE_DIR, os.environ.get('PYTHONPATH'))))
         result = subprocess.run(
             [sys.executable, '-m', 'utils.test_channel_layers'],
             input=json.dumps(connection.settings_dict), text=True, capture_output=True,
-            env={**os.environ, 'PYTHONPATH': settings.BASE_DIR}, timeout=60,
+            env={**os.environ, 'PYTHONPATH': python_path}, timeout=60,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-
-async def _close_pool():
-    import channels_postgres.db as db
-
-    if db.connection_pool is not None:
-        await db.connection_pool.close()
 
 
 async def _receive(database, channels):
@@ -102,6 +97,18 @@ async def _check_delivery(database):
         assert [item['message'] for item in received] == expected, received
 
     try:
+        # WSGI calls use a fresh event loop for each async_to_sync send.
+        sent = [{'type': 'test.message', 'id': i} for i in range(5)]
+
+        def send_from_wsgi():
+            for message in sent:
+                async_to_sync(layer.send)('test.sync', message)
+
+        await asyncio.to_thread(send_from_wsgi)
+        worker = await start('test.sync')
+        await expect(worker, sent)
+        await stop(worker)
+
         # Three concurrent receives must not duplicate either payload size.
         worker = await start('notifications', 'adjallocation', 'venues')
         for payload in ('short', 'large' * 2000):
@@ -150,7 +157,6 @@ async def _check_delivery(database):
         for process in processes:
             process.terminate()
         await asyncio.gather(*(process.wait() for process in processes))
-        await _close_pool()
 
 
 if __name__ == '__main__':
@@ -159,7 +165,7 @@ if __name__ == '__main__':
     database = json.loads(sys.stdin.read())
     settings.configure(
         USE_TZ=True,
-        DATABASES={'default': database, 'channels_postgres': database},
+        DATABASES={'default': database},
         INSTALLED_APPS=['channels_postgres'],
     )
     django.setup()

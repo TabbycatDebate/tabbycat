@@ -40,6 +40,7 @@ services:
       - DEBUG=1
       - IN_DOCKER=1
       - DISABLE_SENTRY=1
+      - REDIS_URL
       - USING_NGINX=1
     ports:
       - "8000:8000"
@@ -65,6 +66,7 @@ services:
       - DEBUG=1
       - IN_DOCKER=1
       - DISABLE_SENTRY=1
+      - REDIS_URL
       - USING_NGINX=1
     working_dir: /tcd
 

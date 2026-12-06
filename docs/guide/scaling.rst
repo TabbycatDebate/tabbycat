@@ -108,7 +108,7 @@ If you ever need to clear the cache (say to force the site to quickly show an up
 Postgres Limits
 ===============
 
-The free tier of the Postgres database services has a limit of 20 'connections'. It is rare that a Tabbycat site will exceed this limit; most Australs-sized tournaments will see a maximum of 12 connections at any point in time. Using PostgreSQL for channels and caching adds some concurrent connections (via ``psycopg`` pools); if you approach the limit, upgrade the database plan or switch channels/cache back to Redis with ``TABBYCAT_USE_REDIS_CHANNELS_CACHE=1``.
+PostgreSQL plans limit concurrent connections. PostgreSQL-backed Channels uses a listener connection in each process that receives messages, plus connections for message operations. If you approach your plan's limit, upgrade the plan or switch Channels and the cache to Redis with ``TABBYCAT_USE_REDIS_CHANNELS_CACHE=1``.
 
     .. image:: images/connections.png
 
