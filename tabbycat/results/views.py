@@ -5,7 +5,6 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import ProgrammingError
 from django.db.models import Count, Max, Q, Window
 from django.db.models.functions import Coalesce, Rank
 from django.http import HttpResponseRedirect
@@ -165,9 +164,12 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
     default_view = 'team'
     cache_timeout = settings.PUBLIC_SLOW_CACHE_TIMEOUT
 
+    def get_view_type(self):
+        view_type = self.request.GET.get('view')
+        return view_type if view_type in ('team', 'debate') else self.default_view
+
     def get_table(self):
-        view_type = self.request.session.get('results_view', self.default_view)
-        if view_type == 'debate':
+        if self.get_view_type() == 'debate':
             return self.get_table_by_debate()
         else:
             return self.get_table_by_team()
@@ -234,23 +236,10 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
             logger.warning("Refused results for %s: round not completed", self.round.name)
             return render(request, 'public_results_not_available.html', status=403)
 
-        # If there's a query string, store the session setting
-        if request.GET.get('view') in ['team', 'debate']:
-            request.session['results_view'] = request.GET['view']
-
-            # Test saving it explicitly, if it doesn't work then prevent middlware
-            # from saving it. This can happen if write permissions to the database
-            # are revoked because the database has reached its row limit.
-            try:
-                request.session.save()
-            except ProgrammingError as e:
-                logger.warning("Could not save session: " + str(e))
-                request.session.modified = False
-
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-        kwargs['view_type'] = self.request.session.get('results_view', self.default_view)
+        kwargs['view_type'] = self.get_view_type()
         return super().get_context_data(**kwargs)
 
 
