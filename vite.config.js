@@ -43,7 +43,7 @@ module.exports = defineConfig(({ command }) => {
         input: path.resolve(templatesRoot, 'js-bundles/main.js'),
         output: {
           entryFileNames: 'js/app.js',
-          chunkFileNames: '[name]-[hash].js',
+          chunkFileNames: 'chunks/[name]-[hash].js',
           assetFileNames: 'assets/[name][extname]',
         },
       },
