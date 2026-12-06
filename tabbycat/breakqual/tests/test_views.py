@@ -46,6 +46,11 @@ class AdminBreakingTeamsViewTest(CompletedTournamentTestMixin, TestCase):
 
     def setUp(self):
         super().setUp()
+        # The preference cache outlives the test database rollback.
+        preferences = self.tournament.preferences
+        cache_key = preferences.get_cache_key('standings', 'team_standings_precedence')
+        preferences.cache.delete(cache_key)
+        self.addCleanup(preferences.cache.delete, cache_key)
         self.admin = get_user_model().objects.create(username='break_admin', is_superuser=True)
         self.client.force_login(self.admin)
 
