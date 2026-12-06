@@ -51,7 +51,7 @@ const icon = computed(() => {
       </a>
       <a
         v-if="cellData.modal"
-        :data-bs-target="cellData.modal"
+        :data-target="cellData.modal"
       >
         <span
           class="tooltip-trigger"
