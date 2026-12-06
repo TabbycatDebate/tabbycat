@@ -58,3 +58,7 @@ Notes for specific operating systems:
 4. Open up http://localhost:8000/ (Windows) or http://0.0.0.0:8000/ (macOS/Linux) in a browser of your choice!
 
 .. note:: If you want to reopen Tabbycat at a later time (say after restarting), just repeat the steps in this section.
+
+Docker uses PostgreSQL for live updates and the cache by default. To use an
+existing Redis service, set ``REDIS_URL`` to an address reachable from both
+containers, set ``TABBYCAT_USE_REDIS_CHANNELS_CACHE=1``, and rebuild the images.
