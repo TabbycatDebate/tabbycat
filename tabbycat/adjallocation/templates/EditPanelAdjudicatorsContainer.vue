@@ -52,7 +52,7 @@ const createPanelsInline = `There are no Preformed Panels for this round. You wi
 const unallocatedComponent = DraggableAdjudicator
 
 const showCreatePanels = () => {
-  window.$?.('#confirmCreatePreformedPanelsModal').modal('show')
+  window.bootstrap?.Modal.getOrCreateInstance('#confirmCreatePreformedPanelsModal').show()
 }
 
 const { allDebatesOrPanels, sortedDebatesOrPanels, debatesOrPanelsCount, unallocatedItems } = container

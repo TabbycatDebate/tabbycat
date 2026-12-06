@@ -99,9 +99,7 @@ function disabledTriggeredForm (triggeredForm) {
 
 $(document).ready(() => {
   // Enable hover tooltips for all elements
-  document.querySelectorAll('[data-bs-toggle=tooltip]').forEach(el => {
-    new bootstrap.Tooltip(el, { html: true })
-  })
+  new bootstrap.Tooltip(document.body, { selector: '[data-bs-toggle=tooltip]', html: true })
 
   // Render icons in server-generated templates as SVG.
   createIcons({ icons, nameAttr: 'data-icon', attrs: { class: 'svg-icon' } })

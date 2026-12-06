@@ -101,15 +101,15 @@ export function useEditEitherAdjudicators ({ allDebatesOrPanels }) {
   }
 
   const showShard = () => {
-    window.$?.('#confirmShardModal').modal('show')
+    window.bootstrap?.Modal.getOrCreateInstance('#confirmShardModal').show()
   }
 
   const showAllocate = () => {
-    window.$?.('#confirmAllocateModal').modal('show')
+    window.bootstrap?.Modal.getOrCreateInstance('#confirmAllocateModal').show()
   }
 
   const showPrioritise = () => {
-    window.$?.('#confirmPrioritiseModal').modal('show')
+    window.bootstrap?.Modal.getOrCreateInstance('#confirmPrioritiseModal').show()
   }
 
   return {

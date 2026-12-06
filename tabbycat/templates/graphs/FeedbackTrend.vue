@@ -90,7 +90,7 @@ function initChart (vueContext) {
       .attr('y1', d => yScale(d[1]))
       .attr('x2', d => xScale(d[2]))
       .attr('y2', d => yScale(d[3]))
-      .attr('stroke', '#999')
+      .attr('stroke', 'var(--bs-secondary-color)')
       .attr('stroke-width', 2)
   }
 
@@ -102,7 +102,7 @@ function initChart (vueContext) {
     .attr('r', 5) // Size of circle
     .attr('class', d => `hoverable position-display d3-hover-black ${d.position_class}`)
     // Ring the rounds where a tester sat on their panel
-    .attr('stroke', d => (d.tested ? '#000' : null))
+    .attr('stroke', d => (d.tested ? 'var(--bs-emphasis-color)' : null))
     .attr('stroke-width', d => (d.tested ? 2 : null))
     .on('mouseover', (event, d) => {
       div.style('opacity', 0.9)

@@ -469,7 +469,7 @@ function connectorsForCol(idx) {
                    }"
                    :style="{ height: (100 / teamsInDebate) + '%' }">
                 <span v-if="showSeed(slot.teams)" class="bracket-col-seed text-center">
-                  <span v-if="t.showSeed" class="badge bg-secondary bracket-badge">
+                  <span v-if="t.showSeed" class="badge text-bg-secondary bracket-badge">
                     {{ t.showSeed }}
                   </span>
                 </span>
@@ -502,7 +502,7 @@ function connectorsForCol(idx) {
              :height="bracket.totalHeight">
           <path v-for="(cn, cni) in connectorsForCol(ci)" :key="cni"
                 :d="connPath(cn)"
-                fill="none" stroke="#bbb" stroke-width="1.5"
+                fill="none" stroke="var(--bs-secondary-color)" stroke-width="1.5"
                 :stroke-dasharray="cn.inferred ? '4 3' : 'none'" />
         </svg>
       </template>
@@ -527,7 +527,7 @@ function connectorsForCol(idx) {
   text-transform: uppercase;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
   padding: 0.25rem 0;
   flex-shrink: 0;
 }
@@ -555,7 +555,7 @@ function connectorsForCol(idx) {
   gap: 4px;
 
   &:not(:last-child) {
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid var(--bs-border-color);
   }
 }
 .bracket-col-seed {
@@ -574,7 +574,6 @@ function connectorsForCol(idx) {
 }
 .bracket-badge {
   font-size: 0.65rem;
-  color: black;
 }
 .bracket-side-label {
   font-size: 0.7rem;

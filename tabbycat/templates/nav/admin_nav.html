@@ -3,7 +3,7 @@
 <div class="list-group border-0 card text-center text-md-start" id="sidebar" data-children=".list-group-item">
 
   <div class="list-group-item d-inline-block main-menu-item">
-    <a href="#tlisth" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false"
+    <a href="#tlisth" data-bs-toggle="collapse" aria-expanded="false"
        class="tournament-title d-flex justify-content-between align-items-center">
       <div class="mx-auto mx-md-0 text-center">
         {% blocktrans trimmed asvar logo_alt %}
@@ -23,30 +23,30 @@
         <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
       </div>
     </a>
-    <div class="collapse" id="tlisth">
-      <a href="/" class="list-group-item" data-bs-parent="#titleh">
+    <div class="collapse" id="tlisth" data-bs-parent="#sidebar">
+      <a href="/" class="list-group-item">
         <i data-icon="house"></i>{% trans "Site Home" %}
       </a>
-      <a href="{% url 'tournament-create' %}" class="list-group-item" data-bs-parent="#titleh">
+      <a href="{% url 'tournament-create' %}" class="list-group-item">
         <i data-icon="pen"></i>{% trans "New Tournament" %}
       </a>
-      <a href="{% url 'admin:index' %}" target="_blank" class="list-group-item" data-bs-parent="#titleh">
+      <a href="{% url 'admin:index' %}" target="_blank" class="list-group-item">
         <i data-icon="database"></i>{% trans "Edit Database" %}
       </a>
       {% for t in all_tournaments %}
-        <div class="list-group-item tournament-areas-title" data-bs-parent="#titleh">
+        <div class="list-group-item tournament-areas-title">
           {{ t }}
         </div>
         <a href="{% url 'tournament-admin-home' tournament_slug=t.slug %}"
-           class="list-group-item" data-bs-parent="#titleh">
+           class="list-group-item">
           <i data-icon="settings"></i>{% trans "Admin Area" %}
         </a>
         <a href="{% url 'tournament-assistant-home' tournament_slug=t.slug %}"
-           class="list-group-item" data-bs-parent="#titleh">
+           class="list-group-item">
           <i data-icon="hand-helping"></i>{% trans "Assistant Area" %}
         </a>
         <a href="{% url 'tournament-public-index' tournament_slug=t.slug %}"
-           class="list-group-item" data-bs-parent="#titleh">
+           class="list-group-item">
           <i data-icon="globe"></i>{% trans "Public Area" %}
         </a>
       {% endfor %}
@@ -54,7 +54,7 @@
   </div>
 
   <div class="list-group-item d-inline-block">
-    <a href="{% tournamenturl 'tournament-admin-home' %}" data-bs-parent="#sidebar"
+    <a href="{% tournamenturl 'tournament-admin-home' %}"
        class="collapsed">
       <i data-icon="monitor"></i>
       <span class="d-none d-md-inline">{% trans "Overview" %}</span>
@@ -62,42 +62,42 @@
   </div>
 
   <div class="list-group-item d-inline-block">
-    <a href="#setuph" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false">
+    <a href="#setuph" data-bs-toggle="collapse" aria-expanded="false">
        <i data-icon="briefcase"></i>
        <span class="d-none d-md-inline">{% trans "Setup" %}</span>
        <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
        <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
     </a>
-    <div class="collapse" id="setuph">
+    <div class="collapse" id="setuph" data-bs-parent="#sidebar">
       <a href="{% tournamenturl 'options-tournament-index' %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="settings"></i>{% trans "Configuration" %}
       </a>
-      <a href="{% tournamenturl 'importer-simple-index' %}" class="list-group-item" data-bs-parent="#setuph">
+      <a href="{% tournamenturl 'importer-simple-index' %}" class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="cloud-download"></i>{% trans "Import Data" %}
       </a>
       <a href="{% tournamenturl 'participants-list' %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="book"></i>{% trans "Participants" %}
       </a>
       <a href="{% tournamenturl 'privateurls-list' %}"
-         class="list-group-item" data-bs-parent="#setuph}">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="link"></i>{% trans "Private URLs" %}
       </a>
       <a href="{% tournamenturl 'tournament-set-schedule' %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="clock"></i>{% trans "Schedule" %}
       </a>
       <a href="{% tournamenturl 'notifications-status' %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="mail"></i>{% trans "Emails" %}
       </a>
       <a href="{% tournamenturl 'panel-adjudicators-index' %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="box"></i>{% trans "Preformed Panels" %}
       </a>
       <a href="{% tournamenturl 'exporter-xml-index' %}"
-          class="list-group-item" data-bs-parent="#setuph">
+          class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="archive"></i>{% trans "Export XML" %}
       </a>
     </div>
@@ -105,7 +105,7 @@
 
   {% if pref.draw_side_allocations == 'preallocated' %}
     <div class="list-group-item d-inline-block">
-      <a href="{% tournamenturl 'draw-side-allocations' %}" data-bs-parent="#sidebar"
+      <a href="{% tournamenturl 'draw-side-allocations' %}"
         class="collapsed">
         <i data-icon="shuffle"></i>
         <span class="d-none d-md-inline">{% trans "Sides" %}</span>
@@ -114,91 +114,91 @@
   {% endif %}
 
   <div class="list-group-item d-inline-block">
-    <a href="#registrationh" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false">
+    <a href="#registrationh" data-bs-toggle="collapse" aria-expanded="false">
        <i data-icon="pen-tool"></i>
        <span class="d-none d-md-inline">{% trans "Registration" %}</span>
        <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
        <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
     </a>
-    <div class="collapse" id="registrationh">
+    <div class="collapse" id="registrationh" data-bs-parent="#sidebar">
       <a href="{% tournamenturl 'reg-institution-list' %}"
-         class="list-group-item" data-bs-parent="#registrationh">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="house"></i>{% trans "Institutions" %}
       </a>
-      <a href="{% tournamenturl 'reg-team-list' %}" class="list-group-item" data-bs-parent="#registrationh">
+      <a href="{% tournamenturl 'reg-team-list' %}" class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="users"></i>{% trans "Teams" %}
       </a>
       <a href="{% tournamenturl 'reg-adjudicator-list' %}"
-         class="list-group-item" data-bs-parent="#registrationh">
+         class="list-group-item">
         <span class="circle-icon small-circle"></span><i data-icon="columns-2"></i>{% trans "Adjudicators" %}
       </a>
     </div>
   </div>
 
   <div class="list-group-item d-inline-block">
-    <a href="#checkinh" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false"
+    <a href="#checkinh" data-bs-toggle="collapse" aria-expanded="false"
        class="{% if checkins_nav %}active{% endif %}">
        <i data-icon="compass"></i>
        <span class="d-none d-md-inline">{% trans "Check-Ins" %}</span>
        <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
        <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
     </a>
-    <div class="collapse {% if checkins_nav %}show{% endif %}" id="checkinh">
+    <div class="collapse {% if checkins_nav %}show{% endif %}" id="checkinh" data-bs-parent="#sidebar">
       <a href="{% tournamenturl 'admin-checkin-identifiers' %}"
-         class="list-group-item {% if checkins_ids %}active{% endif %}" data-bs-parent="#checkinh">
+         class="list-group-item {% if checkins_ids %}active{% endif %}">
         <i data-icon="menu"></i>{% trans "Make Identifiers" %}
       </a>
       <a href="{% tournamenturl 'admin-checkin-prescan' %}"
-         class="list-group-item {% if checkins_scans %}active{% endif %}" data-bs-parent="#checkinh">
+         class="list-group-item {% if checkins_scans %}active{% endif %}">
         <i data-icon="scan-line"></i>{% trans "Scan Identifiers" %}
       </a>
       <a href="{% tournamenturl 'admin-people-statuses' %}"
-         class="list-group-item {% if checkins_people_statuses %}active{% endif %}" data-bs-parent="#checkinh">
+         class="list-group-item {% if checkins_people_statuses %}active{% endif %}">
         <i data-icon="watch"></i>{% trans "People's Status" %}
       </a>
       <a href="{% tournamenturl 'admin-venues-statuses' %}"
-         class="list-group-item {% if checkins_venues_statuses %}active{% endif %}" data-bs-parent="#checkinh">
+         class="list-group-item {% if checkins_venues_statuses %}active{% endif %}">
         <i data-icon="map"></i>{% trans "Rooms' Status" %}
       </a>
     </div>
   </div>
 
   <div class="list-group-item d-inline-block">
-    <a href="#feedh" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false" class="collapsed">
+    <a href="#feedh" data-bs-toggle="collapse" aria-expanded="false" class="collapsed">
       <i data-icon="message-circle"></i>
       <span class="d-none d-md-inline">{% trans "Feedback" %}</span>
       <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
       <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
     </a>
-    <div class="collapse" id="feedh">
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-overview' %}" data-bs-parent="#feedh">
+    <div class="collapse" id="feedh" data-bs-parent="#sidebar">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-overview' %}">
         <i data-icon="maximize"></i>{% trans "Overview" %}
       </a>
-        <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-latest' %}" data-bs-parent="#feedh">
+        <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-latest' %}">
         <i data-icon="clock"></i>{% trans "Latest" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-testers' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-testers' %}">
         <i data-icon="circle-check-big"></i>{% trans "From Testers" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-important' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-important' %}">
         <i data-icon="star"></i>{% trans "Important" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-comments' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-comments' %}">
         <i data-icon="message-square"></i>{% trans "Comments" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-by-source' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-by-source' %}">
         <i data-icon="phone-outgoing"></i>{% trans "Find by Source" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-by-target' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-view-by-target' %}">
         <i data-icon="phone-incoming"></i>{% trans "Find by Target" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-progress' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-progress' %}">
         <i data-icon="circle-x"></i>{% trans "Unsubmitted" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-edit-questions' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-edit-questions' %}">
         <i data-icon="paperclip"></i>{% trans "Feedback Questions" %}
       </a>
-      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-add-index' %}" data-bs-parent="#feedh">
+      <a class="list-group-item" href="{% tournamenturl 'adjfeedback-add-index' %}">
         <i data-icon="circle-plus"></i>{% trans "Add Feedback" %}
       </a>
       <a class="list-group-item" href="{% tournamenturl 'adjfeedback-update-scores-bulk' %}">
@@ -208,16 +208,15 @@
   </div>
 
   <div class="list-group-item d-inline-block">
-    <a href="#standh" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false"
-       data-bs-parent="#sidebar" class="collapsed">
+    <a href="#standh" data-bs-toggle="collapse" aria-expanded="false" class="collapsed">
       <i data-icon="chart-no-axes-column"></i>
       <span class="d-none d-md-inline">{% trans "Standings" %}</span>
       <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
       <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
     </a>
-    <div class="collapse" id="standh">
+    <div class="collapse" id="standh" data-bs-parent="#sidebar">
       <a href="{% roundurl 'standings-index' current_round %}"
-         class="list-group-item" data-bs-parent="#setuph">
+         class="list-group-item">
         <i data-icon="maximize"></i>{% trans "Overview" %}
       </a>
       <a class="list-group-item" href="{% roundurl 'standings-team' current_round %}">
@@ -276,14 +275,14 @@
       {% if r.stage == 'E' %}
 
         <div class="list-group-item d-inline-block">
-          <a href="#breakh" data-bs-toggle="collapse" data-bs-parent="#sidebar" aria-expanded="false"
+          <a href="#breakh" data-bs-toggle="collapse" aria-expanded="false"
              class="collapsed">
             <i data-icon="target"></i>
             <span class="d-none d-md-inline">{% trans "Breaks" %}</span>
             <i data-icon="chevron-down" class="sidebar-expand d-none d-md-inline"></i>
             <i data-icon="chevron-up" class="sidebar-expand d-none d-md-inline"></i>
           </a>
-          <div class="collapse" id="breakh">
+          <div class="collapse" id="breakh" data-bs-parent="#sidebar">
             <a class="list-group-item" href="{% tournamenturl 'breakqual-index' %}">
               <i data-icon="maximize"></i>{% trans "Overview" %}
             </a>
@@ -311,7 +310,7 @@
   {% endfor %}
 
   <div class="list-group-item d-inline-block">
-    <form id="logout-form" action="{% url 'logout' %}" data-bs-parent="#sidebar" method="post" class="collapsed">
+    <form id="logout-form" action="{% url 'logout' %}" method="post" class="collapsed">
       {% csrf_token %}
       <button type="submit" class="btn btn-link">
         <i data-icon="log-out"></i>

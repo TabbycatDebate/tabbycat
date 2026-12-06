@@ -18,10 +18,6 @@ const sortHistory = toRef(props, 'sortHistory')
 
 const { resort, sortClasses, sortPosition, ariaSort } = useSortableHeader({ sortKey, sortOrder, sortHistory, emit })
 
-const showTooltip = (event) => {
-  window.$?.(event.target).tooltip('show')
-}
-
 const headerLabel = (header) => {
   return String(header.title || header.tooltip || header.key).replace(/<[^>]*>?/g, ' ')
 }
@@ -33,7 +29,6 @@ const headerLabel = (header) => {
     :title="header.tooltip"
     :data-bs-toggle="header.tooltip ? 'tooltip' : null"
     :aria-sort="ariaSort(header.key)"
-    @hover="header.tooltip ? showTooltip : null"
   >
     <button
       type="button"

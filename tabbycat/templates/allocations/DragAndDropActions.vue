@@ -41,7 +41,7 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
           :href="extra.backUrl"
           class="btn btn-outline-primary"
           data-bs-toggle="tooltip"
-          data-placement="bottom"
+          data-bs-placement="bottom"
           :title="extra.backLabel"
         >
           <svg-icon name="chevron-left" />

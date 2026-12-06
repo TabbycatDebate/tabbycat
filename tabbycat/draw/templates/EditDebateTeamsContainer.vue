@@ -88,14 +88,14 @@ const { allDebatesOrPanels, sortedDebatesOrPanels, debatesOrPanelsCount, unalloc
         <template #default-highlights>
           <button
             class="btn conflictable conflicts-toolbar hover-histories-2-ago"
-            data-toggle="tooltip"
+            data-bs-toggle="tooltip"
             title="Has been in the same debate previously."
           >
             {{ gettext('Seen') }}
           </button>
           <button
             class="btn conflictable conflicts-toolbar hover-institution"
-            data-toggle="tooltip"
+            data-bs-toggle="tooltip"
             title="Is from the same institution."
           >
             {{ gettext('Institution') }}

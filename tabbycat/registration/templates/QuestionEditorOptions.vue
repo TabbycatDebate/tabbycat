@@ -50,20 +50,16 @@ const remove = index => {
       @input="replace(index, $event.target.value || null)"
       @paste="paste($event, index)"
     />
-    <div
+    <button
       v-if="rows.length > 1 || option !== null"
-      class="input-group-append"
+      type="button"
+      class="btn btn-outline-secondary"
+      :aria-label="tct('Remove option %s', [index + 1])"
+      :disabled="disabled"
+      @click="remove(index)"
     >
-      <button
-        type="button"
-        class="btn btn-outline-secondary"
-        :aria-label="tct('Remove option %s', [index + 1])"
-        :disabled="disabled"
-        @click="remove(index)"
-      >
-        ×
-      </button>
-    </div>
+      ×
+    </button>
   </div>
   <button
     type="button"

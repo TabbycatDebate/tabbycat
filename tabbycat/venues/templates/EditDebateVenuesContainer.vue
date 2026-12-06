@@ -85,7 +85,7 @@ const moveVenue = (dragData, dropData) => {
 }
 
 const showAllocate = () => {
-  window.$?.('#confirmAllocateModal').modal('show')
+  window.bootstrap?.Modal.getOrCreateInstance('#confirmAllocateModal').show()
 }
 
 const debatesOrPanelsCount = container.debatesOrPanelsCount

@@ -343,12 +343,14 @@ const copyAbsentParticipants = async () => {
 const copyFallback = ref('')
 
 // Bootstrap caches titles; refresh them from the current entity on every hover.
-const hideEntityTooltip = event => window.$?.(event.currentTarget).tooltip('hide')
+const hideEntityTooltip = event => window.bootstrap?.Tooltip.getInstance(event.currentTarget)?.hide()
 
 const showEntityTooltip = (event, entity) => {
   const title = getToolTipForEntity(entity)
   if (!title) return
-  window.$?.(event.currentTarget).attr('data-original-title', title).tooltip({ html: false }).tooltip('show')
+  const tooltip = window.bootstrap?.Tooltip.getOrCreateInstance(event.currentTarget, { trigger: 'manual' })
+  tooltip?.setContent({ '.tooltip-inner': title })
+  tooltip?.show()
 }
 
 const venuesByName = computed(() => _.groupBy(_.sortBy(annotatedVenues.value, v => v.name.toLowerCase()), p => p.name[0].toUpperCase()))
@@ -421,9 +423,9 @@ const getEntityStatusClass = (entity) => {
     css += 'text-uppercase '
   }
   if (entity.type !== 'Team' && entity.status !== false) {
-    css += 'bg-success '
+    css += 'text-bg-success '
   } else if (entity.speakersIn >= props.teamSize && entity.speakersIn !== 0) {
-    css += 'bg-success '
+    css += 'text-bg-success '
   } else if (props.teamSize === 2 && entity.speakersIn === 1) {
     css += 'viable-checkins-team '
   } else if (props.teamSize === 3 && entity.speakersIn === 2) {
@@ -431,7 +433,7 @@ const getEntityStatusClass = (entity) => {
   } else if (props.teamSize === 3 && entity.speakersIn === 1) {
     css += 'not-viable-checkins-team '
   } else {
-    css += 'bg-secondary '
+    css += 'text-bg-secondary '
   }
   return css
 }
@@ -571,7 +573,7 @@ const forAdmin = toRef(props, 'forAdmin')
     </div>
     <div
       v-if="!isForVenues"
-      class="text-right mb-3"
+      class="text-end mb-3"
     >
       <button
         type="button"
@@ -736,9 +738,7 @@ const forAdmin = toRef(props, 'forAdmin')
                 <div class="row g-0 h6 mb-0 pb-1 pe-1 p-0 text-white">
                   <div
                     :class="['col p-2 text-truncate ', getEntityStatusClass(entity)]"
-                    data-bs-toggle="tooltip"
                     :title="getToolTipForEntity(entity)"
-                    :data-original-title="getToolTipForEntity(entity)"
                     @mouseenter="showEntityTooltip($event, entity)"
                     @mouseleave="hideEntityTooltip"
                   >
@@ -747,7 +747,7 @@ const forAdmin = toRef(props, 'forAdmin')
                   <template v-if="forAdmin">
                     <a
                       v-if="!entity.status && entity.identifier[0] && !isEntityLocked(entity)"
-                      class="col-auto p-2 btn-info text-center hoverable"
+                      class="col-auto p-2 text-bg-info text-center hoverable"
                       :title="gettext('Click to check-in manually')"
                       @click="checkInOrOutIdentifiers(entity.identifier, true)"
                     >
@@ -755,7 +755,7 @@ const forAdmin = toRef(props, 'forAdmin')
                     </a>
                     <div
                       v-if="!entity.status && entity.identifier[0] && isEntityLocked(entity)"
-                      class="col-auto btn-secondary text-center btn-no-hover d-flex align-items-center"
+                      class="col-auto text-bg-secondary text-center btn-no-hover d-flex align-items-center"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -789,7 +789,7 @@ const forAdmin = toRef(props, 'forAdmin')
                     </div>
                     <div
                       v-if="!entity.identifier[0]"
-                      class="col-auto p-2 btn-secondary text-white text-center"
+                      class="col-auto p-2 text-bg-secondary text-center"
                       data-bs-toggle="tooltip"
                       :title="gettext('This person does not have a check-in identifier so they can\'t be checked in')"
                     >
@@ -798,7 +798,7 @@ const forAdmin = toRef(props, 'forAdmin')
                     <div
                       v-if="entity.status"
                       :title="gettext('Click to undo a check-in')"
-                      class="col-auto p-2 btn-success hoverable text-center"
+                      class="col-auto p-2 text-bg-success hoverable text-center"
                       @click="checkInOrOutIdentifiers(entity.identifier, false)"
                     >
                       {{ lastSeenTime(entity.status.time) }}
@@ -807,7 +807,7 @@ const forAdmin = toRef(props, 'forAdmin')
                   <template v-if="!forAdmin">
                     <div
                       v-if="entity.status"
-                      class="col-auto p-2 btn-success text-center"
+                      class="col-auto p-2 text-bg-success text-center"
                     >
                       {{ lastSeenTime(entity.status.time) }}
                     </div>
