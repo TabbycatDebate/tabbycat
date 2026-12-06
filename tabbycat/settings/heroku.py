@@ -19,9 +19,6 @@ from .core import TABBYCAT_VERSION
 if environ.get('TAB_DIRECTOR_EMAIL', ''):
     TAB_DIRECTOR_EMAIL = environ.get('TAB_DIRECTOR_EMAIL')
 
-if environ.get('DJANGO_SECRET_KEY', ''):
-    SECRET_KEY = environ.get('DJANGO_SECRET_KEY')
-
 # Allow all host headers
 ALLOWED_HOSTS = ['*']
 
@@ -106,57 +103,42 @@ CHANNEL_LAYERS = {
 # Email / SendGrid
 # ==============================================================================
 
-if environ.get('EMAIL_HOST', ''):
-    SERVER_EMAIL = environ['DEFAULT_FROM_EMAIL']
-    DEFAULT_FROM_EMAIL = environ['DEFAULT_FROM_EMAIL']
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': environ['EMAIL_HOST'],
-                'username': environ['EMAIL_HOST_USER'],
-                'password': environ['EMAIL_HOST_PASSWORD'],
-                'port': int(environ.get('EMAIL_PORT', 587)),
-                'use_tls': environ.get('EMAIL_USE_TLS', 'true').lower() == 'true',
+if not environ.get('EMAIL_HOST'):
+    if environ.get('SENDGRID_API_KEY', ''):
+        SERVER_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'root@localhost')
+        DEFAULT_FROM_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'notconfigured@tabbycatsite')
+        MAILERS = {
+            'default': {
+                'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+                'OPTIONS': {
+                    'host': 'smtp.sendgrid.net',
+                    'username': 'apikey',
+                    'password': environ['SENDGRID_API_KEY'],
+                    'port': 587,
+                    'use_tls': True,
+                },
             },
-        },
-    }
+        }
 
-elif environ.get('SENDGRID_API_KEY', ''):
-    SERVER_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'root@localhost')
-    DEFAULT_FROM_EMAIL = environ.get('DEFAULT_FROM_EMAIL', 'notconfigured@tabbycatsite')
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': 'smtp.sendgrid.net',
-                'username': 'apikey',
-                'password': environ['SENDGRID_API_KEY'],
-                'port': 587,
-                'use_tls': True,
+    elif environ.get('SENDGRID_USERNAME', ''):
+        # These settings are deprecated as of Tabbycat 2.6.0 (Ocicat).
+        # When removing, also remove utils.mixins.WarnAboutLegacySendgridConfigVarsMixin and
+        # templates/errors/legacy_sendgrid_warning.html (and references thereto).
+        USING_LEGACY_SENDGRID_CONFIG_VARS = True
+        SERVER_EMAIL = environ['SENDGRID_USERNAME']
+        DEFAULT_FROM_EMAIL = environ.get('DEFAULT_FROM_EMAIL', environ['SENDGRID_USERNAME'])
+        MAILERS = {
+            'default': {
+                'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+                'OPTIONS': {
+                    'host': 'smtp.sendgrid.net',
+                    'username': environ['SENDGRID_USERNAME'],
+                    'password': environ['SENDGRID_PASSWORD'],
+                    'port': 587,
+                    'use_tls': True,
+                },
             },
-        },
-    }
-
-elif environ.get('SENDGRID_USERNAME', ''):
-    # These settings are deprecated as of Tabbycat 2.6.0 (Ocicat).
-    # When removing, also remove utils.mixins.WarnAboutLegacySendgridConfigVarsMixin and
-    # templates/errors/legacy_sendgrid_warning.html (and references thereto).
-    USING_LEGACY_SENDGRID_CONFIG_VARS = True
-    SERVER_EMAIL = environ['SENDGRID_USERNAME']
-    DEFAULT_FROM_EMAIL = environ.get('DEFAULT_FROM_EMAIL', environ['SENDGRID_USERNAME'])
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': 'smtp.sendgrid.net',
-                'username': environ['SENDGRID_USERNAME'],
-                'password': environ['SENDGRID_PASSWORD'],
-                'port': 587,
-                'use_tls': True,
-            },
-        },
-    }
+        }
 
 # ==============================================================================
 # Sentry
