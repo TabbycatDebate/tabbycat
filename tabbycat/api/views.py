@@ -27,7 +27,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from actionlog.models import ActionLogEntry
-from adjallocation.models import DebateAdjudicator
+from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjallocation.preformed import update_or_create_preformed_panels
 from adjfeedback.models import AdjudicatorFeedback
 from availability.models import RoundAvailability
