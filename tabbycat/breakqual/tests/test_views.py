@@ -4,6 +4,7 @@ import logging
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from breakqual.generator import BreakGenerator
 from breakqual.models import BreakingTeam
 from draw.models import Debate
 from results.models import BallotSubmission, TeamScore
@@ -67,6 +68,89 @@ class AdminBreakingTeamsViewTest(CompletedTournamentTestMixin, TestCase):
         self.assertTrue(all('text' not in cell for cell in cells))
         selected_cell = next(cell for cell in cells if cell['name'] == f'remark_{breaking_team.team_id}')
         self.assertEqual(selected_cell['value'], BreakingTeam.Remark.CAPPED)
+
+    def test_updating_break_preserves_withdrawal_with_reserve_in_another_category(self):
+        category = self.tournament.breakcategory_set.get(slug='open')
+        team = category.breakingteam_set.get(break_rank=1).team
+        other_category = self.tournament.breakcategory_set.get(slug='esl')
+        other_category.breakingteam_set.update_or_create(
+            team=team, defaults={'rank': 1, 'remark': BreakingTeam.Remark.RESERVE},
+        )
+
+        url = self.reverse_url('breakqual-teams', category=category.slug)
+        response = self.client.post(url, {'save_update_one': '', f'remark_{team.id}': BreakingTeam.Remark.WITHDRAWN})
+
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        withdrawn_team = category.breakingteam_set.get(team=team)
+        self.assertEqual(withdrawn_team.remark, BreakingTeam.Remark.WITHDRAWN)
+        self.assertIsNone(withdrawn_team.break_rank)
+
+    def test_updating_break_preserves_manual_exclusions_below_cutoff(self):
+        category = self.tournament.breakcategory_set.get(slug='open')
+        category.break_size = 2
+        category.reserve_size = 2
+        category.save()
+        BreakGenerator(category).generate()
+        reserve = category.breakingteam_set.filter(remark=BreakingTeam.Remark.RESERVE).latest('rank')
+
+        url = self.reverse_url('breakqual-teams', category=category.slug)
+        field_name = f'remark_{reserve.team_id}'
+        for remark in (BreakingTeam.Remark.WITHDRAWN, BreakingTeam.Remark.DISQUALIFIED,
+                       BreakingTeam.Remark.LOST_COIN_TOSS, BreakingTeam.Remark.ABSENT):
+            with self.subTest(remark=remark):
+                response = self.client.post(url, {'save_update_one': '', field_name: remark})
+                self.assertRedirects(response, url, fetch_redirect_response=False)
+                reserve.refresh_from_db()
+                self.assertEqual(reserve.remark, remark)
+                self.assertIsNone(reserve.break_rank)
+                self.assertEqual(category.breakingteam_set.filter(remark=BreakingTeam.Remark.RESERVE).count(), 2)
+
+                response = self.client.post(url, {'save_update_all': ''})
+                self.assertRedirects(response, url, fetch_redirect_response=False)
+                reserve.refresh_from_db()
+                self.assertEqual(reserve.remark, remark)
+
+                response = self.client.post(url, {'save_update_one': '', field_name: ''})
+                self.assertRedirects(response, url, fetch_redirect_response=False)
+                reserve.refresh_from_db()
+                self.assertEqual(reserve.remark, BreakingTeam.Remark.RESERVE)
+
+    def test_lost_coin_toss_seeds_team_after_tied_winner(self):
+        self.tournament.preferences['standings__team_standings_precedence'] = ['wins']
+        category = self.tournament.breakcategory_set.create(
+            name='Coin Toss', slug='coin-toss', seq=40, priority=40, break_size=4, is_general=False,
+        )
+        # Harvard 2 has four wins, Caltech 1 and Princeton 1 have three, Columbia 1 has two.
+        category.team_set.add(*self.tournament.team_set.filter(pk__in=[7, 1, 11, 4]))
+        BreakGenerator(category).generate()
+        winner = category.breakingteam_set.get(team_id=1)
+        loser = category.breakingteam_set.get(team_id=11)
+        self.assertEqual((winner.rank, winner.break_rank), (2, 2))
+        self.assertEqual((loser.rank, loser.break_rank), (2, 2))
+
+        url = self.reverse_url('breakqual-teams', category=category.slug)
+        remark = f'remark_{loser.team_id}'
+        response = self.client.post(url, {'save_update_one': '', remark: BreakingTeam.Remark.LOST_COIN_TOSS})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        winner.refresh_from_db()
+        loser.refresh_from_db()
+        self.assertEqual((winner.rank, winner.break_rank), (2, 2))
+        self.assertEqual((loser.rank, loser.break_rank), (2, 3))
+        self.assertEqual(loser.remark, BreakingTeam.Remark.LOST_COIN_TOSS)
+
+        category.break_size = 2
+        category.save(update_fields=['break_size'])
+        response = self.client.post(url, {'save_update_one': ''})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        loser.refresh_from_db()
+        self.assertIsNone(loser.break_rank)
+        self.assertEqual(loser.remark, BreakingTeam.Remark.LOST_COIN_TOSS)
+        self.assertEqual(list(category.breakingteam_set_competing.order_by('break_rank').values_list('team_id', flat=True)), [7, 1])
+
+        response = self.client.post(url, {'save_update_one': '', remark: ''})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        loser.refresh_from_db()
+        self.assertEqual(loser.break_rank, 2)
 
 
 class PublicBreakingAdjudicatorsViewTest(ConditionalTableViewTestsMixin, TestCase):
