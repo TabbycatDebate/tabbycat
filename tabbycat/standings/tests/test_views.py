@@ -7,7 +7,7 @@ from django.urls import resolve
 
 from breakqual.models import BreakCategory
 from draw.models import Debate, DebateTeam
-from participants.models import SpeakerCategory, Team
+from participants.models import Speaker, SpeakerCategory, Team
 from results.models import BallotSubmission, TeamScore
 from tournaments.models import Round, Tournament
 from utils.misc import reverse_tournament
@@ -35,6 +35,34 @@ class PublicTeamTabViewTest(PublicStandingsTestMixin, TestCase):
 class PublicSpeakerTabViewTest(PublicStandingsTestMixin, TestCase):
     view_name = 'standings-public-tab-speaker'
     view_toggle_preference = 'tab_release__speaker_tab_released'
+
+
+class PublicSpeakerCategoryTabViewTest(TestCase):
+    fixtures = ['after_round_4.json']
+
+    def test_category_only_includes_speakers_from_its_tournament(self):
+        tournament = Tournament.objects.first()
+        tournament.preferences['tab_release__speaker_category_tabs_released'] = True
+        tournament.preferences['standings__speaker_standings_precedence'] = ['average']
+        tournament.preferences['standings__speaker_standings_extra_metrics'] = ['stdev', 'count']
+        category = tournament.speakercategory_set.create(name='Novice', slug='novice', seq=100)
+        speaker = Speaker.objects.filter(team__tournament=tournament, speakerscore__isnull=False).first()
+        other_tournament = Tournament.objects.create(name='Other tournament', slug='other-tournament')
+        other_team = other_tournament.team_set.create(reference='Other team')
+        other_speaker = other_team.speaker_set.create(name='Other speaker')
+        category.speaker_set.add(speaker, other_speaker)
+
+        url = reverse_tournament('standings-public-tab-speaker-category', tournament, kwargs={'category': category.slug})
+        with suppress_logs('standings.metrics', logging.INFO):
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        table = json.loads(response.context['tables_data'])[0]
+        columns = {header['key']: index for index, header in enumerate(table['head'])}
+        self.assertEqual(len(table['data']), 1)
+        row, = table['data']
+        self.assertEqual(row[columns['name']]['text'], speaker.get_public_name(tournament))
+        self.assertNotEqual(row[columns['Avg']]['text'], '—')
 
 
 class PublicRepliesTabViewTest(PublicStandingsTestMixin, TestCase):
@@ -98,6 +126,9 @@ class CategoryRankStandingsViewTest(TestCase):
             seq=100,
         )
         category.speaker_set.add(self.tournament.team_set.first().speaker_set.first())
+        other_tournament = Tournament.objects.create(name='Other tournament', slug='other-tournament')
+        other_team = other_tournament.team_set.create(reference='Other team')
+        category.speaker_set.add(other_team.speaker_set.create(name='Other speaker'))
 
         table = self.get_table('standings-speaker-categories')
 

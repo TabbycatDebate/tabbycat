@@ -3,7 +3,7 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Avg, Count, Prefetch
+from django.db.models import Avg, Count, Exists, OuterRef, Prefetch
 from django.utils.html import escape, mark_safe
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.generic.base import TemplateView
@@ -380,7 +380,7 @@ class SpeakerCategoryRankStandingsView(AdministratorMixin, CategoryRankColumnsMi
     def get_category_standings(self, category):
         metrics, extra_metrics = self.get_metrics()
         generator = SpeakerStandingsGenerator(metrics, self.rankings, extra_metrics, rank_filter=self.get_rank_filter())
-        return generator.generate(category.speaker_set.all(), round=self.round)
+        return generator.generate(self.get_speakers().filter(categories=category), round=self.round)
 
 
 class PublicSpeakerTabView(PublicTabMixin, BaseSubstantiveSpeakerStandingsView):
@@ -396,7 +396,7 @@ class BaseSpeakerCategoryStandingsView(SingleObjectFromTournamentMixin, BaseSubs
     slug_url_kwarg = 'category'
 
     def get_speakers(self):
-        return self.object.speaker_set.all()
+        return super().get_speakers().filter(categories=self.object)
 
     def get_page_title(self):
         return _("%(category)s Speaker Standings") % {'category': self.object.name}
@@ -440,9 +440,9 @@ class BaseReplyStandingsView(BaseSpeakerStandingsView):
         if self.tournament.reply_position is None:
             raise StandingsError(_("Reply speeches aren't enabled in this tournament."))
         return Speaker.objects.filter(
+            Exists(SpeakerScore.objects.filter(speaker_id=OuterRef('pk'), position=self.tournament.reply_position)),
             team__tournament=self.tournament,
-            speakerscore__position=self.tournament.reply_position,
-        ).distinct()
+        )
 
     def get_metrics(self):
         return ('replies_avg',), ('replies_stddev', 'replies_count')
