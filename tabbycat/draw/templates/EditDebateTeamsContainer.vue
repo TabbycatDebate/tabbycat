@@ -107,16 +107,14 @@ const { allDebatesOrPanels, sortedDebatesOrPanels, debatesOrPanelsCount, unalloc
     <template #extra-messages>
       <div
         id="alertdiv"
-        class="alert alert-warning show"
+        class="alert alert-warning alert-dismissible show"
       >
         <button
           type="button"
           class="btn-close"
           data-bs-dismiss="alert"
-          aria-label="Close"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
+          :aria-label="gettext('Close')"
+        />
         <span>{{ gettext(`Note: You should almost certainly not being using this page once results
                                have been released. Be sure to fill all gaps before leaving.`) }}</span>
       </div>

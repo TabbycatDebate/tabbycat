@@ -72,6 +72,27 @@
 // Check-In Status
 //------------------------------------------------------------------------------
 
+.check-in-chip {
+  color: $white;
+}
+
+.check-in-chip-action {
+  border: 0;
+  border-inline-start: 1px solid rgba(127, 127, 127, 0.4);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+
+  &:hover {
+    background-color: rgba(127, 127, 127, 0.2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+
 .not-viable-checkins-team {
   background: repeating-linear-gradient(45deg, $primary, $primary 10px, $secondary 10px, $secondary 20px);
 }

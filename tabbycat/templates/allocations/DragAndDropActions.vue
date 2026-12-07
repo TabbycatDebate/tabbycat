@@ -138,7 +138,7 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
       <template v-if="!currentHighlightKey">
         <slot name="default-highlights" />
         <button
-          class="btn btn-dark"
+          class="btn btn-dark allocation-unavailable"
           data-bs-toggle="tooltip"
           :title="('Has not been marked as available for this round or has been allocated twice.')"
         >
