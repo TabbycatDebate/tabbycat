@@ -12,26 +12,15 @@
     color: var(--bs-secondary-color); // Can't rely on text-muted as we need to override on hover
   }
 
-  &:hover,
-  &.vue-draggable-dragging {
+  &:not(.draggable-panel):hover,
+  &:not(.draggable-panel).vue-draggable-dragging {
     background: $purple !important; // Override availability mark
     border-color: darken($purple, 7.5%) !important; // Override trainee mark
     cursor: move;
 
+    .vc-title,
     .vue-draggable-muted {
-      color: #fff; // Can't rely on text-muted as we need to override on hover
-    }
-
-    .vue-draggable {
-      color: var(--bs-body-color); // Don't highlight draggable items within this one
-
-      .vue-draggable-muted {
-        color: var(--bs-secondary-color);
-      }
-    }
-
-    .panel-incomplete {
-      background-color: $incomplete-panel;
+      color: $white;
     }
   }
 
@@ -48,16 +37,6 @@
     opacity: 0.33;
     pointer-events: none;
   }
-}
-
-.vue-draggable:hover .vue-draggable .vc-title {
-  color: inherit;
-}
-
-.vue-draggable:hover .vc-title,
-.vue-draggable:hover .vue-draggable:hover .vc-title,
-.vue-draggable:hover .vue-draggable-dragging .vc-title {
-  color: #fff; // Addresses issue with nested droppables (panels) overriding hover
 }
 
 .vue-droppable {
@@ -85,14 +64,15 @@
 
 // Draggable Panels
 .draggable-panel.vue-draggable {
-  border: 4px solid $gray-400;
+  border: 4px solid var(--panel-border-color, #{$gray-400});
   margin-top: 1px;
   margin-bottom: 1px;
   border-radius: $border-radius;
 
-  .panel-handle,
-  .panel-handle.panel-dragging {
-    display: none; // Second selector to suppress when other panel is being dragged
+  .panel-handle {
+    display: none;
+    background-color: inherit;
+    cursor: move;
   }
 
   .panel-handle,
@@ -102,34 +82,26 @@
     height: 53px;
   }
 
-  &:hover {
-    cursor: inherit;  // Override dragable classes unless on the handle
-    background-color: inherit; // Override dragable classes unless on the handle
+  &:not(.panel-drag-active):hover,
+  &.vue-draggable-dragging {
 
     .panel-handle {
       display: flex;
-      background: var(--bs-body-bg);
-
-      .svg-icon {
-        color: var(--bs-body-color); // for the icon
-      }
     }
 
-    .panel-stats {
-      display: none;
-    }
-
+    .panel-stats,
     .panel-pit {
       display: none !important;
     }
   }
 
-  .panel-handle:hover {
-    cursor: move;
-    background: $purple;
+  &:not(.panel-drag-active).panel-handle-hovered,
+  &.vue-draggable-dragging {
+    border-color: $purple;
 
-    .svg-icon {
-      color: #fff; // for the icon
+    .panel-handle {
+      background-color: $purple;
+      color: $white;
     }
   }
 }

@@ -204,29 +204,7 @@
   }
 
   .draggable-panel.vue-draggable {
-    border-color: var(--bs-border-color);
-
-    &:hover .panel-handle {
-      background: var(--bs-secondary-bg);
-
-      .svg-icon {
-        color: var(--bs-body-color);
-      }
-    }
-
-    .panel-handle:hover {
-      background: var(--bs-primary);
-
-      .svg-icon {
-        color: #{color-contrast($dm-primary)};
-      }
-    }
-  }
-
-  .vue-draggable:hover .vc-title,
-  .vue-draggable:hover .vue-draggable:hover .vc-title,
-  .vue-draggable:hover .vue-draggable-dragging .vc-title {
-    color: #fff;
+    --panel-border-color: var(--bs-border-color);
   }
 
   //----------------------------------------------------------------------------
