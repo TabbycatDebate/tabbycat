@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 19:03\n"
+"PO-Revision-Date: 2026-12-07 20:35\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -1537,7 +1537,7 @@ msgstr ""
 
 #: options/preferences.py options/templates/preferences_index.html
 msgid "Registration"
-msgstr ""
+msgstr "Регистрация"
 
 #: options/preferences.py
 msgid "How many speakers should each team have"
@@ -1617,11 +1617,11 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Email address"
-msgstr ""
+msgstr "Адрес email"
 
 #: options/preferences.py
 msgid "Phone number"
-msgstr ""
+msgstr "Hомер телефона"
 
 #: options/preferences.py
 msgid "Gender"
@@ -1705,11 +1705,11 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Emojis"
-msgstr ""
+msgstr "Эмоджи"
 
 #: options/preferences.py
 msgid "Last names (e.g. 'Jones & Smith')"
-msgstr ""
+msgstr "Фамилии (например 'Сомков & Носырев')"
 
 #: options/preferences.py
 msgid "Should registration be confirmed by tournament staff"
@@ -1805,7 +1805,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "British Parliamentary Rules"
-msgstr ""
+msgstr "Британский парламентский формат"
 
 #: options/presets.py
 msgid "2 vs 2 vs 2 vs 2. Compliant with WUDC rules."
@@ -1845,7 +1845,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "UADC Rules"
-msgstr ""
+msgstr "Правила UADC"
 
 #: options/presets.py
 msgid "3 vs 3 with replies, chosen motions, and all adjudicators can receive feedback from teams."
@@ -1853,7 +1853,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "WSDC Rules"
-msgstr ""
+msgstr "Правила WSDC"
 
 #: options/presets.py
 msgid "3 vs 3 with replies, chosen motions, prop/opp side labels, and all adjudicators can receive feedback from teams."
@@ -1865,7 +1865,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "APDA Rules"
-msgstr ""
+msgstr "Правила APDA"
 
 #: options/presets.py
 msgid "2 vs 2 with speech rankings and byes"
@@ -1885,7 +1885,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "Round-robin (British Parliamentary)"
-msgstr ""
+msgstr "Раунд робин (Британский парламентский)"
 
 #: options/presets.py
 msgid "BP with preset balanced round-robin tables for 16 or 28 teams. Assign every team a unique seed from 1 to n before drawing."
@@ -1905,7 +1905,7 @@ msgstr ""
 
 #: options/presets.py
 msgid "Karl Popper (Czechia)"
-msgstr ""
+msgstr "Карл Поппер (Чехия)"
 
 #: options/presets.py
 msgid "3 vs 3 with no reply speeches, median scoring, self-split ballots, and a penalty-weighted draw."
@@ -1969,7 +1969,7 @@ msgstr "Как ранжируются судьи и кто может предо
 
 #: options/templates/preferences_index.html
 msgid "How and where are motions used"
-msgstr ""
+msgstr "Как и где используются темы"
 
 #: options/templates/preferences_index.html
 msgid "How participants can register for the tournament"
