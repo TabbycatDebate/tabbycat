@@ -1583,6 +1583,7 @@ class FeedbackSerializer(serializers.ModelSerializer):
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         answers = validated_data.pop('answers', [])
 
@@ -1829,6 +1830,7 @@ class BallotSerializer(serializers.ModelSerializer):
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         result_data = validated_data.pop('result').pop('get_result_info')
         veto_data = validated_data.pop('debateteammotionpreference_set', None)

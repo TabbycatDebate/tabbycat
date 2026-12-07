@@ -1,12 +1,13 @@
 import logging
-from threading import Lock
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db import models
+from django.db import models, router, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from draw.models import Debate
 from motions.models import RoundMotion
 from tournaments.models import Tournament
 from utils.misc import badge_datetime_format, reverse_tournament
@@ -26,8 +27,7 @@ class Submission(models.Model):
     """Abstract base class to provide functionality common to different
     types of submissions.
 
-    The unique_together class attribute of the Meta class MUST be set in
-    all subclasses."""
+    Subclasses must list their version uniqueness constraint first."""
 
     class Submitter(models.TextChoices):
         TABROOM = 'T', _("Tab room")
@@ -62,8 +62,6 @@ class Submission(models.Model):
     ip_address = models.GenericIPAddressField(blank=True, null=True,
         verbose_name=_("IP address"))
 
-    save_lock = Lock()
-
     class Meta:
         abstract = True
 
@@ -75,27 +73,38 @@ class Submission(models.Model):
     def _unique_unconfirm_args(self):
         return self._unique_filter_args
 
-    def save(self, *args, **kwargs):
-        # Use a lock to protect against the possibility that two submissions do this
-        # at the same time and get the same version number or both be confirmed.
-        with self.save_lock:
+    @contextmanager
+    def _save_lock(self, using):
+        with transaction.atomic(using=using):
+            self._lock_scope(using)
+            yield
+
+    def _lock_scope(self, using):
+        raise NotImplementedError
+
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+        using = using or router.db_for_write(type(self), instance=self)
+        if update_fields is not None:
+            update_fields = frozenset(update_fields)
+            if not update_fields:
+                return
+
+        submissions = type(self).objects.using(using)
+        with self._save_lock(using):
 
             # Assign the version field to one more than the current maximum version.
             if self.pk is None:
-                existing = self.__class__.objects.filter(**self._unique_filter_args)
-                if existing.exists():
-                    self.version = existing.aggregate(models.Max('version'))['version__max'] + 1
-                else:
-                    self.version = 1
+                existing = submissions.filter(**self._unique_filter_args)
+                self.version = (existing.aggregate(models.Max('version'))['version__max'] or 0) + 1
 
-            # Check for uniqueness.
-            if self.confirmed:
-                unconfirmed = self.__class__.objects.filter(confirmed=True,
+            unconfirmed = 0
+            if (update_fields is None or 'confirmed' in update_fields) and self.confirmed:
+                unconfirmed = submissions.filter(confirmed=True,
                         **self._unique_unconfirm_args()).exclude(pk=self.pk).update(confirmed=False)
-                if unconfirmed > 0:
-                    logger.info("Unconfirmed %d %s so that %s could be confirmed", unconfirmed, self._meta.verbose_name_plural, self)
 
-            super(Submission, self).save(*args, **kwargs)
+            super().save(force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields)
+            if unconfirmed:
+                logger.info("Unconfirmed %d %s so that %s could be confirmed", unconfirmed, self._meta.verbose_name_plural, self)
 
     def clean(self):
         super().clean()
@@ -126,7 +135,11 @@ class BallotSubmission(Submission):
                     "as a 2:1 split (rather than unanimous), per Karl Popper rules."))
 
     class Meta:
-        constraints = [UniqueConstraint(fields=['debate', 'version'])]
+        constraints = [
+            UniqueConstraint(fields=['debate', 'version']),
+            models.UniqueConstraint(fields=['debate'], condition=models.Q(confirmed=True),
+                                    name='results_ballotsubmission_one_confirmed'),
+        ]
         verbose_name = _("ballot submission")
         verbose_name_plural = _("ballot submissions")
 
@@ -142,6 +155,14 @@ class BallotSubmission(Submission):
         if not hasattr(self, "_result"):
             self._result = DebateResult(self)
         return self._result
+
+    def _lock_scope(self, using):
+        # The debate row exists even before its first ballot is submitted.
+        Debate.objects.using(using).select_for_update(no_key=True).values_list('pk', flat=True).get(pk=self.debate_id)
+
+    def validate_constraints(self, exclude=None):
+        # Saving a confirmed ballot replaces the previous confirmation.
+        super().validate_constraints(exclude={'confirmed', *(exclude or ())})
 
     def clean(self):
         super().clean()
