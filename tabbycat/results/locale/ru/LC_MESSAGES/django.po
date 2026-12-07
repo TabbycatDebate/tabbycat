@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:40\n"
+"PO-Revision-Date: 2026-12-07 19:03\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -76,7 +76,7 @@ msgstr "%(team)s (%(side)s)"
 
 #: results/forms.py
 msgid "Winner"
-msgstr ""
+msgstr "Победитель"
 
 #: results/forms.py
 msgid "Mark as a duplicate speech"
@@ -196,7 +196,7 @@ msgstr "Публично"
 
 #: results/models.py
 msgid "Automation"
-msgstr ""
+msgstr "Автоматизация"
 
 #: results/models.py
 msgid "timestamp"
@@ -216,7 +216,7 @@ msgstr "подтвержденные"
 
 #: results/models.py
 msgid "from private URL"
-msgstr ""
+msgstr "от личного URL"
 
 #: results/models.py
 msgid "from participant"
@@ -409,7 +409,7 @@ msgstr ""
 
 #: results/models.py
 msgid "weight"
-msgstr ""
+msgstr "вес"
 
 #: results/models.py
 msgid "minimum score"
@@ -558,7 +558,7 @@ msgstr "Настройки вашего турнира позволяют игр
 #: results/templates/assistant_enter_results.html
 #: results/templates/ballot_entry_base.html
 msgid "Back to All Results"
-msgstr "Назад кр всем результатам"
+msgstr "Назад ко всем результатам"
 
 #: results/templates/assistant_enter_results.html
 #: results/templates/ballot_entry_base.html
@@ -1103,7 +1103,7 @@ msgstr "Н/Д"
 
 #: results/views.py
 msgid "New Ballot Set"
-msgstr ""
+msgstr "Новый бэллот"
 
 #: results/views.py
 #, python-format
@@ -1126,7 +1126,7 @@ msgstr "Упс! У дебатов %(debate)s не подтверждены ст�
 
 #: results/views.py
 msgid "Edit Ballot Set"
-msgstr ""
+msgstr "Изменение бэллота"
 
 #: results/views.py
 #, python-format
