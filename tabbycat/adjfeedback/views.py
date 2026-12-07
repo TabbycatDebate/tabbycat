@@ -4,6 +4,7 @@ import logging
 import math
 
 from django.contrib import messages
+from django.db import router
 from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce
 from django.forms import Form
@@ -806,8 +807,11 @@ class BaseFeedbackToggleView(AdministratorMixin, TournamentMixin, PostOnlyRedire
         feedback = AdjudicatorFeedback.objects.annotate(
             tournament_id=Coalesce(F('source_adjudicator__debate__round__tournament_id'), F('source_team__debate__round__tournament_id')),
         ).get(tournament_id=self.tournament.id, id=kwargs['feedback_id'])
-        feedback = self.modify_feedback(feedback)
-        feedback.save()
+        using = router.db_for_write(AdjudicatorFeedback, instance=feedback)
+        with feedback._save_lock(using):
+            feedback.refresh_from_db(using=using, fields=self.updated_fields)
+            self.modify_feedback(feedback)
+            feedback.save(using=using, update_fields=self.updated_fields)
 
         # Make message
         if feedback.source_adjudicator:
@@ -829,6 +833,7 @@ class BaseFeedbackToggleView(AdministratorMixin, TournamentMixin, PostOnlyRedire
 
 class ConfirmFeedbackView(BaseFeedbackToggleView):
     edit_permission = Permission.EDIT_FEEDBACK_CONFIRM
+    updated_fields = ('confirmed', 'confirm_timestamp', 'confirmer')
 
     def feedback_result(self, feedback):
         return _("confirmed") if feedback.confirmed else _("un-confirmed")
@@ -838,18 +843,17 @@ class ConfirmFeedbackView(BaseFeedbackToggleView):
         if feedback.confirmed:
             feedback.confirm_timestamp = timezone.now()
             feedback.confirmer = self.request.user
-        return feedback
 
 
 class IgnoreFeedbackView(BaseFeedbackToggleView):
     edit_permission = Permission.EDIT_FEEDBACK_IGNORE
+    updated_fields = ('ignored',)
 
     def feedback_result(self, feedback):
         return _("ignored") if feedback.ignored else _("un-ignored")
 
     def modify_feedback(self, feedback):
         feedback.ignored = not feedback.ignored
-        return feedback
 
 
 # ==============================================================================

@@ -6,6 +6,8 @@ from django.utils.html import escape
 from django.utils.translation import gettext, gettext_lazy as _
 
 from adjallocation.models import DebateAdjudicator
+from draw.models import DebateTeam
+from participants.models import Adjudicator
 from registration.models import Answer, Question
 from results.models import Submission
 from utils.models import UniqueConstraint
@@ -98,6 +100,18 @@ class AdjudicatorFeedback(Submission):
         if self.source_team is not None and self.source_team.debate.round.tournament.pref('feedback_from_teams') == 'orallist':
             kwargs.pop('adjudicator')
         return kwargs
+
+    def _lock_scope(self, using):
+        # For oral-adjudicator feedback, a team can replace a confirmation for a different recipient.
+        if self.source_team_id is not None:
+            model, pk = DebateTeam, self.source_team_id
+        elif self.source_adjudicator_id is not None:
+            model, pk = DebateAdjudicator, self.source_adjudicator_id
+        else:
+            # Older feedback without a source can still replace feedback for the same recipient.
+            model, pk = Adjudicator, self.adjudicator_id
+
+        model.objects.using(using).select_for_update(no_key=True).values_list('pk', flat=True).get(pk=pk)
 
     @cached_property
     def source(self):

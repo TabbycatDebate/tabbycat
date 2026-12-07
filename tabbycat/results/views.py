@@ -5,7 +5,7 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import ProgrammingError
+from django.db import ProgrammingError, transaction
 from django.db.models import Count, Max, Q, Window
 from django.db.models.functions import Coalesce, Rank
 from django.http import HttpResponseRedirect
@@ -346,12 +346,10 @@ class BaseBallotSetView(LogActionMixin, TournamentMixin, FormView):
             return self.debate.matchup
 
     def form_valid(self, form):
+        if form.cleaned_data['confirmed']:
+            form.ballotsub.confirmer = self.request.user if self.request.user.is_authenticated else None
         self.ballotsub = form.save()
         if self.ballotsub.confirmed:
-            self.ballotsub.confirmer = self.request.user if self.request.user.is_authenticated else None
-            self.ballotsub.confirm_timestamp = timezone.now()
-            self.ballotsub.save()
-
             if self.should_send_email_receipts():
                 async_to_sync(get_channel_layer().send)("notifications", {
                     "type": "email",
@@ -659,52 +657,62 @@ class BasePublicNewBallotSetView(PersonalizablePublicTournamentPageMixin, RoundM
 
     def postprocess_result(self):
         if self.ballotsub.single_adj and self.tournament.pref('disable_ballot_confirms'):
-            merged_bs = BallotSubmission(
-                debate=self.debate,
-                submitter=None,
-                submitter_type=BallotSubmission.Submitter.AUTOMATION,
-                ip_address=get_ip_address(self.request),
-                confirmed=True,
-                confirm_timestamp=timezone.now(),
-            )
-            bses = BallotSubmission.objects.filter(
-                debate=self.debate, participant_submitter__isnull=False, discarded=False, single_adj=True,
-            ).select_related('participant_submitter').annotate(ordering=Window(Rank(), partition_by="participant_submitter", order_by="-version")).filter(ordering=1)
-            missing_adjs = DebateAdjudicator.objects.filter(debate=self.debate).exclude(
-                type=DebateAdjudicator.TYPE_TRAINEE, adjudicator_id__in=[bs.participant_submitter_id for bs in bses]).count()
-            if missing_adjs:
-                return
-            populate_results(bses, self.tournament)
+            self._auto_merge_ballots()
 
-            # Handle result conflicts
-            criteria = ScoreCriterion.objects.filter(tournament=self.tournament)
-            merged_result = DebateResult(merged_bs, tournament=self.tournament, criteria=criteria)
-            errors = merged_result.populate_from_merge(*[b.result for b in bses])
+    @transaction.atomic
+    def _auto_merge_ballots(self):
+        # Use the same debate lock as individual ballot saves before reading the inputs.
+        Debate.objects.select_for_update(no_key=True).values_list('pk', flat=True).get(pk=self.debate.pk)
+        voting_adjudicator_ids = list(self.debate.debateadjudicator_set.exclude(
+            type=DebateAdjudicator.TYPE_TRAINEE,
+        ).values_list('adjudicator_id', flat=True))
+        ballots = self.debate.ballotsubmission_set.all()
+        latest_ballots = list(ballots.filter(
+            participant_submitter_id__in=voting_adjudicator_ids, discarded=False, single_adj=True,
+        ).select_related('participant_submitter').annotate(
+            ordering=Window(Rank(), partition_by='participant_submitter', order_by='-version'),
+        ).filter(ordering=1))
+        if not latest_ballots or len(latest_ballots) != len(voting_adjudicator_ids):
+            return
 
-            if len(errors) == 0:
-                has_errors = False
-                merged_bs.self_split = any(bs.self_split for bs in bses)
-                merged_bs.save()
-                merged_result.save()
+        # Auto-merges get a higher version than the individual ballots they saw under this lock.
+        latest_version = max(ballot.version for ballot in latest_ballots)
+        if ballots.filter(submitter_type=BallotSubmission.Submitter.AUTOMATION, version__gt=latest_version).exists():
+            return
 
-                bs_motions = BallotSubmission.objects.filter(
-                    id__in=[b.id for b in bses], motion__isnull=False,
-                ).prefetch_related('debateteammotionpreference_set__debate_team')
-                try:
-                    merge_motions(merged_bs, bs_motions)
-                    merged_bs.save()
-                except ValidationError:
-                    has_errors = True
+        populate_results(latest_ballots, self.tournament)
+        merged_ballot = BallotSubmission(
+            debate=self.debate,
+            submitter_type=BallotSubmission.Submitter.AUTOMATION,
+            ip_address=get_ip_address(self.request),
+            confirmed=True,
+            confirm_timestamp=timezone.now(),
+            self_split=any(ballot.self_split for ballot in latest_ballots),
+        )
+        criteria = ScoreCriterion.objects.filter(tournament=self.tournament)
+        merged_result = DebateResult(merged_ballot, tournament=self.tournament, criteria=criteria)
+        if merged_result.populate_from_merge(*(ballot.result for ballot in latest_ballots)):
+            return
 
-                try:
-                    vetos = merge_motion_vetos(merged_bs, bs_motions)
-                    DebateTeamMotionPreference.objects.bulk_create(list(vetos.values()))
-                except ValidationError:
-                    has_errors = True
+        has_errors = False
+        ballots_with_motions = ballots.filter(pk__in=[ballot.pk for ballot in latest_ballots], motion__isnull=False)
+        try:
+            merge_motions(merged_ballot, ballots_with_motions)
+        except ValidationError:
+            has_errors = True
 
-                self.debate.result_status = Debate.STATUS_POSTPONED if has_errors else Debate.STATUS_CONFIRMED
-                self.debate.save()
-                broadcast_results(merged_bs, self.debate)
+        merged_ballot.save()
+        merged_result.save()
+
+        try:
+            vetos = merge_motion_vetos(merged_ballot, ballots_with_motions)
+            DebateTeamMotionPreference.objects.bulk_create(list(vetos.values()))
+        except ValidationError:
+            has_errors = True
+
+        self.debate.result_status = Debate.STATUS_POSTPONED if has_errors else Debate.STATUS_CONFIRMED
+        self.debate.save(update_fields=['result_status'])
+        transaction.on_commit(lambda: broadcast_results(merged_ballot, self.debate))
 
 
 class OldPublicNewBallotSetByIdUrlView(SingleObjectFromTournamentMixin, BasePublicNewBallotSetView):
