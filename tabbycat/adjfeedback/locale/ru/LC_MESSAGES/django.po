@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"PO-Revision-Date: 2026-12-07 21:38\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -92,7 +92,7 @@ msgstr "Форма обратной связи на судью"
 
 #: adjfeedback/forms.py
 msgid "chair"
-msgstr "чэйр"
+msgstr "чейр"
 
 #: adjfeedback/forms.py
 msgid "solo"
@@ -406,7 +406,7 @@ msgstr "Есть проблемы с отправкой этой формы об
 
 #: adjfeedback/templates/enter_feedback.html
 msgid "Save Feedback"
-msgstr ""
+msgstr "Сохранить обратную связь"
 
 #: adjfeedback/templates/enter_feedback.html
 msgid "When submitting this form your IP address will be stored for logging purposes."
@@ -713,11 +713,11 @@ msgstr ""
 #: adjfeedback/templates/overview_modals.html
 #, python-format
 msgid "Feedback weight (%%)"
-msgstr ""
+msgstr "Вес обратной связи (%%)"
 
 #: adjfeedback/templates/overview_modals.html
 msgid "Save Feedback Weight"
-msgstr ""
+msgstr "Сохранить вес обратной связи"
 
 #: adjfeedback/templates/public_add_feedback.html
 msgid "Who are you?"
