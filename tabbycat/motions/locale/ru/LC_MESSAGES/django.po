@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:37\n"
+"PO-Revision-Date: 2026-12-07 07:01\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -95,11 +95,11 @@ msgstr "Порядок, в котором представлены темы"
 
 #: motions/models.py
 msgid "round motion"
-msgstr ""
+msgstr "тема раунда"
 
 #: motions/models.py
 msgid "round motions"
-msgstr ""
+msgstr "темы раундов"
 
 #: motions/statistics.py
 msgid "extremely strong evidence"
@@ -308,7 +308,7 @@ msgstr ""
 
 #: motions/templates/motions_edit.html
 msgid "Use Existing Motions"
-msgstr ""
+msgstr "Использовать существующие темы"
 
 #: motions/templates/motions_edit.html
 msgid "The motion for this round is currently publicly displayed because it was released. Any changes made here will be publicly visible as well as soon as they are saved."
@@ -375,31 +375,31 @@ msgstr "Тема на этот раунд не введена в Tabbycat."
 
 #: motions/templates/show.html
 msgid "Release Motion"
-msgstr ""
+msgstr "Опубликовать тему"
 
 #: motions/templates/show.html
 msgid "Release Info Slide"
-msgstr ""
+msgstr "Опубликовать инфослайд"
 
 #: motions/templates/show.html
 msgid "Releasing..."
-msgstr ""
+msgstr "Публикация..."
 
 #: motions/templates/show.html
 msgid "Motions are Released"
-msgstr ""
+msgstr "Темы опубликованы"
 
 #: motions/templates/show.html
 msgid "Failed to release motions"
-msgstr ""
+msgstr "Не удалось опубликовать темы"
 
 #: motions/templates/show.html
 msgid "Info-slides are released"
-msgstr ""
+msgstr "Инфослайды опубликованы"
 
 #: motions/templates/show.html
 msgid "Failed to release info-slides"
-msgstr ""
+msgstr "Не удалось опубликовать инфослайды"
 
 #: motions/utils.py
 msgid "Not all latest ballots have the same motion. The correct motion must be set manually."
