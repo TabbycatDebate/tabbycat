@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:33\n"
+"PO-Revision-Date: 2026-12-07 19:03\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -347,7 +347,7 @@ msgstr "Редактировать распределение"
 
 #: adjallocation/views.py
 msgid "Edit Allocation (Concurrent Rounds)"
-msgstr ""
+msgstr "Редактировать распределение (Параллельные раунды)"
 
 #: adjallocation/views.py
 msgid "Edit Panels"
