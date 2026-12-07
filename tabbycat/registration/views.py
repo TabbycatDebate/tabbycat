@@ -310,7 +310,7 @@ class BaseCreateTeamFormView(LogActionMixin, PublicTournamentPageMixin, CustomQu
     def _numerical_reference(team, speakers: Sequence[Speaker], *, exclude_team=None):
         teams = Team.objects.all_with_unconfirmed.filter(tournament=team.tournament, institution=team.institution, reference__regex=r"^\d+$").values_list('reference', flat=True)
         team_numbers = [int(t) for t in teams]
-        return str(max(team_numbers) + 1)
+        return str(max(team_numbers, default=0) + 1)
 
     @staticmethod
     def _team_reference_taken(team, reference, *, exclude_team=None):
