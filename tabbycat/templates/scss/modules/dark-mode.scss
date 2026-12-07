@@ -11,7 +11,7 @@
   //----------------------------------------------------------------------------
 
   $dm-primary: desaturate(lighten($purple, 21%), 10%);
-  $dm-success: desaturate(lighten($green, 10%), 20%);
+  $dm-success: desaturate(lighten($green, 6%), 45%);
   $dm-info: desaturate(lighten($blue, 10%), 15%);
   $dm-warning: desaturate(lighten($orange, 8%), 15%);
   $dm-danger: desaturate(lighten($red, 10%), 10%);
@@ -156,6 +156,44 @@
     color: var(--bs-body-color);
   }
 
+  .vue-draggable.allocation-unavailable,
+  .btn.allocation-unavailable {
+    background-color: #{shade-color($body-bg-dark, 28%)};
+    color: var(--bs-secondary-color);
+  }
+
+  //----------------------------------------------------------------------------
+  // Check-ins
+  //----------------------------------------------------------------------------
+
+  .check-in-controls .btn-outline-primary {
+    --bs-btn-active-bg: var(--bs-primary-bg-subtle);
+    --bs-btn-active-color: var(--bs-emphasis-color);
+  }
+
+  .check-in-group-action {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-bg: var(--bs-secondary-bg);
+    --bs-btn-border-color: var(--bs-border-color);
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-hover-bg: var(--bs-tertiary-bg);
+    --bs-btn-hover-border-color: var(--bs-secondary-color);
+  }
+  @each $status in success, secondary {
+
+    .check-in-chip.text-bg-#{$status} {
+      color: var(--bs-#{$status}-text-emphasis) !important;
+      background-color: var(--bs-#{$status}-bg-subtle) !important;
+    }
+  }
+  @each $status, $color in (viable: $dm-success, not-viable: $dm-primary) {
+    $stripe: mix($color, $body-bg-dark, 26%);
+
+    .#{$status}-checkins-team {
+      background: repeating-linear-gradient(45deg, var(--bs-secondary-bg) 0 10px, $stripe 10px 20px);
+    }
+  }
+
   //----------------------------------------------------------------------------
   // Drag and drop
   //----------------------------------------------------------------------------
@@ -196,7 +234,7 @@
   //----------------------------------------------------------------------------
   @each $color, $value in $theme-colors {
     .btn-outline-#{$color} {
-      background-color: transparent;
+      --bs-btn-bg: transparent;
     }
   }
 

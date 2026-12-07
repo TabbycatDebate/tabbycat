@@ -613,7 +613,7 @@ const forAdmin = toRef(props, 'forAdmin')
         </template>
       </small>
     </div>
-    <div class="d-lg-flex justify-content-lg-between mb-3">
+    <div class="check-in-controls d-lg-flex justify-content-lg-between mb-3">
       <div class="btn-group mb-md-0 mb-3">
         <button
           v-for="(optionState, optionKey) in filterByPresence"
@@ -685,10 +685,17 @@ const forAdmin = toRef(props, 'forAdmin')
         </button>
       </div>
 
-      <div class="btn-group mb-md-0 mb-3">
-        <div class="btn btn-outline-primary disabled d-flex align-items-center">
+      <div
+        class="btn-group mb-md-0 mb-3"
+        role="group"
+        :aria-label="gettext('Order')"
+      >
+        <span
+          class="btn btn-outline-primary d-flex align-items-center pe-none"
+          aria-hidden="true"
+        >
           {{ gettext('Order') }}
-        </div>
+        </span>
         <button
           v-for="(optionState, optionKey) in sortByGroup"
           :key="optionKey"
@@ -714,14 +721,14 @@ const forAdmin = toRef(props, 'forAdmin')
             </div>
             <button
               v-if="forAdmin && statusForGroup(entities) === false"
-              class="btn btn-info my-1 me-1 px-2 align-self-stretch btn-sm hoverable p-1"
+              class="check-in-group-action btn btn-info my-1 me-1 px-2 align-self-stretch btn-sm hoverable p-1"
               @click="checkInOrOutGroup(entities, true)"
             >
               {{ gettext('✓ All') }}
             </button>
             <button
               v-if="forAdmin && statusForGroup(entities) === true"
-              class="btn btn-secondary my-1 me-1 px-2 align-self-stretch btn-sm hoverable p-1"
+              class="check-in-group-action btn btn-secondary my-1 me-1 px-2 align-self-stretch btn-sm hoverable p-1"
               @click="checkInOrOutGroup(entities, false)"
             >
               {{ gettext('☓ All') }}
@@ -733,11 +740,11 @@ const forAdmin = toRef(props, 'forAdmin')
               <div
                 v-for="entity in entities"
                 :key="`${entity.type}:${entity.id}`"
-                class="col-lg-3 col-md-4 col-6 check-in-person"
+                class="col-lg-3 col-md-4 col-6 check-in-person pb-1 pe-1"
               >
-                <div class="row g-0 h6 mb-0 pb-1 pe-1 p-0 text-white">
+                <div :class="['check-in-chip row g-0 h6 mb-0 rounded-1 overflow-hidden', getEntityStatusClass(entity)]">
                   <div
-                    :class="['col p-2 text-truncate ', getEntityStatusClass(entity)]"
+                    class="col p-2 text-truncate"
                     :title="getToolTipForEntity(entity)"
                     @mouseenter="showEntityTooltip($event, entity)"
                     @mouseleave="hideEntityTooltip"
@@ -745,17 +752,19 @@ const forAdmin = toRef(props, 'forAdmin')
                     {{ entity.name }}
                   </div>
                   <template v-if="forAdmin">
-                    <a
+                    <button
                       v-if="!entity.status && entity.identifier[0] && !isEntityLocked(entity)"
-                      class="col-auto p-2 text-bg-info text-center hoverable"
+                      type="button"
+                      class="check-in-chip-action col-auto p-2"
+                      :aria-label="tct('Check in %s', [entity.name])"
                       :title="gettext('Click to check-in manually')"
                       @click="checkInOrOutIdentifiers(entity.identifier, true)"
                     >
                       ✓
-                    </a>
+                    </button>
                     <div
                       v-if="!entity.status && entity.identifier[0] && isEntityLocked(entity)"
-                      class="col-auto text-bg-secondary text-center btn-no-hover d-flex align-items-center"
+                      class="col-auto text-center d-flex align-items-center"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -789,25 +798,27 @@ const forAdmin = toRef(props, 'forAdmin')
                     </div>
                     <div
                       v-if="!entity.identifier[0]"
-                      class="col-auto p-2 text-bg-secondary text-center"
+                      class="col-auto p-2 text-center"
                       data-bs-toggle="tooltip"
                       :title="gettext('This person does not have a check-in identifier so they can\'t be checked in')"
                     >
                       ?
                     </div>
-                    <div
+                    <button
                       v-if="entity.status"
+                      type="button"
+                      class="check-in-chip-action col-auto p-2"
+                      :aria-label="tct('Undo check-in for %s', [entity.name])"
                       :title="gettext('Click to undo a check-in')"
-                      class="col-auto p-2 text-bg-success hoverable text-center"
                       @click="checkInOrOutIdentifiers(entity.identifier, false)"
                     >
                       {{ lastSeenTime(entity.status.time) }}
-                    </div>
+                    </button>
                   </template>
                   <template v-if="!forAdmin">
                     <div
                       v-if="entity.status"
-                      class="col-auto p-2 text-bg-success text-center"
+                      class="col-auto p-2 text-center"
                     >
                       {{ lastSeenTime(entity.status.time) }}
                     </div>

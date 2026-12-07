@@ -35,6 +35,11 @@
     }
   }
 
+  &.allocation-unavailable {
+    background-color: $dark;
+    color: $white;
+  }
+
   &.vue-draggable-child {
     border-color: lighten($gray-600, 20%); // Lighten panel draggable
   }

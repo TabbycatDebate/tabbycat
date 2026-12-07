@@ -143,7 +143,7 @@ const scoreB = computed(() => {
     :hover-conflicts="true"
     :hover-conflicts-item="clashableID"
     :hover-conflicts-type="'adjudicator'"
-    :class="[{'border-light': isTrainee && conflictsCSS === '', 'bg-dark text-white': unavailable },
+    :class="[{'border-light': isTrainee && conflictsCSS === '', 'allocation-unavailable': unavailable },
              highlightsCSS, conflictsCSS, hoverConflictsCSS]"
   >
     <template #number>
