@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-11-28 06:11\n"
+"PO-Revision-Date: 2026-12-07 19:03\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -285,7 +285,7 @@ msgstr "Конфликты/отметки"
 
 #: utils/tables.py
 msgid "The confirmed ballot"
-msgstr ""
+msgstr "Подтвержденный бэллот"
 
 #: utils/tables.py
 msgid "No ballot"
@@ -330,15 +330,15 @@ msgstr ""
 
 #: utils/tables.py
 msgid "Team iron-personed this round and the last."
-msgstr ""
+msgstr "Команда играла айроном в этом и предыдущем раундах."
 
 #: utils/tables.py
 msgid "Team iron-personed this round."
-msgstr ""
+msgstr "Команда играла айроном в этом раунде."
 
 #: utils/tables.py
 msgid "Team iron-personed last round."
-msgstr ""
+msgstr "Команда играла айроном в предыдущем раунде."
 
 #: utils/tables.py
 #, python-format
@@ -347,23 +347,23 @@ msgstr "Команда %(num)d"
 
 #: utils/tables.py
 msgid "Postponed"
-msgstr ""
+msgstr "Отложено"
 
 #: utils/tables.py
 msgid "Postpone"
-msgstr ""
+msgstr "Отложить"
 
 #: utils/tables.py
 msgid "Event"
-msgstr ""
+msgstr "Событие"
 
 #: utils/tables.py
 msgid "Start Time"
-msgstr ""
+msgstr "Время начала"
 
 #: utils/tables.py
 msgid "End Time"
-msgstr ""
+msgstr "Время окончания"
 
 #: utils/views.py
 msgid "Whoops! You're not meant to type that URL into your browser."
