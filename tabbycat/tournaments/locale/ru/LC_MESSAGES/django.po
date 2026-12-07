@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 19:03\n"
+"PO-Revision-Date: 2026-12-07 20:35\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -457,7 +457,7 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "start time"
-msgstr ""
+msgstr "время начала"
 
 #: tournaments/models.py
 msgid "The time the event starts"
@@ -465,7 +465,7 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "end time"
-msgstr ""
+msgstr "время окончания"
 
 #: tournaments/models.py
 msgid "The time at which the event ends, may be empty"
@@ -573,7 +573,7 @@ msgstr ""
 
 #: tournaments/templates/create_tournament.html
 msgid "Create tournament"
-msgstr ""
+msgstr "Создать турнир"
 
 #: tournaments/templates/create_tournament.html
 msgid "Cancel and go back to the site home page"
@@ -718,7 +718,7 @@ msgstr "Сетка на следующий раунд ещё не опублик
 #: tournaments/templates/public_tournament_index.html
 #: tournaments/templates/tournament_schedule_edit.html
 msgid "Schedule"
-msgstr ""
+msgstr "Расписание"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Check-Ins"
@@ -769,7 +769,7 @@ msgstr "Прогресс отправки форм обратной связи"
 #: tournaments/templates/public_tournament_index.html
 #, python-format
 msgid "Enter Ballot for %(round)s"
-msgstr ""
+msgstr "Добавить бэллот для %(round)s"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Enter Feedback"
@@ -777,15 +777,15 @@ msgstr "Введите форму обратной связи"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Institution"
-msgstr ""
+msgstr "Регистрация клуба"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Open Team"
-msgstr ""
+msgstr "Регистрация команды"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Open Adjudicator"
-msgstr ""
+msgstr "Регистрация судей"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Tournament Staff"
@@ -956,12 +956,12 @@ msgstr "Отправить пробный email"
 
 #: tournaments/templates/site_index.html
 msgid "Import DebateXML"
-msgstr ""
+msgstr "Импорт DebateXML"
 
 #: tournaments/templates/site_index.html
 #, python-format
 msgid "Get API Token / Change Password (%(user)s)"
-msgstr ""
+msgstr "Получить API токен / Изменить пароль (%(user)s)"
 
 #: tournaments/templates/site_index.html
 #, python-format
@@ -1035,7 +1035,7 @@ msgstr ""
 
 #: tournaments/templates/tournament_schedule_edit.html
 msgid "Save Schedule"
-msgstr ""
+msgstr "Сохранить расписание"
 
 #: tournaments/utils.py
 msgid "affirmative"
@@ -1330,5 +1330,5 @@ msgstr "Расписание турнира"
 #: tournaments/views.py
 #, python-format
 msgid "%(tournament)s Schedule"
-msgstr ""
+msgstr "Расписание %(tournament)s"
 
