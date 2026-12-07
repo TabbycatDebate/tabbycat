@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-11-28 07:49\n"
+"PO-Revision-Date: 2026-12-07 19:03\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -1585,7 +1585,7 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Break categories"
-msgstr ""
+msgstr "Категории брейка"
 
 #: options/preferences.py
 msgid "Seed"
@@ -1593,7 +1593,7 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Emoji"
-msgstr ""
+msgstr "Эмоджи"
 
 #: options/preferences.py
 msgid "Which fields should institutions be allowed to submit"
