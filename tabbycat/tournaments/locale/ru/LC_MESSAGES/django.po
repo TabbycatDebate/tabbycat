@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-11-28 07:49\n"
+"PO-Revision-Date: 2026-12-07 19:03\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -61,7 +61,7 @@ msgstr "Случайный"
 
 #: tournaments/forms.py
 msgid "Round robin"
-msgstr ""
+msgstr "Раунд робин"
 
 #: tournaments/forms.py
 msgid "Draw format"
@@ -397,27 +397,27 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "Check-in"
-msgstr ""
+msgstr "Регистрация"
 
 #: tournaments/models.py
 msgid "Briefing"
-msgstr ""
+msgstr "Брифинг"
 
 #: tournaments/models.py
 msgid "Draw/motion announcement"
-msgstr ""
+msgstr "Объявление сетки/темы"
 
 #: tournaments/models.py
 msgid "Preparation time"
-msgstr ""
+msgstr "Прептайм"
 
 #: tournaments/models.py
 msgid "Debate"
-msgstr ""
+msgstr "Дебаты"
 
 #: tournaments/models.py
 msgid "Adjudication"
-msgstr ""
+msgstr "Судейство"
 
 #: tournaments/models.py
 msgid "Meal/break"
@@ -425,11 +425,11 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "Break announcement"
-msgstr ""
+msgstr "Объявление брейка"
 
 #: tournaments/models.py
 msgid "Award ceremony"
-msgstr ""
+msgstr "Награждение"
 
 #: tournaments/models.py
 msgid "Other"
@@ -830,7 +830,7 @@ msgstr ""
 
 #: tournaments/templates/round_complete_check.html
 msgid "Mark as Silent"
-msgstr ""
+msgstr "Отметить как закрытый"
 
 #: tournaments/templates/round_complete_check.html
 #, python-format
@@ -940,7 +940,7 @@ msgstr "На данном сайте сейчас нет турниров."
 
 #: tournaments/templates/site_index.html
 msgid "(inactive)"
-msgstr ""
+msgstr "(неактивно)"
 
 #: tournaments/templates/site_index.html
 msgid "New Tournament"
@@ -1325,7 +1325,7 @@ msgstr ""
 
 #: tournaments/views.py
 msgid "Tournament Schedule"
-msgstr ""
+msgstr "Расписание турнира"
 
 #: tournaments/views.py
 #, python-format
