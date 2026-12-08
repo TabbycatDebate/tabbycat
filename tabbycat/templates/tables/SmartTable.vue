@@ -278,19 +278,19 @@ const resolveCellComponent = (cellData) => {
         :aria-label="gettext('Selected checkboxes')"
       >
         <span
-          class="mr-2"
+          class="me-2"
           aria-live="polite"
         >{{ selected.size }} {{ gettext('selected') }} — {{ gettext('Space to toggle') }}</span>
         <button
           type="button"
-          class="btn btn-sm btn-primary mr-2"
+          class="btn btn-sm btn-primary me-2"
           @click="setSelected(true)"
         >
           {{ gettext('Check selected') }}
         </button>
         <button
           type="button"
-          class="btn btn-sm btn-primary mr-2"
+          class="btn btn-sm btn-primary me-2"
           @click="setSelected(false)"
         >
           {{ gettext('Uncheck selected') }}

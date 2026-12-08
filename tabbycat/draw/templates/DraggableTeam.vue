@@ -104,7 +104,7 @@ const conflictsCSS = computed(() => {
 <template>
   <draggable-item
     :drag-payload="dragPayload"
-    :class="[{'bg-dark text-white': isUnavailable},
+    :class="[{'allocation-unavailable': isUnavailable},
              highlightsCSS, conflictsCSS, hoverConflictsCSS]"
     :hover-panel="true"
     :hover-panel-item="hoverableData"

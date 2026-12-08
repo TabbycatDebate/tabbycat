@@ -62,8 +62,8 @@ watch(() => props.lastSaved, () => {
 <template>
   <button
     :class="['btn px-0 border-primary text-primary d-xl-inline vc-auto-save', animationClass]"
-    data-toggle="tooltip"
-    data-placement="bottom"
+    data-bs-toggle="tooltip"
+    data-bs-placement="bottom"
     :title="gettext('The time of the last saved change (changes are automatically saved)')"
   >
     <span v-if="lastSavedDisplay === ''">

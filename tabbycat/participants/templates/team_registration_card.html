@@ -154,7 +154,7 @@
             <span class="flex-grow-1">{% person_display_name speaker %}</span>
             {% if delete_speaker_perm %}
               <a href="{% tournamenturl 'participants-team-speaker-delete' pk=team.pk speaker_pk=speaker.pk %}"
-                  class="btn btn-sm btn-outline-danger ml-2 flex-shrink-0">
+                  class="btn btn-sm btn-outline-danger ms-2 flex-shrink-0">
                 {% trans "Delete" %}
               </a>
             {% endif %}

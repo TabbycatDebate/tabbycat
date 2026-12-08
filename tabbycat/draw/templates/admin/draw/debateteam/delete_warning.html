@@ -1,7 +1,7 @@
 {% load i18n %}
 
-<div id="debate-team-warning" style="background-color: #f0dada; padding: 15px 15px 5px; margin-bottom: 20px; border-radius: 4px;">
-  <p style="font-weight: bold; color: #c14747;">
+<div id="debate-team-warning" style="background-color: var(--message-error-bg); padding: 15px 15px 5px; margin-bottom: 20px; border-radius: 4px;">
+  <p style="font-weight: bold; color: var(--error-fg);">
   {% blocktrans trimmed %}
   STOP!!! Read this first! Deleting debate teams from the database may crash Tabbycat!
   {% endblocktrans %}
@@ -25,8 +25,8 @@
   CSS specification that's targeted at the same elements. */
 
   .delete-confirmation #content>ul:nth-of-type(1) {
-    background: #f0dada;
-    color: #d49d9d;
+    background: var(--message-error-bg);
+    color: var(--body-fg);
     border-radius: 4px;
     border-radius: 0.28571rem;
     padding: 20px;

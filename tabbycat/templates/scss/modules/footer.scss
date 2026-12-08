@@ -19,9 +19,10 @@ body {
   width: 100%;
   height: $footer-height;
 
-  a {
-    border-bottom: 1px solid theme-color("secondary");
-    color: theme-color("dark");
+  a,
+  .theme-toggle {
+    border-bottom: 1px solid $secondary;
+    color: $dark;
   }
 }
 
@@ -70,5 +71,14 @@ body {
     a.nav-link {
       padding-left: 0;
     }
+  }
+}
+
+.theme-toggle .theme-option {
+  display: none;
+}
+@each $mode in light, dark, auto {
+  [data-theme-preference="#{$mode}"] .theme-toggle [data-theme-option="#{$mode}"] {
+    display: inline;
   }
 }

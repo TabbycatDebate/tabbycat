@@ -4,6 +4,45 @@
 <head>
 
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function() {
+      var root = document.documentElement;
+      var modes = ['light', 'dark', 'auto'];
+      var systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+      var mode = 'auto';
+
+      try {
+        var saved = localStorage.getItem('tabbycat-theme');
+        if (modes.includes(saved)) mode = saved;
+      } catch (error) {
+        // The system preference still works when storage is unavailable.
+      }
+
+      function applyTheme() {
+        var theme = mode === 'auto' ? (systemTheme.matches ? 'dark' : 'light') : mode;
+        root.dataset.bsTheme = theme;
+        root.dataset.themePreference = mode;
+        root.style.colorScheme = theme;
+      }
+
+      applyTheme();
+      systemTheme.addEventListener('change', function() {
+        if (mode === 'auto') applyTheme();
+      });
+
+      document.addEventListener('click', function(event) {
+        if (!event.target.closest('#theme-toggle')) return;
+        mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+        applyTheme();
+        try {
+          localStorage.setItem('tabbycat-theme', mode);
+        } catch (error) {
+          // Keep the selected theme for this page.
+        }
+      });
+    })();
+  </script>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 
@@ -31,7 +70,7 @@
   {% endblock %}
 
 
-  <link rel="preload" href="{% static 'fonts/Inter-Regular.woff2' %}" as="font" type="font/woff2">
+  <link rel="preload" href="{% static 'fonts/Inter-Regular.woff2' %}" as="font" type="font/woff2" crossorigin>
   {% if on_local %}
   <link rel="icon" type="image/svg+xml" href="{% static 'logo-local.svg' %}" sizes="any" />
   <link rel="mask-icon" href="{% static 'safari-tab.svg' %}" color="#c00072">
@@ -82,17 +121,17 @@
     {% if user_role == "admin" %}
       <!-- Fake full height for menu -->
       <div class="row">
-        <div class="col-md-2 col-1 float-left pl-0 pr-lg-3 pr-md-3 pr-0 d-none d-sm-block width fake-sidebar">
+        <div class="col-md-2 col-1 float-start ps-0 pe-lg-3 pe-md-3 pe-0 d-none d-sm-block width fake-sidebar">
           <div class="list-group-item"></div>
         </div>
       </div>
 
       <!-- Insert a second level column structure for a side nav -->
       <div class="row">
-        <div class="admin-sidebar col-md-2 col-1 float-left pl-0 pr-md-3 pr-0 collapse width show">
+        <div class="admin-sidebar col-md-2 col-1 float-start ps-0 pe-md-3 pe-0 collapse width show">
           {% block sidebar %}{% include "nav/admin_nav.html" %}{% endblock %}
         </div>
-        <main class="col-md-10 col-11 float-left pl-md-0 pl-3 main">
+        <main class="col-md-10 col-11 float-start ps-md-0 ps-3 main">
     {% endif %}
 
     {% block header %}

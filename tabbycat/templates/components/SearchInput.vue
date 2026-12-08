@@ -30,31 +30,27 @@ const clear = () => {
     role="search"
   >
     <label
-      class="sr-only"
+      class="visually-hidden"
       :for="id"
     >{{ label }}</label>
     <div class="input-group">
-      <div
-        class="input-group-prepend"
+      <label
+        class="input-group-text justify-content-center search-input-icon"
         aria-hidden="true"
-      >
-        <label
-          class="input-group-text justify-content-center search-input-icon"
-          :for="id"
-        ><svg-icon name="search" /></label>
-      </div>
+        :for="id"
+      ><svg-icon name="search" /></label>
       <input
         :id="id"
         ref="input"
         v-model="value"
-        class="form-control rounded-right pr-5"
+        class="form-control rounded-end pe-5"
         type="search"
         :placeholder="placeholder"
         autocomplete="off"
       >
       <button
         v-if="modelValue"
-        class="btn btn-link text-secondary rounded-right search-input-clear"
+        class="btn btn-link text-body-secondary rounded-end search-input-clear"
         type="button"
         :aria-label="gettext('Clear')"
         @click="clear"
@@ -73,7 +69,7 @@ input::-webkit-search-cancel-button {
 .search-input-clear {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 5;
   width: 2.5rem;

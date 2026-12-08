@@ -143,12 +143,12 @@ const scoreB = computed(() => {
     :hover-conflicts="true"
     :hover-conflicts-item="clashableID"
     :hover-conflicts-type="'adjudicator'"
-    :class="[{'border-light': isTrainee && conflictsCSS === '', 'bg-dark text-white': unavailable },
+    :class="[{'border-light': isTrainee && conflictsCSS === '', 'allocation-unavailable': unavailable },
              highlightsCSS, conflictsCSS, hoverConflictsCSS]"
   >
     <template #number>
       <span>
-        <small class="pl-2 vue-draggable-muted ">{{ scoreA }}{{ scoreB }}</small>
+        <small class="ps-2 vue-draggable-muted ">{{ scoreA }}{{ scoreB }}</small>
       </span>
     </template>
     <template #title>

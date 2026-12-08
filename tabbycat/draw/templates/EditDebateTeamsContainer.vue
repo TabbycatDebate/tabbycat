@@ -88,14 +88,14 @@ const { allDebatesOrPanels, sortedDebatesOrPanels, debatesOrPanelsCount, unalloc
         <template #default-highlights>
           <button
             class="btn conflictable conflicts-toolbar hover-histories-2-ago"
-            data-toggle="tooltip"
+            data-bs-toggle="tooltip"
             title="Has been in the same debate previously."
           >
             {{ gettext('Seen') }}
           </button>
           <button
             class="btn conflictable conflicts-toolbar hover-institution"
-            data-toggle="tooltip"
+            data-bs-toggle="tooltip"
             title="Is from the same institution."
           >
             {{ gettext('Institution') }}
@@ -107,16 +107,14 @@ const { allDebatesOrPanels, sortedDebatesOrPanels, debatesOrPanelsCount, unalloc
     <template #extra-messages>
       <div
         id="alertdiv"
-        class="alert alert-warning show"
+        class="alert alert-warning alert-dismissible show"
       >
         <button
           type="button"
-          class="close"
-          data-dismiss="alert"
-          aria-label="Close"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
+          class="btn-close"
+          data-bs-dismiss="alert"
+          :aria-label="gettext('Close')"
+        />
         <span>{{ gettext(`Note: You should almost certainly not being using this page once results
                                have been released. Be sure to fill all gaps before leaving.`) }}</span>
       </div>

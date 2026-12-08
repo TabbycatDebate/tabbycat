@@ -5,7 +5,7 @@
   .axis text {
     font-size: 11px;
     font-family: $font-family-sans-serif;
-    fill: $body-color;
+    fill: var(--bs-body-color);
   }
 
   // General Styles

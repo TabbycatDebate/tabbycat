@@ -209,7 +209,7 @@ const onKeyboardReorder = event => {
 
       <div class="schedule-field form-group col-12 col-md-6 col-xl-3 order-md-5 order-xl-4">
         <label :for="fieldId('title')">
-          {{ gettext('Custom title') }} <span class="text-muted font-weight-normal">({{ gettext('optional') }})</span>
+          {{ gettext('Custom title') }} <span class="text-muted fw-normal">({{ gettext('optional') }})</span>
         </label>
         <input
           :id="fieldId('title')"
@@ -259,7 +259,7 @@ const onKeyboardReorder = event => {
         class="schedule-duration col-12 col-md-3 col-xl-1 order-md-4 order-xl-6"
         :class="{ 'text-danger': duration.invalid }"
       >
-        <span class="d-xl-none font-weight-bold text-muted">{{ gettext('Duration') }}: </span>
+        <span class="d-xl-none fw-bold text-muted">{{ gettext('Duration') }}: </span>
         {{ duration.label }}
       </div>
 
@@ -325,8 +325,8 @@ const onKeyboardReorder = event => {
 
 .schedule-event-row {
   position: relative;
-  background: $white;
-  border-bottom: 1px solid $gray-200;
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
   transition: background-color 120ms ease, opacity 120ms ease;
 }
 
@@ -335,7 +335,7 @@ const onKeyboardReorder = event => {
 }
 
 .schedule-event-row:hover {
-  background: $gray-100;
+  background: var(--bs-tertiary-bg);
 }
 
 .schedule-event-fields {
@@ -359,7 +359,7 @@ const onKeyboardReorder = event => {
   margin-top: 0.28rem;
   display: block;
   overflow: hidden;
-  color: $text-muted;
+  color: var(--bs-secondary-color);
   font-size: 0.72rem;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -367,7 +367,7 @@ const onKeyboardReorder = event => {
 }
 
 .schedule-title-hint strong {
-  color: $gray-700;
+  color: var(--bs-body-color);
   font-weight: $font-weight-normal;
 }
 
@@ -386,15 +386,15 @@ const onKeyboardReorder = event => {
   padding: 0;
   border: 0;
   border-radius: 0;
-  color: $gray-600;
+  color: var(--bs-secondary-color);
   background: transparent;
   cursor: move;
 }
 
 .schedule-drag-handle:hover,
 .schedule-drag-handle:focus {
-  color: $white;
-  background: theme-color("primary");
+  color: var(--bs-primary-text-emphasis);
+  background: var(--bs-primary-bg-subtle);
   outline: 0;
 }
 
@@ -414,7 +414,7 @@ const onKeyboardReorder = event => {
   z-index: $z_2;
   height: 4px;
   border-radius: 2px;
-  background: theme-color("success");
+  background: var(--bs-success);
   content: "";
 }
 
@@ -453,7 +453,7 @@ const onKeyboardReorder = event => {
 }
 
 .schedule-duration {
-  color: $text-muted;
+  color: var(--bs-secondary-color);
   white-space: nowrap;
 }
 
