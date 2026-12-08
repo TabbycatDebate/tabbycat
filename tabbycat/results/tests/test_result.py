@@ -2,7 +2,9 @@ import logging
 from statistics import mean
 from unittest.mock import patch
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from adjallocation.models import DebateAdjudicator
 from draw.models import Debate, DebateTeam
@@ -10,6 +12,7 @@ from draw.types import DebateSide
 from participants.models import Adjudicator, Institution, Speaker, Team
 from results.forms import SingleBallotSetForm
 from results.models import BallotSubmission, ScoreCriterion, SpeakerScore, SpeakerScoreByAdj, TeamScore
+from results.prefetch import populate_confirmed_ballots
 from results.result import ConsensusDebateResultWithScores, DebateResultByAdjudicatorWithScores, ResultError    # absolute import to keep logger's name consistent
 from results.views import BaseMergeLatestBallotsView, BaseNewBallotSetView
 from tournaments.models import Round, Tournament
@@ -916,6 +919,19 @@ class TestConsensusDebateResultWithScores(GeneralSpeakerTestsMixin, BaseTestDeba
 
     debate_result_class = ConsensusDebateResultWithScores
     testdata = dict()
+
+    def test_bulk_results_load_regular_and_bye_sides_in_one_team_query(self):
+        bye = Debate.objects.create(round=self.debate.round)
+        DebateTeam.objects.create(debate=bye, team=self.teams[0], side=DebateSide.BYE)
+        for debate in (self.debate, bye):
+            BallotSubmission.objects.create(debate=debate, confirmed=True, submitter_type=BallotSubmission.Submitter.AUTOMATION)
+
+        with CaptureQueriesContext(connection) as queries:
+            populate_confirmed_ballots([self.debate, bye], results=True)
+
+        self.assertEqual(list(self.debate.confirmed_ballot.result.sides), self.SIDES)
+        self.assertEqual(list(bye.confirmed_ballot.result.sides), [DebateSide.BYE])
+        self.assertEqual(sum('FROM "draw_debateteam"' in query['sql'] for query in queries), 1)
 
     def test_merge_criterion_conflicts(self):
         criteria = [

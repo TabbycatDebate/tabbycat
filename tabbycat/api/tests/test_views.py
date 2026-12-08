@@ -2,20 +2,25 @@ import json
 from unittest.mock import AsyncMock, patch
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from rest_framework.response import Response
 from rest_framework.test import APITestCase
 
 from actionlog.models import ActionLogEntry
 from adjallocation.models import PreformedPanel
 from availability.models import RoundAvailability
-from checkins.models import Event
-from participants.models import Team
+from availability.utils import set_availability
+from checkins.models import Event, PersonIdentifier
+from participants.models import Adjudicator, Institution, RegistrationStatus, Speaker, Team
 from results.models import BallotSubmission, SpeakerScore
-from tournaments.models import Round
+from tournaments.models import Round, Tournament
+from users.permissions import Permission
 from utils.tests import CompletedTournamentTestMixin, V1_ROOT_URL
+from venues.models import Venue
 
 
 class RootTests(APITestCase):
@@ -29,6 +34,10 @@ class RootTests(APITestCase):
             "version": settings.TABBYCAT_VERSION,
             "version_name": settings.TABBYCAT_CODENAME,
         })
+
+    def test_get_schema(self):
+        response = self.client.get(reverse('api-schema'))
+        self.assertEqual(response.status_code, 200)
 
     def test_get_v1_root(self):
         response = self.client.get(reverse('api-v1-root'))
@@ -64,6 +73,106 @@ class TournamentViewsetTests(CompletedTournamentTestMixin, APITestCase):
         response = self.client.get(self.reverse_url('api-tournament-detail'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["id"], self.tournament.id)
+
+    def test_tournament_writes_require_staff(self):
+        list_url = reverse('api-tournament-list')
+        detail_url = self.reverse_url('api-tournament-detail')
+        write_actions = (
+            (self.client.post, list_url, 'create'),
+            (self.client.post, detail_url, 'update'),
+            (self.client.patch, detail_url, 'partial_update'),
+            (self.client.delete, detail_url, 'destroy'),
+        )
+        user_model = get_user_model()
+        for user, expected_status in ((None, 401), (user_model(), 403), (user_model(is_staff=True), 204)):
+            self.client.force_authenticate(user=user)
+            for request, url, action in write_actions:
+                with self.subTest(action=action, expected_status=expected_status):
+                    with patch(f'api.views.TournamentViewSet.{action}', return_value=Response(status=204)):
+                        self.assertEqual(request(url).status_code, expected_status)
+
+
+class GlobalInstitutionViewsetTests(APITestCase):
+
+    def test_list_global_institutions_requires_staff(self):
+        url = reverse('api-global-institution-list')
+        user_model = get_user_model()
+        for user, expected_status in ((None, 401), (user_model(), 403), (user_model(is_staff=True), 200)):
+            with self.subTest(expected_status=expected_status):
+                self.client.force_authenticate(user=user)
+                self.assertEqual(self.client.get(url).status_code, expected_status)
+
+    def test_global_institutions_exclude_venue_constraints(self):
+        self.client.force_authenticate(user=get_user_model()(is_staff=True))
+        institution = Institution.objects.create(name='Test University', code='Test')
+        tournament = Tournament.objects.create(slug='test-tournament')
+        category = tournament.venuecategory_set.create(name='Accessible')
+        constraint = institution.venue_constraints.create(category=category, priority=1)
+        detail_url = reverse('api-global-institution-detail', kwargs={'pk': institution.pk})
+
+        response = self.client.get(reverse('api-global-institution-list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('venue_constraints', response.data[0])
+        response = self.client.patch(detail_url, {'venue_constraints': [{'priority': 2}]}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('venue_constraints', response.data)
+        constraint.refresh_from_db()
+        self.assertEqual(constraint.priority, 1)
+
+
+class UserViewsetTests(APITestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(user=get_user_model()(is_staff=True))
+        self.tournament = Tournament.objects.create(slug='test-tournament')
+        self.other_tournament = Tournament.objects.create(slug='other-tournament')
+        self.tournament_url = 'http://testserver' + reverse('api-tournament-detail', kwargs={'tournament_slug': self.tournament.slug})
+        self.other_tournament_url = 'http://testserver' + reverse('api-tournament-detail', kwargs={'tournament_slug': self.other_tournament.slug})
+        self.group = self.tournament.group_set.create(name='Tab team')
+        self.group_url = 'http://testserver' + reverse('api-group-detail', kwargs={'tournament_slug': self.tournament.slug, 'pk': self.group.pk})
+
+    def test_create_user_with_tournament_assignments(self):
+        response = self.client.post(reverse('api-user-list'), {
+            'username': 'new-user',
+            'password': 'test-password',
+            'tournaments': [
+                {'tournament': self.tournament_url, 'groups': [self.group_url]},
+                {'tournament': self.other_tournament_url, 'permissions': [Permission.VIEW_TEAMS]},
+            ],
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201)
+        user = get_user_model().objects.get(pk=response.data['id'])
+        self.assertEqual(list(user.group_set.all()), [self.group])
+        self.assertEqual(user.userpermission_set.get().tournament, self.other_tournament)
+        self.assertCountEqual(response.data['tournaments'], [
+            {'tournament': self.tournament_url, 'groups': [self.group_url], 'permissions': []},
+            {'tournament': self.other_tournament_url, 'groups': [], 'permissions': [Permission.VIEW_TEAMS]},
+        ])
+
+    def test_reject_group_outside_assigned_tournament(self):
+        wrong_slug_url = 'http://testserver' + reverse('api-group-detail', kwargs={
+            'tournament_slug': self.other_tournament.slug, 'pk': self.group.pk,
+        })
+        for tournament_url, group_url in ((self.other_tournament_url, self.group_url), (self.tournament_url, wrong_slug_url)):
+            with self.subTest(tournament=tournament_url, group=group_url):
+                response = self.client.post(reverse('api-user-list'), {
+                    'username': 'new-user',
+                    'password': 'test-password',
+                    'tournaments': [{'tournament': tournament_url, 'groups': [group_url]}],
+                }, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('groups', response.data['tournaments'][0])
+                self.assertFalse(get_user_model().objects.filter(username='new-user').exists())
+
+    def test_reject_tournament_assignments_on_user_update(self):
+        user = get_user_model().objects.create_user(username='existing-user')
+        response = self.client.patch(reverse('api-user-detail', kwargs={'pk': user.pk}), {
+            'tournaments': [{'groups': [self.group_url]}],
+        }, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('tournaments', response.data)
 
 
 class ParticipantNameValidationTests(CompletedTournamentTestMixin, APITestCase):
@@ -200,6 +309,216 @@ class RoundViewsetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(self.round.silent, True)
 
 
+class PairingViewsetTests(CompletedTournamentTestMixin, APITestCase):
+    round_seq = 1
+
+    def setUp(self):
+        super().setUp()
+        self.tournament.preferences['public_features__public_draw'] = 'all-released'
+        debate = self.round.debate_set.first()
+        debate.flags = ['max_swapped']
+        debate.save()
+        debate.debateteam_set.update(flags=['pullup'])
+
+    def test_exclude_flags_public(self):
+        response = self.client.get(self.reverse_url('api-pairing-list'))
+        self.assertEqual(response.status_code, 200)
+        for debate in response.data:
+            self.assertNotIn('flags', debate)
+            for team in debate['teams']:
+                self.assertNotIn('flags', team)
+
+    def test_include_flags_authenticated(self):
+        self.client.login(username="admin", password="admin")
+        response = self.client.get(self.reverse_url('api-pairing-list'))
+        self.assertEqual(response.status_code, 200)
+        flagged = [debate for debate in response.data if debate['flags']]
+        self.assertEqual(len(flagged), 1)
+        self.assertEqual([team['flags'] for team in flagged[0]['teams']], [['pullup'], ['pullup']])
+
+    def test_generate_draw_returns_pairing_urls(self):
+        self.client.login(username="admin", password="admin")
+        self.round.draw_status = Round.Status.NONE
+        self.round.save(update_fields=['draw_status'])
+        for team in self.tournament.team_set.order_by('pk')[:4]:
+            RoundAvailability.objects.create(round=self.round, content_object=team)
+
+        response = self.client.post(self.reverse_url('api-generate-pairing'), {}, format='json')
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data)
+        self.assertCountEqual(
+            [pairing['url'] for pairing in response.data],
+            ['http://testserver' + self.reverse_url('api-pairing-detail', debate_pk=pk)
+             for pk in self.round.debate_set.values_list('pk', flat=True)],
+        )
+
+
+class GeneratePairingTests(CompletedTournamentTestMixin, APITestCase):
+    fixtures = ['after_round_1.json']
+    round_seq = 2
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+        self.tournament.preferences['standings__team_standings_precedence'] = ['wins', 'speaks_sum']
+        set_availability(self.tournament.team_set.all(), self.round)
+        self.round.draw_type = Round.DrawType.RANDOM
+        self.round.save(update_fields=['draw_type'])
+
+    def test_overrides_random_round_with_power_pairing_and_bracket_penalty(self):
+        response = self.client.post(self.reverse_url('api-generate-pairing'), {
+            'draw_type': Round.DrawType.POWERPAIRED,
+            'options': {
+                'avoid_conflicts': 'graph_one',
+                'odd_bracket': 'pullup_top',
+                'bracket_penalty': 10,
+            },
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.round.refresh_from_db()
+        self.assertEqual(self.round.draw_type, Round.DrawType.POWERPAIRED)
+        self.assertEqual(self.round.draw_status, Round.Status.DRAFT)
+        self.assertEqual(len(response.data), self.round.debate_set.count())
+        self.assertEqual(self.round.debate_set.count(), self.round.active_teams.count() // 2)
+
+    def test_rejects_option_for_different_draw_format(self):
+        response = self.client.post(self.reverse_url('api-generate-pairing'),
+            {'draw_type': Round.DrawType.POWERPAIRED, 'options': {'position_cost': 'simple'}},
+            format='json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("position_cost", str(response.data))
+        self.round.refresh_from_db()
+        self.assertEqual(self.round.draw_type, Round.DrawType.RANDOM)
+        self.assertEqual(self.round.draw_status, Round.Status.NONE)
+        self.assertFalse(self.round.debate_set.exists())
+
+
+class InstitutionViewsetTests(CompletedTournamentTestMixin, APITestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.tournament.preferences['public_features__public_institutions_list'] = True
+        institution = self.tournament.team_set.exclude(institution=None).first().institution
+        tournament_institution = self.tournament.tournamentinstitution_set.create(institution=institution)
+        tournament_institution.coach_set.create(name="Coach", email="coach@example.com",
+            phone="0123456789", url_key="coachkey", gender='F', pronoun="she")
+
+    def get_coaches(self):
+        response = self.client.get(self.reverse_url('api-institution-list'))
+        self.assertEqual(response.status_code, 200)
+        return [coach for institution in response.data for coach in institution.get('coaches') or []]
+
+    def test_exclude_coach_private_fields_public(self):
+        coaches = self.get_coaches()
+        self.assertEqual(len(coaches), 1)
+        for field in ('email', 'phone', 'url_key', 'gender', 'pronoun', 'answers'):
+            self.assertNotIn(field, coaches[0])
+        self.assertEqual(coaches[0]['name'], "Coach")
+
+    def test_include_coach_private_fields_authenticated(self):
+        self.client.login(username="admin", password="admin")
+        coaches = self.get_coaches()
+        self.assertEqual(len(coaches), 1)
+        self.assertEqual(coaches[0]['email'], "coach@example.com")
+        self.assertEqual(coaches[0]['url_key'], "coachkey")
+
+    def test_include_only_venue_constraints_for_current_tournament(self):
+        self.client.login(username="admin", password="admin")
+        institution = self.tournament.tournamentinstitution_set.get().institution
+        category = self.tournament.venuecategory_set.create(name='Accessible')
+        other_tournament = Tournament.objects.create(slug='other-tournament')
+        other_category = other_tournament.venuecategory_set.create(name='Accessible elsewhere')
+        institution.venue_constraints.create(category=category, priority=1)
+        institution.venue_constraints.create(category=other_category, priority=2)
+
+        response = self.client.get(self.reverse_url('api-institution-list'))
+
+        self.assertEqual(response.status_code, 200)
+        data = next(row for row in response.data if row['id'] == institution.pk)
+        self.assertEqual(data['venue_constraints'], [{
+            'category': 'http://testserver' + self.reverse_url('api-venuecategory-detail', pk=category.pk),
+            'priority': 1,
+        }])
+
+
+class TeamViewsetTests(CompletedTournamentTestMixin, APITestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.tournament.preferences['public_features__public_participants'] = True
+        Speaker.objects.filter(team__tournament=self.tournament).update(email="speaker@example.com")
+
+    def test_exclude_speaker_private_fields_public(self):
+        response = self.client.get(self.reverse_url('api-team-list'))
+        self.assertEqual(response.status_code, 200)
+        for team in response.data:
+            self.assertGreater(len(team['speakers']), 0)
+            for speaker in team['speakers']:
+                for field in ('email', 'phone', 'url_key', 'gender', 'pronoun', 'barcode', 'answers'):
+                    self.assertNotIn(field, speaker)
+                self.assertIn('name', speaker)
+
+    def test_include_speaker_private_fields_authenticated(self):
+        self.client.login(username="admin", password="admin")
+        response = self.client.get(self.reverse_url('api-team-list'))
+        self.assertEqual(response.status_code, 200)
+        for team in response.data:
+            self.assertGreater(len(team['speakers']), 0)
+            for speaker in team['speakers']:
+                self.assertEqual(speaker['email'], "speaker@example.com")
+                self.assertIn('url_key', speaker)
+
+    def test_create_with_speakers(self):
+        self.client.login(username="admin", password="admin")
+        response = self.client.post(self.reverse_url('api-team-list'), {
+            'reference': "New team",
+            'speakers': [{'name': "New speaker", 'email': "new@example.com"}],
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual([speaker['name'] for speaker in response.data['speakers']], ["New speaker"])
+        self.assertEqual(Speaker.objects.get(email="new@example.com").team_id, response.data['id'])
+
+    def test_update_with_speakers(self):
+        self.client.login(username="admin", password="admin")
+        team = self.tournament.team_set.first()
+        speakers = team.speaker_set.count()
+        response = self.client.patch(self.reverse_url('api-team-detail', pk=team.pk), {
+            'speakers': [{'name': "New speaker", 'email': "new@example.com"}],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(team.speaker_set.count(), speakers + 1)
+
+    def test_update_rejects_duplicate_team_reference(self):
+        self.client.login(username="admin", password="admin")
+        team = self.tournament.team_set.filter(institution__isnull=False).first()
+        duplicate = self.tournament.team_set.create(institution=team.institution, reference="Duplicate")
+        url = self.reverse_url('api-team-detail', pk=team.pk)
+
+        for update in (self.client.patch, self.client.post):
+            with self.subTest(method=update.__name__):
+                response = update(url, {'reference': duplicate.reference})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('non_field_errors', response.data)
+                self.assertEqual(Team.objects.get(pk=team.pk).reference, team.reference)
+
+    def test_create_rejects_duplicate_blank_reference_of_unconfirmed_team(self):
+        self.client.login(username="admin", password="admin")
+        institution = self.tournament.team_set.filter(institution__isnull=False).first().institution
+        self.tournament.team_set.create(
+            institution=institution, registration_status=RegistrationStatus.UNCONFIRMED,
+        )
+
+        response = self.client.post(self.reverse_url('api-team-list'), {
+            'institution': reverse('api-global-institution-detail', kwargs={'pk': institution.pk}),
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('non_field_errors', response.data)
+
+
 class SpeakerCategoryViewsetTests(CompletedTournamentTestMixin, APITestCase):
 
     def setUp(self):
@@ -215,6 +534,46 @@ class SpeakerCategoryViewsetTests(CompletedTournamentTestMixin, APITestCase):
         self.client.login(username="admin", password="admin")
         response = self.client.get(reverse('api-speakercategory-list', kwargs={'tournament_slug': self.tournament.slug}))
         self.assertEqual(len(response.data), 2)
+
+
+class StandingsRoundTests(CompletedTournamentTestMixin, APITestCase):
+
+    view_names = ('api-substantive-speaker-standings', 'api-reply-speaker-standings', 'api-team-standings')
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="admin", password="admin")
+
+    def test_requires_explicit_round_when_no_prelims_completed(self):
+        self.tournament.round_set.filter(stage=Round.Stage.PRELIMINARY).update(completed=False)
+
+        for view_name in self.view_names:
+            with self.subTest(view=view_name):
+                response = self.client.get(self.reverse_url(view_name))
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data, {'round': 'No completed preliminary rounds. Specify a round explicitly.'})
+
+    def test_explicit_round_can_be_incomplete(self):
+        self.tournament.round_set.update(completed=False)
+
+        for view_name in self.view_names:
+            with self.subTest(view=view_name):
+                response = self.client.get(self.reverse_url(view_name), {'round': 2})
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.data)
+
+    def test_defaults_to_last_completed_preliminary_round(self):
+        last_completed = self.tournament.round_set.filter(stage=Round.Stage.PRELIMINARY, completed=True).order_by('seq').last()
+
+        for view_name in self.view_names:
+            with self.subTest(view=view_name):
+                url = self.reverse_url(view_name)
+                response = self.client.get(url)
+                explicit_response = self.client.get(url, {'round': last_completed.seq})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(explicit_response.status_code, 200)
+                self.assertTrue(response.data)
+                self.assertEqual(response.data, explicit_response.data)
 
 
 class SpeakerRoundStandingsViewsetTests(CompletedTournamentTestMixin, APITestCase):
@@ -387,8 +746,42 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_access_with_private_url(self):
+        self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
         response = self.client.get(reverse('api-ballot-list', kwargs={'tournament_slug': self.tournament.slug, 'round_seq': 1, 'debate_pk': 12}), headers={"Authorization": "Key urlkey"})
         self.assertEqual(response.status_code, 200)
+
+    def test_read_ballots_requires_explicit_release_or_private_url_access(self):
+        url = self.reverse_url('api-ballot-list', round_seq=1, debate_pk=12)
+        headers = {"Authorization": "Key urlkey"}
+        self.tournament.preferences['data_entry__participant_ballots'] = 'off'
+        self.tournament.preferences['tab_release__private_ballots_released'] = False
+        self.tournament.preferences['tab_release__ballots_released'] = False
+        self.tournament.preferences['tab_release__all_results_released'] = False
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 403)
+
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
+
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class ParticipantCheckinTests(CompletedTournamentTestMixin, APITestCase):
+
+    def test_participant_self_checkin_requires_enabled_private_key(self):
+        adjudicator = Adjudicator.objects.create(tournament=self.tournament, name='Check-in adjudicator', url_key='checkin-test-key')
+        PersonIdentifier.objects.create(person=adjudicator)
+        url = self.reverse_url('api-adjudicator-checkin', pk=adjudicator.pk)
+        headers = {"Authorization": f"Key {adjudicator.url_key}"}
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = False
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 403)
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = True
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
+        self.assertEqual(self.client.post(url, headers=headers).status_code, 403)
 
 
 class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
@@ -489,3 +882,82 @@ class AvailabilitiesViewSetTests(CompletedTournamentTestMixin, APITestCase):
             {int(url.rsplit('/', 1)[-1]) for url in availabilities},
             {self.objects['teams'].pk, self.objects['venues'].pk},
         )
+
+    def test_write_methods_accept_items_from_tournament(self):
+        for method in ('put', 'patch', 'post'):
+            for obj in self.objects.values():
+                with self.subTest(method=method, model=type(obj).__name__):
+                    availability = obj.round_availabilities.filter(round=self.round)
+                    availability.delete()
+                    if method != 'put':
+                        RoundAvailability.objects.create(round=self.round, content_object=obj)
+                    url = reverse('api-%s-detail' % obj._meta.model_name, kwargs={
+                        'tournament_slug': self.tournament.slug, 'pk': obj.pk,
+                    })
+
+                    response = getattr(self.client, method)(
+                        self.reverse_url('api-availability-list'), [url], format='json')
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(availability.exists(), method == 'put')
+
+    def test_write_methods_reject_items_from_other_tournament(self):
+        other_tournament = Tournament.objects.create(slug='other')
+        other_objects = [
+            Adjudicator.objects.create(tournament=other_tournament, name='Other adjudicator'),
+            Team.objects.create(tournament=other_tournament, reference='Other team'),
+            Venue.objects.create(tournament=other_tournament, name='Other room', priority=0),
+        ]
+        for method in ('put', 'patch', 'post'):
+            for obj in other_objects:
+                for slug in (other_tournament.slug, self.tournament.slug):
+                    with self.subTest(method=method, model=type(obj).__name__, slug=slug):
+                        local_obj = self.objects['teams']
+                        if method == 'put':
+                            local_obj.round_availabilities.filter(round=self.round).delete()
+                        elif not local_obj.round_availabilities.filter(round=self.round).exists():
+                            RoundAvailability.objects.create(round=self.round, content_object=local_obj)
+                        local_url = reverse('api-team-detail', kwargs={
+                            'tournament_slug': self.tournament.slug, 'pk': local_obj.pk,
+                        })
+                        foreign_url = reverse('api-%s-detail' % obj._meta.model_name, kwargs={
+                            'tournament_slug': slug, 'pk': obj.pk,
+                        })
+                        before = set(RoundAvailability.objects.values_list('pk', flat=True))
+
+                        response = getattr(self.client, method)(
+                            self.reverse_url('api-availability-list'),
+                            [local_url, foreign_url], format='json')
+
+                        self.assertEqual(response.status_code, 400)
+                        self.assertEqual(set(RoundAvailability.objects.values_list('pk', flat=True)), before)
+
+    def test_marking_available_participants_is_idempotent(self):
+        params = {param: 'true' for param in self.objects}
+        expected = self.get_availabilities(params)
+        url = self.reverse_url('api-availability-list') + '?' + '&'.join('%s=true' % param for param in params)
+
+        for _ in range(2):
+            response = self.client.put(url, expected)
+
+            self.assertEqual(response.status_code, 200)
+            self.assertCountEqual(response.data, expected)
+            self.assertEqual(RoundAvailability.objects.filter(round=self.round).count(), len(expected))
+
+    def test_marking_available_ignores_duplicates_and_adds_new_participants(self):
+        params = {param: 'true' for param in self.objects}
+        existing = self.get_availabilities(params)
+        new_urls = []
+        for obj in self.objects.values():
+            participant = getattr(self.tournament, obj._meta.model_name + '_set').exclude(pk=obj.pk).first()
+            self.assertIsNotNone(participant)
+            new_urls.append('http://testserver' + reverse('api-%s-detail' % obj._meta.model_name, kwargs={
+                'tournament_slug': self.tournament.slug, 'pk': participant.pk,
+            }))
+        url = self.reverse_url('api-availability-list') + '?' + '&'.join('%s=true' % param for param in params)
+
+        response = self.client.put(url, existing + new_urls * 2)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(response.data, existing + new_urls)
+        self.assertEqual(RoundAvailability.objects.filter(round=self.round).count(), len(existing) + len(new_urls))

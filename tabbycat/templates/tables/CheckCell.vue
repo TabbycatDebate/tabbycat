@@ -1,6 +1,7 @@
 <script setup>
 import _ from 'lodash'
 import { useAjax } from '../composables/useAjax.js'
+import { useCheckboxAutosave } from '../composables/useCheckboxAutosave.js'
 
 const props = defineProps({
   cellData: Object,
@@ -9,6 +10,7 @@ const props = defineProps({
 const emit = defineEmits(['toggle-checked', 'update-sort'])
 
 const { ajaxSave } = useAjax()
+const queueSave = useCheckboxAutosave(ajaxSave)
 
 const checkUpdate = (newChecked) => {
   if (props.cellData.noSave || props.cellData.disabled) {
@@ -28,7 +30,7 @@ const checkUpdate = (newChecked) => {
     const message = `${cd.id}'s ${cd.type} status as ${newChecked}`
     const payload = { id: cd.id }
     payload[cd.type] = newChecked
-    ajaxSave(cd.saveURL, payload, message, null, null, null)
+    queueSave(cd, cd.saveURL, payload, message)
   }
   emit('update-sort', { id: cd.id, sort: newChecked })
 }

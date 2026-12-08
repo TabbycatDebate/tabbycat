@@ -53,6 +53,7 @@ from venues.utils import venue_conflicts_display
 from .dbutils import delete_round_draw
 from .forms import ConfirmDrawDeletionForm
 from .generator import DrawFatalError, DrawUserError
+from .generator.common import DrawOptionError
 from .manager import DrawManager
 from .models import Debate, DebateTeam, TeamSideAllocation
 from .prefetch import populate_history
@@ -692,11 +693,19 @@ class CreateDrawView(DrawStatusEdit):
                 manager.create()
 
         except DrawUserError as e:
-            messages.error(request, mark_safe(_(
+            message = mark_safe(_(
                 "<p>The draw could not be created, for the following reason: "
-                "<em>%(message)s</em></p>\n"
-                "<p>Please fix this issue before attempting to create the draw.</p>",
-            ) % {'message': str(e)}))
+                "<em>%(message)s</em></p>",
+            ) % {'message': escape(str(e))})
+            if isinstance(e, DrawOptionError):
+                draw_options_url = reverse_tournament('options-tournament-section', self.tournament, kwargs={'section': 'draw_rules'})
+                message += format_html(
+                    _('<p>Review the <a href="{}">draw rules</a> before trying again.</p>'),
+                    draw_options_url,
+                )
+            else:
+                message += mark_safe(_("<p>Please fix this issue before attempting to create the draw.</p>"))
+            messages.error(request, message)
             logger.warning("User error creating draw: " + str(e), exc_info=True)
             return HttpResponseRedirect(reverse_round('availability-index', self.round))
         except DrawFatalError as e:
@@ -817,7 +826,10 @@ class DrawReleaseView(DrawStatusEdit):
         self.log_action()
 
         if settings.ENABLE_PUSH_NOTIFICATIONS:
-            self.send_push_notifications()
+            try:
+                self.send_push_notifications()
+            except Exception:
+                logger.exception("Failed to send push notifications for round %s", self.round.pk)
 
         messages.success(request, _("Released the draw."))
         return super().post(request, *args, **kwargs)
@@ -846,7 +858,9 @@ class DrawReleaseView(DrawStatusEdit):
                                     'venue': getattr(debate.venue, 'display_name', _('Room TBA')),
                                     'matchup': matchup,
                                 },
-                                "url": self.request.build_absolute_uri(reverse_tournament('privateurls-person-index', self.tournament, {'url_key': d_adjudicator.adjudicator.url_key})),
+                                "url": self.request.build_absolute_uri(reverse_tournament(
+                                    'privateurls-person-index', self.tournament, kwargs={'url_key': d_adjudicator.adjudicator.url_key},
+                                )),
                             }),
                         )
             for d_team in debate.debateteam_set.all():
@@ -861,7 +875,9 @@ class DrawReleaseView(DrawStatusEdit):
                                         'venue': getattr(debate.venue, 'display_name', _('Room TBA')),
                                         'matchup': matchup,
                                     },
-                                    "url": self.request.build_absolute_uri(reverse_tournament('privateurls-person-index', self.tournament, {'url_key': speaker.url_key})),
+                                    "url": self.request.build_absolute_uri(reverse_tournament(
+                                        'privateurls-person-index', self.tournament, kwargs={'url_key': speaker.url_key},
+                                    )),
                                 }),
                             )
 

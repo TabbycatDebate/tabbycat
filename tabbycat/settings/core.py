@@ -22,9 +22,9 @@ SECRET_KEY = r'#2q43u&tp4((4&m3i8v%w-6z6pp7m(v0-6@w@i!j5n)n15epwc'
 # Version
 # ==============================================================================
 
-TABBYCAT_VERSION = '2.12.1'
+TABBYCAT_VERSION = '2.12.2'
 TABBYCAT_CODENAME = 'Ukrainian Levkoy'
-READTHEDOCS_VERSION = 'v2.12.1'
+READTHEDOCS_VERSION = 'v2.12.2'
 
 # ==============================================================================
 # Internationalization and Localization
@@ -215,7 +215,10 @@ TEMPLATES = [
 
 PUBLIC_FAST_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_FAST_CACHE_TIMEOUT', 60 * 1))
 PUBLIC_SLOW_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_SLOW_CACHE_TIMEOUT', 60 * 3.5))
-TAB_PAGES_CACHE_TIMEOUT = int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', 60 * 120))
+# Keep tabs within the fast cache window so changes to published rankings take effect promptly.
+TAB_PAGES_CACHE_TIMEOUT = min(
+    PUBLIC_FAST_CACHE_TIMEOUT, int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', PUBLIC_FAST_CACHE_TIMEOUT)),
+)
 
 # Default non-heroku cache is to use local memory
 CACHES = {
@@ -264,10 +267,15 @@ LOGGING = {
             'formatter': 'standard',
         },
     },
+    'root': {
+        'handlers': ['console'],
+        'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+    },
     'loggers': {
         'django': {
             'handlers': ['console'],
             'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+            'propagate': False,
         },
         'sentry.errors': {
             'level': 'INFO',
@@ -286,6 +294,7 @@ for app in TABBYCAT_APPS:
     LOGGING['loggers'][app] = {
         'handlers': ['console'],
         'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+        'propagate': False,
     }
 
 # ==============================================================================
