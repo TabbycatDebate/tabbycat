@@ -56,6 +56,6 @@ class SpeakerCategoryStandingsViewTest(TestCase):
         other_team = other_tournament.team_set.create(reference='Other team')
         category.speaker_set.add(local_speaker, other_team.speaker_set.create(name='Other speaker'))
 
-        view = SpeakerCategoryStandingsView(tournament=tournament, object=category)
+        view = SpeakerCategoryStandingsView(kwargs={'tournament_slug': tournament.slug}, object=category)
 
         self.assertQuerySetEqual(view.get_speakers(), [local_speaker], ordered=False)

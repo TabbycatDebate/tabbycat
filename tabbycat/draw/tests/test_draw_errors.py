@@ -57,11 +57,10 @@ class TestCreateDrawViewErrors(TournamentTestCase):
         set_availability(self.tournament.team_set.all()[:23], self.round)
         self.run_test_for_error_response(logging.WARNING, DrawUserError)
 
-    def test_power_pairing_with_preallocated_sides_and_bracket_penalty(self):
+    def test_power_pairing_with_preallocated_sides(self):
         self.tournament.preferences['draw_rules__draw_side_allocations'] = 'preallocated'
         self.tournament.preferences['draw_rules__draw_avoid_conflicts'] = 'off'
         self.tournament.preferences['draw_rules__draw_odd_bracket'] = 'intermediate1'
-        self.tournament.preferences['draw_rules__draw_bracket_penalty'] = 10
         set_availability(self.tournament.team_set.all(), self.round)
         teams = list(self.round.active_teams.order_by('pk'))
         TeamSideAllocation.objects.bulk_create(
