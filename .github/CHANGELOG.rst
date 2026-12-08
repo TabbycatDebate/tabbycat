@@ -2,6 +2,26 @@
 Change Log
 ==========
 
+2.12.2
+------
+
+*Release date: TBD*
+
+- Fix how wins are stored for scored BP elimination ballots and repair previously saved results.
+- Fix draw generation with preallocated sides, improve errors for incompatible draw options, and validate and save draw-type overrides submitted through the API.
+- Fix draw release push notification links and continue notifying other recipients when a notification fails.
+- Keep public draws visible after tab release and respect break visibility settings on public check-in pages.
+- Protect participant names and private fields in public records and API responses. Enforce tournament boundaries for API access, speaker category standings, and eligibility edits. (`#3019 <https://github.com/TabbycatDebate/tabbycat/pull/3019>`_)
+- Fix API handling of shared adjudicator links, optional category lists, pairing flags, unexpected debate sides, and empty private URL keys. (`#2998 <https://github.com/TabbycatDebate/tabbycat/pull/2998>`_)
+- Make availability updates through the API idempotent and validate team reference and institution conflicts. Improve validation for standings requests and user assignments.
+- Fix institution registration when no coach is assigned and restore category checkboxes. Handle conflicting usernames when inviting users. (`#3021 <https://github.com/TabbycatDebate/tabbycat/pull/3021>`_)
+- Fix saving breaking and testing adjudicator checkboxes, keep checkboxes attached to their rows after sorting, and save rapid changes in order. (`#3033 <https://github.com/TabbycatDebate/tabbycat/pull/3033>`_, `#3020 <https://github.com/TabbycatDebate/tabbycat/pull/3020>`_)
+- Rank teams within institutions using the full standings precedence and sort room availability by display name. (`#3010 <https://github.com/TabbycatDebate/tabbycat/pull/3010>`_)
+- Speed up ballot administration, venue constraint filtering, and registration answer loading. Improve feedback progress performance and exclude byes and forfeits from team feedback expectations.
+- Reduce web server overhead, keep personalized responses out of the public page cache, and add a Redis channel-layer socket timeout.
+- Fix score criterion searches in Django admin and correct the example local cache configuration. (`#3002 <https://github.com/TabbycatDebate/tabbycat/pull/3002>`_)
+
+
 2.12.1
 ------
 
