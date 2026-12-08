@@ -17,7 +17,6 @@ from participants.models import Adjudicator, Person, Speaker, SpeakerCategory
 from participants.tables import AdjudicatorDebateTable, TeamDebateTable
 from participants.views import BaseRecordView
 from tournaments.mixins import PersonalizablePublicTournamentPageMixin, SingleObjectByRandomisedUrlMixin, TournamentMixin
-from tournaments.models import Round
 from users.permissions import Permission
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin
@@ -219,7 +218,6 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
         self.object = self.get_object()
         t = self.tournament
 
-        draw_released = False
         try:
             checkin_id = PersonIdentifier.objects.get(person=self.object)
             kwargs['checkins_used'] = True
@@ -235,22 +233,20 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
             kwargs['checkins_used'] = False
 
         if hasattr(self.object, 'adjudicator'):
-            kwargs['debateadjudications'] = BaseRecordView.allocations_set(self.object.adjudicator, False, self.tournament)
-            draw_released = t.current_round.draw_status == Round.Status.RELEASED
+            participant = self.object.adjudicator
+            allocations = BaseRecordView.allocations_set(participant, False, t)
+            kwargs['debateadjudications'] = allocations
         else:
-            team = self.object.speaker.team
-            kwargs['debateteams'] = BaseRecordView.allocations_set(team, False, self.tournament)
-            draw_released = t.current_round.draw_status in [
-                Round.Status.TEAMS_RELEASED,
-                Round.Status.RELEASED,
-            ]
+            participant = team = self.object.speaker.team
+            allocations = BaseRecordView.allocations_set(team, False, t)
+            kwargs['debateteams'] = allocations
 
             if invitation := team.invitation_set.first():
                 kwargs['speaker_invite_link'] = self.request.build_absolute_uri(
                     reverse_tournament('reg-create-speaker', self.tournament, kwargs={'pk': team.pk}) + '?key=' + invitation.url_key,
                 )
 
-        kwargs['draw_released'] = draw_released
+        kwargs['draw_released'] = BaseRecordView.draw_released(participant, t, allocations)
         kwargs['feedback_pref'] = t.pref('participant_feedback') == 'private-urls'
         kwargs['ballots_pref'] = t.pref('participant_ballots') == 'private-urls'
         kwargs['vapid_application_server_key'] = settings.PUSH_NOTIFICATIONS_SETTINGS['application_server_key']

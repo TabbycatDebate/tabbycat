@@ -269,9 +269,17 @@ class BaseRecordView(SingleObjectFromTournamentMixin, VueTableTemplateView):
         return use_team_code_names(self.tournament, self.admin, user=self.request.user)
 
     @staticmethod
+    def released_draw_statuses(obj):
+        """Returns the draw statuses in which the team's or adjudicator's
+        allocations are released to the public."""
+        if isinstance(obj, Team):
+            return [Round.Status.RELEASED, Round.Status.TEAMS_RELEASED]
+        return [Round.Status.RELEASED]
+
+    @staticmethod
     def allocations_set(obj, admin, tournament):
         model_related = {'Team': 'debateteam_set', 'Adjudicator': 'debateadjudicator_set'}[type(obj).__name__]
-        draw_statuses = [Round.Status.RELEASED, Round.Status.TEAMS_RELEASED] if type(obj).__name__ == 'Team' else [Round.Status.RELEASED]
+        draw_statuses = BaseRecordView.released_draw_statuses(obj)
         try:
             qs = getattr(obj, model_related).filter(
                 debate__round__in=tournament.current_rounds).select_related('debate__round')
@@ -286,16 +294,31 @@ class BaseRecordView(SingleObjectFromTournamentMixin, VueTableTemplateView):
         except ObjectDoesNotExist:
             return None
 
-    @property
-    def draw_released(self):
-        return self.tournament.current_round.draw_status == Round.Status.RELEASED
+    @staticmethod
+    def draw_released(obj, tournament, allocations):
+        """Returns whether the draw is released to the public for the team or
+        adjudicator. Concurrent rounds may have their draws released at
+        different times, so this is the case if the draws of all current
+        rounds are released, or if the draw of a round in which the team or
+        adjudicator has a debate (in `allocations`) is released."""
+        draw_statuses = BaseRecordView.released_draw_statuses(obj)
+
+        # Elimination rounds are only current once their draws are created, so
+        # after the preliminary rounds, no round is current if no incomplete
+        # round has a draw, e.g. before the first elimination draws are created
+        # or once all rounds are completed. Then use `current_round` instead.
+        rounds = tournament.current_rounds or [r for r in [tournament.current_round] if r is not None]
+        if all(r.draw_status in draw_statuses for r in rounds):
+            return True
+        return any(a.debate.round.draw_status in draw_statuses for a in allocations or [])
 
     def get_context_data(self, **kwargs):
+        allocations = self.allocations_set(self.object, self.admin, self.tournament)
         kwargs['admin_page'] = self.admin
         kwargs['for_admin'] = self.admin
-        kwargs['draw_released'] = self.draw_released
+        kwargs['draw_released'] = self.draw_released(self.object, self.tournament, allocations)
         kwargs['use_code_names'] = self.use_team_code_names()
-        kwargs[self.model_kwarg] = self.allocations_set(self.object, self.admin, self.tournament)
+        kwargs[self.model_kwarg] = allocations
 
         return super().get_context_data(**kwargs)
 
@@ -323,10 +346,6 @@ class BaseTeamRecordView(BaseRecordView):
     def get_page_emoji(self):
         if self.tournament.pref('show_emoji'):
             return self.object.emoji
-
-    @property
-    def draw_released(self):
-        return self.tournament.current_round.draw_status in [Round.Status.RELEASED, Round.Status.TEAMS_RELEASED]
 
     def get_context_data(self, **kwargs):
         kwargs['feedback_progress'] = FeedbackProgressForTeam(self.object, self.tournament)
