@@ -18,7 +18,7 @@ Change Log
 - Fix saving breaking and testing adjudicator checkboxes, keep checkboxes attached to their rows after sorting, and save rapid changes in order. (`#3033 <https://github.com/TabbycatDebate/tabbycat/pull/3033>`_, `#3020 <https://github.com/TabbycatDebate/tabbycat/pull/3020>`_)
 - Rank teams within institutions using the full standings precedence and sort room availability by display name. (`#3010 <https://github.com/TabbycatDebate/tabbycat/pull/3010>`_)
 - Speed up ballot administration, venue constraint filtering, and registration answer loading. Improve feedback progress performance and exclude byes and forfeits from team feedback expectations.
-- Reduce web server overhead, keep personalized responses out of the public page cache, and add a Redis channel-layer socket timeout.
+- Reduce web server overhead and keep personalized responses out of the public page cache.
 - Fix score criterion searches in Django admin and correct the example local cache configuration. (`#3002 <https://github.com/TabbycatDebate/tabbycat/pull/3002>`_)
 
 

@@ -32,10 +32,7 @@ if USE_REDIS_LOCALLY:
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
             "CONFIG": {
-                "hosts": [{
-                    "address": "redis://localhost:6379",
-                    "socket_timeout": 10,
-                }],
+                "hosts": [("localhost", 6379)],
             },
         },
     }
