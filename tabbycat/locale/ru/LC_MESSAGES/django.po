@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-08 10:44\n"
+"PO-Revision-Date: 2026-12-08 12:29\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -483,7 +483,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "questions"
-msgstr ""
+msgstr "вопросы"
 
 #: registration/models.py
 msgid "institution"
@@ -598,7 +598,7 @@ msgstr ""
 #: registration/templates/answer_tables/institutions.html
 #: registration/templates/answer_tables/teams.html
 msgid "Questions for"
-msgstr ""
+msgstr "Вопросы для"
 
 #: registration/templates/answer_tables/institutions.html
 #: templates/nav/admin_nav.html templates/nav/assistant_nav.html
@@ -758,11 +758,11 @@ msgstr "Основной контакт"
 #: registration/templates/registration/institution_edit.html
 msgctxt "button"
 msgid "Save changes"
-msgstr ""
+msgstr "Сохранить изменения"
 
 #: registration/templates/registration/institution_edit.html
 msgid "Back to institution list"
-msgstr ""
+msgstr "Вернуться к списку клубов"
 
 #: registration/templates/registration/institution_view_response.html
 msgid "This form is read-only. You can view your institution's registration response below but cannot edit it here."
@@ -797,7 +797,7 @@ msgstr ""
 #: registration/templates/wizard_registration_form.html
 msgctxt "button"
 msgid "Continue"
-msgstr ""
+msgstr "Продолжить"
 
 #: registration/templates/wizard_registration_form.html
 msgctxt "button"
@@ -1235,7 +1235,7 @@ msgstr ""
 #: templates/footer.html
 #, python-format
 msgid "For a tournament of this size, we suggest <a href=\"https://opencollective.com/tabbycat/contribute/licensing-29466/checkout?amount=%(amount)s\">a donation of <strong>$%(amount)s</strong></a>."
-msgstr ""
+msgstr "Для турнира этого размера мы предлагаем<a href=\"https://opencollective.com/tabbycat/contribute/licensing-29466/checkout?amount=%(amount)s\">донат на сумму: <strong>$%(amount)s</strong></a>."
 
 #: templates/footer.html
 msgid "Learn more about donating."
@@ -1260,7 +1260,7 @@ msgstr "Наша организация"
 
 #: templates/footer.html
 msgid "Tabbycat is supported by the <a href=\"https://tabbycat-debate.org/\">Tabbycat Debate Association</a>, a non-profit for advancing open debate technology."
-msgstr ""
+msgstr "Tabbycat поддерживается <a href=\"https://tabbycat-debate.org/\">Ассоциацией дебатов Tabbycat</a>, некоммерческой организацией для развития открытой дискуссии."
 
 #: templates/footer.html users/groups.py
 msgid "Language"
@@ -1409,7 +1409,7 @@ msgstr "Неотправленные"
 
 #: templates/nav/admin_nav.html
 msgid "Feedback Questions"
-msgstr ""
+msgstr "Вопросы обратной связи"
 
 #: templates/nav/admin_nav.html
 msgid "Add Feedback"
@@ -1650,7 +1650,7 @@ msgstr "Изменения пароля"
 #: templates/registration/password_change_form.html
 #, python-format
 msgid "API Token: <samp>%(api_token)s</samp>"
-msgstr ""
+msgstr "API Token: <samp>%(api_token)s</samp>"
 
 #: templates/registration/password_change_form.html
 msgid "The API token will allow you to authorize external applications to access the site as staff."
@@ -1720,7 +1720,7 @@ msgstr "Здравствуйте, %(user)s!"
 #: templates/registration/password_reset_email.html
 #, python-format
 msgid "Your username is: %(user)s"
-msgstr ""
+msgstr "Ваше имя пользователя: %(user)s"
 
 #: templates/registration/password_reset_email.html
 #, python-format
@@ -1777,7 +1777,7 @@ msgstr "Личная информация"
 
 #: users/admin.py
 msgid "Permissions"
-msgstr ""
+msgstr "Разрешения"
 
 #: users/admin.py
 msgid "Important dates"
@@ -1871,35 +1871,35 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view adjudicator-team conflicts"
-msgstr ""
+msgstr "показать конфликты между командами и судьями"
 
 #: users/permissions.py
 msgid "edit adjudicator-team conflicts"
-msgstr ""
+msgstr "изменить конфликты между командами и судьями"
 
 #: users/permissions.py
 msgid "view adjudicator-adjudicator conflicts"
-msgstr ""
+msgstr "показать конфликты между судьями"
 
 #: users/permissions.py
 msgid "edit adjudicator-adjudicator conflicts"
-msgstr ""
+msgstr "изменить конфликты между судьями"
 
 #: users/permissions.py
 msgid "view adjudicator-institution conflicts"
-msgstr ""
+msgstr "показать конфликты между судьями и клубами"
 
 #: users/permissions.py
 msgid "edit adjudicator-institution conflicts"
-msgstr ""
+msgstr "изменить конфликты между судьями и клубами"
 
 #: users/permissions.py
 msgid "view team-institution conflicts"
-msgstr ""
+msgstr "показать конфликты между командами и клубами"
 
 #: users/permissions.py
 msgid "edit team-institution conflicts"
-msgstr ""
+msgstr "изменить конфликты между командами и клубами"
 
 #: users/permissions.py
 msgid "view action log entries"
@@ -1907,15 +1907,15 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view teams"
-msgstr ""
+msgstr "показать команды"
 
 #: users/permissions.py
 msgid "add teams"
-msgstr ""
+msgstr "добавить команды"
 
 #: users/permissions.py
 msgid "delete speakers"
-msgstr ""
+msgstr "удалить спикеров"
 
 #: users/permissions.py
 msgid "view decoded team names"
@@ -1927,7 +1927,7 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view adjudicators"
-msgstr "посмотреть судей"
+msgstr "показать судей"
 
 #: users/permissions.py
 msgid "add adjudicators"
@@ -1935,23 +1935,23 @@ msgstr "добавить судей"
 
 #: users/permissions.py
 msgid "view rooms"
-msgstr ""
+msgstr "показать румы"
 
 #: users/permissions.py
 msgid "add rooms"
-msgstr ""
+msgstr "добавить румы"
 
 #: users/permissions.py
 msgid "view institutions"
-msgstr ""
+msgstr "показать клубы"
 
 #: users/permissions.py
 msgid "add institutions"
-msgstr ""
+msgstr "добавить клубы"
 
 #: users/permissions.py
 msgid "view participants"
-msgstr ""
+msgstr "показать участников"
 
 #: users/permissions.py
 msgid "view participants' gender information"
@@ -2171,7 +2171,7 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view feedback"
-msgstr ""
+msgstr "посмотреть обратную связь"
 
 #: users/permissions.py
 msgid "toggle ignore feedback"
@@ -2187,7 +2187,7 @@ msgstr ""
 
 #: users/permissions.py
 msgid "add feedback"
-msgstr ""
+msgstr "добавить обратную связь"
 
 #: users/permissions.py
 msgid "edit adjudicator tester status"
@@ -2207,27 +2207,27 @@ msgstr ""
 
 #: users/permissions.py
 msgid "edit break eligibility"
-msgstr ""
+msgstr "изменить доступность для брейка"
 
 #: users/permissions.py
 msgid "view break eligibility"
-msgstr ""
+msgstr "показать доступность для брейка"
 
 #: users/permissions.py
 msgid "edit break categories"
-msgstr ""
+msgstr "изменить категории брейка"
 
 #: users/permissions.py
 msgid "view break categories"
-msgstr ""
+msgstr "показать категории брейка"
 
 #: users/permissions.py
 msgid "view speaker categories"
-msgstr ""
+msgstr "показать категории спикеров"
 
 #: users/permissions.py
 msgid "edit speaker categories"
-msgstr ""
+msgstr "изменить категории спикеров"
 
 #: users/permissions.py
 msgid "view speaker eligibility"
@@ -2279,11 +2279,11 @@ msgstr ""
 
 #: users/permissions.py
 msgid "delete rounds"
-msgstr ""
+msgstr "удалить раунды"
 
 #: users/permissions.py
 msgid "create rounds"
-msgstr ""
+msgstr "создать раунды"
 
 #: users/permissions.py
 msgid "confirm rounds"
@@ -2399,12 +2399,12 @@ msgstr "Создать учетную запись"
 
 #: users/views.py
 msgid "Whoops! It looks like someone's already created the first user account. Please log in."
-msgstr ""
+msgstr "Упс! Похоже, кто-то уже создал первую учетную запись. Пожалуйста, войдите в систему."
 
 #: users/views.py
 #, python-format
 msgid "Welcome! You've created an account for %s."
-msgstr ""
+msgstr "Добро пожаловать! Вы создали учетную запись для %s."
 
 #: users/views.py
 msgid "Invite Users"
