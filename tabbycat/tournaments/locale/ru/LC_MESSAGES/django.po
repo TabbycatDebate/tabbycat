@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 20:35\n"
+"PO-Revision-Date: 2026-12-08 12:29\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -569,7 +569,7 @@ msgstr ""
 #: tournaments/templates/create_tournament.html
 msgctxt "button"
 msgid "Continue"
-msgstr ""
+msgstr "Продолжить"
 
 #: tournaments/templates/create_tournament.html
 msgid "Create tournament"
