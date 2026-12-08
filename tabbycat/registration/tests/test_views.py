@@ -3,6 +3,26 @@ from registration.views import BaseCreateTeamFormView
 from utils.tests import BaseMinimalTournamentTestCase
 
 
+class TestNumericalReference(BaseMinimalTournamentTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.team = Team(tournament=self.tournament, institution=Institution.objects.first())
+
+    def test_first_numerical_reference_starts_at_one(self):
+        reference = BaseCreateTeamFormView._numerical_reference(self.team, [])
+
+        self.assertEqual(reference, '1')
+
+    def test_numerical_reference_increments_highest_number(self):
+        for reference in ('2', '10'):
+            Team.objects.create(tournament=self.tournament, institution=self.team.institution, reference=reference)
+
+        reference = BaseCreateTeamFormView._numerical_reference(self.team, [])
+
+        self.assertEqual(reference, '11')
+
+
 class TestInitialsReference(BaseMinimalTournamentTestCase):
 
     def setUp(self):
