@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:36\n"
+"PO-Revision-Date: 2026-12-08 10:44\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -304,7 +304,7 @@ msgstr ""
 
 #: registration/forms.py
 msgid "Full name for tab"
-msgstr ""
+msgstr "Полное название для тэба"
 
 #: registration/forms.py
 #: registration/templates/registration/institution_edit.html
@@ -367,23 +367,23 @@ msgstr "id объекта"
 
 #: registration/models.py
 msgid "question"
-msgstr ""
+msgstr "вопрос"
 
 #: registration/models.py
 msgid "answer"
-msgstr ""
+msgstr "ответ"
 
 #: registration/models.py
 msgid "answers"
-msgstr ""
+msgstr "ответы"
 
 #: registration/models.py
 msgid "checkbox"
-msgstr ""
+msgstr "флажок"
 
 #: registration/models.py
 msgid "yes/no (dropdown)"
-msgstr ""
+msgstr "да/нет (выпадающий список)"
 
 #: registration/models.py
 msgid "integer (textbox)"
@@ -415,7 +415,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "date + time"
-msgstr ""
+msgstr "дата + время"
 
 #: registration/models.py
 msgid "for content type"
@@ -515,7 +515,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "Pending"
-msgstr ""
+msgstr "Ожидание"
 
 #: registration/models.py
 msgid "Approved"
@@ -581,7 +581,7 @@ msgstr "Отменить и вернуться на главную страни�
 
 #: registration/templates/answer_tables/adjudicators.html
 msgid "Questions"
-msgstr ""
+msgstr "Вопросы"
 
 #: registration/templates/answer_tables/institutions.html
 msgid "Email Coaches"
@@ -648,7 +648,7 @@ msgstr ""
 
 #: registration/templates/answer_tables/institutions.html
 msgid "Save allocations"
-msgstr ""
+msgstr "Сохранить распределение"
 
 #: registration/templates/answer_tables/teams.html registration/views.py
 #: templates/nav/admin_nav.html
@@ -687,7 +687,7 @@ msgstr ""
 
 #: registration/templates/coach_private_url.html registration/views.py
 msgid "Register Team"
-msgstr ""
+msgstr "Зарегистрировать команду"
 
 #: registration/templates/coach_private_url.html
 msgid "or distribute this link to allow members to register their teams:"
@@ -723,7 +723,7 @@ msgstr ""
 
 #: registration/templates/email_institution_coaches.html
 msgid "tournament name"
-msgstr ""
+msgstr "название турнира"
 
 #: registration/templates/email_institution_coaches.html
 msgid "Arithmetic (for pricing, etc.)"
@@ -748,12 +748,12 @@ msgstr ""
 
 #: registration/templates/questions_edit.html
 msgid "Save Questions"
-msgstr ""
+msgstr "Сохранить вопросы"
 
 #: registration/templates/registration/institution_edit.html
 #: registration/templates/registration/institution_view_response.html
 msgid "Primary contact"
-msgstr ""
+msgstr "Основной контакт"
 
 #: registration/templates/registration/institution_edit.html
 msgctxt "button"
@@ -802,7 +802,7 @@ msgstr ""
 #: registration/templates/wizard_registration_form.html
 msgctxt "button"
 msgid "Register"
-msgstr ""
+msgstr "Зарегистрировать"
 
 #: registration/utils.py
 msgid "Confirm"
@@ -904,11 +904,11 @@ msgstr "Код"
 
 #: registration/views.py
 msgid "Coach"
-msgstr ""
+msgstr "Тренер"
 
 #: registration/views.py
 msgid "Email"
-msgstr ""
+msgstr "Email"
 
 #: registration/views.py
 msgid "Teams Requested"
@@ -1044,27 +1044,27 @@ msgstr "Арабский"
 
 #: settings/core.py
 msgid "Asturian"
-msgstr ""
+msgstr "Астурийский"
 
 #: settings/core.py
 msgid "Bengali"
-msgstr ""
+msgstr "Бенгальский"
 
 #: settings/core.py
 msgid "Bulgarian"
-msgstr ""
+msgstr "Болгарский"
 
 #: settings/core.py
 msgid "Catalan"
-msgstr ""
+msgstr "Каталонский"
 
 #: settings/core.py
 msgid "Czech"
-msgstr ""
+msgstr "Чешский"
 
 #: settings/core.py
 msgid "German"
-msgstr ""
+msgstr "Немецкий"
 
 #: settings/core.py
 msgid "English"
@@ -1080,19 +1080,19 @@ msgstr "Французский"
 
 #: settings/core.py
 msgid "Hebrew"
-msgstr ""
+msgstr "Иврит"
 
 #: settings/core.py
 msgid "Hindi"
-msgstr ""
+msgstr "Хинди"
 
 #: settings/core.py
 msgid "Indonesian"
-msgstr ""
+msgstr "Индонезийский"
 
 #: settings/core.py
 msgid "Italian"
-msgstr ""
+msgstr "Итальянский"
 
 #: settings/core.py
 msgid "Japanese"
@@ -1100,7 +1100,7 @@ msgstr "Японский"
 
 #: settings/core.py
 msgid "Kazakh"
-msgstr ""
+msgstr "Казахский"
 
 #: settings/core.py
 msgid "Malay"
@@ -1112,7 +1112,7 @@ msgstr "Португальский"
 
 #: settings/core.py
 msgid "Romanian"
-msgstr ""
+msgstr "Румынский"
 
 #: settings/core.py
 msgid "Russian"
@@ -1120,19 +1120,19 @@ msgstr "Русский"
 
 #: settings/core.py
 msgid "Turkish"
-msgstr ""
+msgstr "Турецкий"
 
 #: settings/core.py
 msgid "Vietnamese"
-msgstr ""
+msgstr "Вьетнамский"
 
 #: settings/core.py
 msgid "Simplified Chinese"
-msgstr ""
+msgstr "Упрощенный китайский"
 
 #: settings/core.py
 msgid "Translation"
-msgstr ""
+msgstr "Перевод"
 
 #: templates/admin/delete_protected_message.html
 msgid "You need to delete the above objects first."
@@ -1256,7 +1256,7 @@ msgstr "Использование приложения, созданного д
 
 #: templates/footer.html
 msgid "Our Organisation"
-msgstr ""
+msgstr "Наша организация"
 
 #: templates/footer.html
 msgid "Tabbycat is supported by the <a href=\"https://tabbycat-debate.org/\">Tabbycat Debate Association</a>, a non-profit for advancing open debate technology."
@@ -1349,7 +1349,7 @@ msgstr "Личные URL"
 
 #: templates/nav/admin_nav.html templates/nav/public_nav.html
 msgid "Schedule"
-msgstr ""
+msgstr "Расписание"
 
 #: templates/nav/admin_nav.html
 msgid "Emails"
@@ -1361,7 +1361,7 @@ msgstr "Заранее сформированные коллегии"
 
 #: templates/nav/admin_nav.html
 msgid "Export XML"
-msgstr ""
+msgstr "Экспорт XML"
 
 #: templates/nav/admin_nav.html templates/nav/public_nav.html
 msgid "Sides"
@@ -1369,7 +1369,7 @@ msgstr "Стороны"
 
 #: templates/nav/admin_nav.html users/groups.py
 msgid "Registration"
-msgstr ""
+msgstr "Регистрация"
 
 #: templates/nav/admin_nav.html templates/nav/assistant_nav.html
 msgid "People's Status"
@@ -1464,15 +1464,15 @@ msgstr ""
 
 #: templates/nav/admin_nav.html
 msgid "Adjudicators'"
-msgstr ""
+msgstr "Судьи"
 
 #: templates/nav/admin_nav.html
 msgid "Edit Categories"
-msgstr ""
+msgstr "Изменить категории"
 
 #: templates/nav/admin_nav.html
 msgid "Edit Eligibility"
-msgstr ""
+msgstr "Изменить доступность"
 
 #: templates/nav/admin_nav.html templates/nav/top_nav_base.html
 msgid "Log Out"
@@ -1773,7 +1773,7 @@ msgstr "Пользователи со статусом персонала мог
 
 #: users/admin.py
 msgid "Personal info"
-msgstr ""
+msgstr "Личная информация"
 
 #: users/admin.py
 msgid "Permissions"
@@ -1815,7 +1815,7 @@ msgstr ""
 
 #: users/groups.py
 msgid "Equity"
-msgstr ""
+msgstr "Эквити"
 
 #: users/groups.py
 msgid "Adjudication Core"
@@ -1927,11 +1927,11 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view adjudicators"
-msgstr ""
+msgstr "посмотреть судей"
 
 #: users/permissions.py
 msgid "add adjudicators"
-msgstr ""
+msgstr "добавить судей"
 
 #: users/permissions.py
 msgid "view rooms"
@@ -2303,7 +2303,7 @@ msgstr ""
 
 #: users/permissions.py
 msgid "export DebateXML"
-msgstr ""
+msgstr "экспорт DebateXML"
 
 #: users/permissions.py
 msgid "view settings"
@@ -2311,7 +2311,7 @@ msgstr ""
 
 #: users/permissions.py
 msgid "edit settings"
-msgstr ""
+msgstr "изменить настройки"
 
 #: users/permissions.py
 msgid "edit general questions"
@@ -2351,7 +2351,7 @@ msgstr ""
 
 #: users/templates/account_invitation_email.html
 msgid "Hello!"
-msgstr ""
+msgstr "Привет!"
 
 #: users/templates/account_invitation_email.html
 #, python-format
@@ -2391,7 +2391,7 @@ msgstr ""
 #: users/templates/signup.html
 msgctxt "page title"
 msgid "Create a new Account"
-msgstr ""
+msgstr "Создать новый аккаунт"
 
 #: users/templates/signup.html
 msgid "Create Account"
