@@ -5,21 +5,29 @@ Change Log
 2.12.2
 ------
 
-*Release date: TBD*
+*Release date: 8 December 2026*
 
 - Fix how wins are stored for scored BP elimination ballots and repair previously saved results.
 - Fix draw generation with preallocated sides, improve errors for incompatible draw options, and validate and save draw-type overrides submitted through the API.
-- Fix draw release push notification links and continue notifying other recipients when a notification fails.
+- Fix draw release push notification links and keep the draw release working if sending notifications fails.
 - Keep public draws visible after tab release and respect break visibility settings on public check-in pages.
-- Protect participant names and private fields in public records and API responses. Enforce tournament boundaries for API access, speaker category standings, and eligibility edits. (`#3019 <https://github.com/TabbycatDebate/tabbycat/pull/3019>`_)
-- Fix API handling of shared adjudicator links, optional category lists, pairing flags, unexpected debate sides, and empty private URL keys. (`#2998 <https://github.com/TabbycatDebate/tabbycat/pull/2998>`_)
+- Protect participant names in public records and API responses.
+- Hide private fields in nested public API responses, including draw flags and coach details. Thank you to Asish Kumar! (`#3019 <https://github.com/TabbycatDebate/tabbycat/pull/3019>`_)
+- Enforce tournament boundaries for API access, speaker category standings, and eligibility edits.
+- Fix API handling of shared adjudicator links, optional category lists, unexpected debate sides, and empty private URL keys.
+- Allow authorized API clients to save debate and debate-team flags through the pairing API. Thank you to Ayodele Ayokunle David! (`#2998 <https://github.com/TabbycatDebate/tabbycat/pull/2998>`_)
 - Make availability updates through the API idempotent and validate team reference and institution conflicts. Improve validation for standings requests and user assignments.
-- Fix institution registration when no coach is assigned and restore category checkboxes. Handle conflicting usernames when inviting users. (`#3021 <https://github.com/TabbycatDebate/tabbycat/pull/3021>`_)
-- Fix saving breaking and testing adjudicator checkboxes, keep checkboxes attached to their rows after sorting, and save rapid changes in order. (`#3033 <https://github.com/TabbycatDebate/tabbycat/pull/3033>`_, `#3020 <https://github.com/TabbycatDebate/tabbycat/pull/3020>`_)
-- Rank teams within institutions using the full standings precedence and sort room availability by display name. (`#3010 <https://github.com/TabbycatDebate/tabbycat/pull/3010>`_)
+- Fix institution registration when no coach is assigned and restore category checkboxes.
+- Handle username conflicts when sending or accepting user invitations. Thank you to Asish Kumar! (`#3021 <https://github.com/TabbycatDebate/tabbycat/pull/3021>`_)
+- Fix saving the breaking and testing adjudicator checkboxes on Feedback Overview. Thank you to Chirag! (`#3033 <https://github.com/TabbycatDebate/tabbycat/pull/3033>`_)
+- Keep checkboxes attached to the correct rows after sorting. Thank you to Asish Kumar! (`#3020 <https://github.com/TabbycatDebate/tabbycat/pull/3020>`_)
+- Save rapid checkbox changes in order.
+- Use the full standings precedence when ranking teams within institutions in SQL. Thank you to Asish Kumar! (`#3010 <https://github.com/TabbycatDebate/tabbycat/pull/3010>`_)
+- Sort room availability by display name.
 - Speed up ballot administration, venue constraint filtering, and registration answer loading. Improve feedback progress performance and exclude byes and forfeits from team feedback expectations.
 - Reduce web server overhead and keep personalized responses out of the public page cache.
-- Fix score criterion searches in Django admin and correct the example local cache configuration. (`#3002 <https://github.com/TabbycatDebate/tabbycat/pull/3002>`_)
+- Fix score criterion searches in Django admin.
+- Fix the syntax error in the example local cache configuration. Thank you to Nguyen Hong Tin! (`#3002 <https://github.com/TabbycatDebate/tabbycat/pull/3002>`_)
 
 
 2.12.1
