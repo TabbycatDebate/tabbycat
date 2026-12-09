@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-08 12:29\n"
+"PO-Revision-Date: 2026-12-09 09:39\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -792,7 +792,7 @@ msgstr ""
 #: registration/templates/team_wizard_speakers.html
 #, python-format
 msgid "Speaker #%(number)s"
-msgstr ""
+msgstr "Спикер #%(number)s"
 
 #: registration/templates/wizard_registration_form.html
 msgctxt "button"
@@ -2195,15 +2195,15 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view adjudicator break"
-msgstr ""
+msgstr "показать брейк судей"
 
 #: users/permissions.py
 msgid "edit adjudicator break"
-msgstr ""
+msgstr "изменить брейк судей"
 
 #: users/permissions.py
 msgid "edit feedback questions"
-msgstr ""
+msgstr "изменить вопросы обратной связи"
 
 #: users/permissions.py
 msgid "edit break eligibility"
@@ -2231,11 +2231,11 @@ msgstr "изменить категории спикеров"
 
 #: users/permissions.py
 msgid "view speaker eligibility"
-msgstr ""
+msgstr "показать доступность спикеров для брейка"
 
 #: users/permissions.py
 msgid "edit speaker eligibility"
-msgstr ""
+msgstr "изменить доступность спикеров для брейка"
 
 #: users/permissions.py
 msgid "view break overview"
@@ -2247,19 +2247,19 @@ msgstr ""
 
 #: users/permissions.py
 msgid "generate all breaks"
-msgstr ""
+msgstr "генерировать все брейки"
 
 #: users/permissions.py
 msgid "view private urls"
-msgstr ""
+msgstr "показать личные url"
 
 #: users/permissions.py
 msgid "generate private URLs"
-msgstr ""
+msgstr "создать личные URL"
 
 #: users/permissions.py
 msgid "view checkins"
-msgstr ""
+msgstr "показать регистрации"
 
 #: users/permissions.py
 msgid "edit participant check-in"
