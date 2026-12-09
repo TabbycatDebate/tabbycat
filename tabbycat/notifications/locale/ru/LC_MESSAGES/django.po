@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-09 07:41\n"
+"PO-Revision-Date: 2026-12-09 09:39\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -434,7 +434,7 @@ msgstr[3] "%(email_count)s email адреса поставлены в очере
 
 #: notifications/views.py
 msgid "No emails were queued — likely because no valid recipients were selected."
-msgstr ""
+msgstr "Не было отправлено ни одного письма в очереди — скорее всего, не было выбрано ни одного действительного получателя."
 
 #: notifications/views.py
 msgid "Send Email"
