@@ -78,8 +78,8 @@ venue_constraint_patch_description = (
 )
 participant_patch_description = (
     "Changing an affiliation does not add or remove conflicts. "
-    "Adding and removing the same conflict in one request is rejected. "
-    + venue_constraint_patch_description
+    "Adding and removing the same conflict in one request is rejected. " +
+    venue_constraint_patch_description
 )
 
 
