@@ -472,8 +472,8 @@ class AdminDrawView(RoundMixin, AdministratorMixin, AdminDrawUtilitiesMixin, Vue
         return title % {'round': round.name}
 
     def get_bp_position_balance_table(self):
-        draw = self.get_draw()
-        teams = Team.objects.filter(debateteam__debate__round=self.round)
+        draw = [debate for debate in self.get_draw() if not debate.is_bye]
+        teams = Team.objects.filter(debateteam__debate__in=draw)
         side_histories_before = get_side_history(teams, self.tournament.sides, self.round.prev.seq)
         side_histories_now = get_side_history(teams, self.tournament.sides, self.round.seq)
         metrics = self.tournament.pref('team_standings_precedence')
@@ -643,8 +643,9 @@ class PositionBalanceReportView(RoundMixin, AdministratorMixin, VueTableTemplate
             logger.warning("Tried to access position balance report for a break round")
             return []
 
-        draw = self.round.debate_set_with_prefetches(ordering=('room_rank',), institutions=True)
-        teams = Team.objects.filter(debateteam__debate__round=self.round)
+        draw = [debate for debate in self.round.debate_set_with_prefetches(ordering=('room_rank',),
+            institutions=True) if not debate.is_bye]
+        teams = Team.objects.filter(debateteam__debate__in=draw)
         side_histories_before = get_side_history(teams, self.tournament.sides, self.round.prev.seq)
         side_histories_now = get_side_history(teams, self.tournament.sides, self.round.seq)
         metrics = self.tournament.pref('team_standings_precedence')

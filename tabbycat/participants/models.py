@@ -338,6 +338,10 @@ class Team(models.Model):
             return self.reference
 
     @property
+    def is_swing(self):
+        return self.type == self.TYPE_SWING
+
+    @property
     def region(self):
         return self.institution.region if self.institution else None
 

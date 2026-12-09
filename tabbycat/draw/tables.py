@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy
 
 from participants.utils import get_side_history
 from standings.templatetags.standingsformat import metricformat, rankingformat
+from tournaments.models import Round
 from tournaments.utils import get_side_name
 from utils.tables import TabbycatTableBuilder
 
@@ -244,7 +245,21 @@ class BasePositionBalanceReportTableBuilder(BaseDrawTableBuilder):
         return BPHungarianDrawGenerator.get_pullup_cost(team, bracket_level, self.pullup_penalty)
 
     def get_assignment_cost(self, pos, team, bracket_level):
-        return self.get_position_cost(pos, team) + self.get_pullup_cost(team, bracket_level)
+        pullup_cost = 0 if bracket_level is None else self.get_pullup_cost(team, bracket_level)
+        return self.get_position_cost(pos, team) + pullup_cost
+
+    def swing_room_count(self, debates):
+        if not debates or debates[0].round.draw_type != Round.DrawType.POWERPAIRED:
+            return 0
+        if not self.tournament.pref('bp_swing_teams_in_bottom_brackets'):
+            return 0
+        swing_count = sum(info.team.is_swing for info in self.standings)
+        room_count = (swing_count + 3) // 4
+        if not room_count:
+            return 0
+        # The preference may have been enabled after this draw was generated.
+        swing_debates = [debate for debate in debates if any(dt.team.is_swing for dt in debate.debateteam_set.all())]
+        return room_count if swing_debates == debates[-room_count:] else 0
 
     def add_npullups_column(self, teams):
         if not self.pullup_penalty:
@@ -345,7 +360,9 @@ class PositionBalanceReportSummaryTableBuilder(BasePositionBalanceReportTableBui
         # Sides
         sides_lookup = {dt.team_id: dt.side for debate in draw
                 for dt in debate.debateteam_set.all()}
-        bracket_levels = {dt.team_id: debate.bracket for debate in draw
+        swing_room_start = len(draw) - self.swing_room_count(draw)
+        bracket_levels = {dt.team_id: debate.bracket if i < swing_room_start else None
+                for i, debate in enumerate(draw)
                 for dt in debate.debateteam_set.all()}
         sides = [sides_lookup[team.id] for team in teams]
         poses = [self.tournament.sides.index(side) for side in sides]  # used later
@@ -399,6 +416,7 @@ class PositionBalanceReportDrawTableBuilder(BasePositionBalanceReportTableBuilde
         self.side_histories_before = side_histories_before
         self.side_histories_now = side_histories_now
         self.standings = standings
+        self.swing_rooms = self.swing_room_count(debates)
 
         self.add_permitted_points_column()
 
@@ -419,12 +437,19 @@ class PositionBalanceReportDrawTableBuilder(BasePositionBalanceReportTableBuilde
 
         pref = self.tournament.pref('bp_pullup_distribution')
         define_rooms_func = getattr(BPHungarianDrawGenerator, BPHungarianDrawGenerator.DEFINE_ROOM_FUNCTIONS[pref])
-        rooms = define_rooms_func(points)
-        data = [sorted(allowed, reverse=True) for level, allowed in rooms]
+        if self.swing_rooms:
+            regular_points = [next(info.itermetrics(), 0) or 0 for info in self.standings if not info.team.is_swing]
+            rooms, _swing_rooms = BPHungarianDrawGenerator.define_rooms_with_swings(
+                regular_points, len(points) - len(regular_points), define_rooms_func)
+        else:
+            rooms = define_rooms_func(points)
         cells = []
-        for datum in data:
-            strs = [metricformat(x) for x in datum]
-            strs[0] = "<strong>%s</strong>" % strs[0]
+        for index, (_, allowed) in enumerate(rooms):
+            strs = [metricformat(x) for x in sorted(allowed, reverse=True)]
+            if index >= len(rooms) - self.swing_rooms:
+                strs.insert(0, _("Swing teams"))
+            else:
+                strs[0] = "<strong>%s</strong>" % strs[0]
             cells.append(", ".join(strs))
         header = {
             'key': "room",
@@ -472,7 +497,8 @@ class PositionBalanceReportDrawTableBuilder(BasePositionBalanceReportTableBuilde
                 if self.pullup_penalty else _("position cost"))
         header = self._prepend_side_header(side, cost_tooltip, _("Cost"), text_only=True)
         pos = self.tournament.sides.index(side)
-        bracket_levels = [debate.bracket for debate in self.debates]
+        swing_room_start = len(self.debates) - self.swing_rooms
+        bracket_levels = [debate.bracket if i < swing_room_start else None for i, debate in enumerate(self.debates)]
         cells = [metricformat(self.get_assignment_cost(pos, team, bracket_levels[i]))
                 for i, team in enumerate(teams)]
         self.add_column(header, cells)

@@ -366,6 +366,17 @@ class DrawBracketPenalty(IntegerPreference):
 
 
 @tournament_preferences_registry.register
+class BPSwingTeamsInBottomBrackets(BooleanPreference):
+    help_text = _("In BP power-paired draws, reserve the lowest rooms for teams marked Swing "
+        "regardless of their points. Fill any spare places with the lowest-scoring other teams. "
+        "Swing teams cannot be pulled up.")
+    verbose_name = _("Draw swing teams in lower brackets only")
+    section = draw_rules
+    name = 'bp_swing_teams_in_bottom_brackets'
+    default = False
+
+
+@tournament_preferences_registry.register
 class BPPullupDistribution(ChoicePreference):
     help_text = _("In BP, how pullups are distributed. Only \"Anywhere\" is WUDC-compliant.")
     verbose_name = _("BP pullup distribution")
