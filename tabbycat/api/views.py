@@ -517,7 +517,7 @@ class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     update=extend_schema(summary="Update institution", parameters=[id_parameter]),
     partial_update=extend_schema(
         summary="Patch institution", parameters=[id_parameter],
-        description=venue_constraint_patch_description + " Category URLs may reference any tournament.",
+        description="Remove venue constraints using venue category URLs from any tournament.",
     ),
     destroy=extend_schema(summary="Delete institution", parameters=[id_parameter]),
 )

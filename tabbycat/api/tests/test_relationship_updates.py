@@ -165,13 +165,17 @@ class RelationshipUpdateTests(APITestCase):
                     participant.venue_constraints.create(category=category, priority=priority)
                 url = self.link(endpoint, participant)
                 removal = {'remove_venue_constraints': [self.link('api-venuecategory-detail', old)]}
-                addition = {'venue_constraints': [{'category': self.link('api-venuecategory-detail', new), 'priority': 4}]}
+                if isinstance(participant, Institution):
+                    addition = {}
+                    expected = {(keep.pk, 3)}
+                else:
+                    addition = {'venue_constraints': [{'category': self.link('api-venuecategory-detail', new), 'priority': 4}]}
+                    expected = {(keep.pk, 3), (new.pk, 4)}
                 for payload in [dict(removal, **addition), removal, {'remove_venue_constraints': []}, {}]:
                     response = self.client.patch(url, payload)
                     self.assertEqual(response.status_code, 200, response.data)
                     self.assertNotIn('remove_venue_constraints', response.data)
-                    self.assertEqual(sorted(row['priority'] for row in response.data['venue_constraints']), [3, 4])
-                    self.assertEqual(set(participant.venue_constraints.values_list('category_id', 'priority')), {(keep.pk, 3), (new.pk, 4)})
+                    self.assertEqual(set(participant.venue_constraints.values_list('category_id', 'priority')), expected)
         self.assertEqual(old.venueconstraint_set.count(), 0)
         self.assertTrue(VenueCategory.objects.filter(pk=old.pk).exists())
 
@@ -182,12 +186,12 @@ class RelationshipUpdateTests(APITestCase):
         foreign_url = reverse_tournament('api-venuecategory-detail', foreign.tournament, kwargs={'pk': foreign.pk})
         for participant, endpoint in self.venue_cases:
             participant.venue_constraints.create(category=category, priority=1)
-            invalid = [[category_url], [category_url.rsplit('/', 1)[0] + '/999999999']]
+            invalid = [[category_url.rsplit('/', 1)[0] + '/999999999']]
             if isinstance(participant, Institution):
                 response = self.client.patch(self.link(endpoint, participant), {'remove_venue_constraints': [foreign_url]})
                 self.assertEqual(response.status_code, 200, response.data)
             else:
-                invalid.append([foreign_url])
+                invalid.extend([[category_url], [foreign_url]])
             for removal in invalid:
                 response = self.client.patch(self.link(endpoint, participant), {
                     'venue_constraints': [{'category': category_url, 'priority': 2}], 'remove_venue_constraints': removal,

@@ -730,10 +730,11 @@ class ConflictSerializerMixin:
 class VenueConstraintSerializerMixin:
     def get_fields(self):
         fields = super().get_fields()
-        if not fields['venue_constraints'].read_only:
+        constraints = fields.get('venue_constraints')
+        if constraints is None or not constraints.read_only:
             # Reuse category URL validation; removing a constraint doesn't require its priority.
             fields['remove_venue_constraints'] = serializers.ManyRelatedField(
-                child_relation=deepcopy(fields['venue_constraints'].child.get_fields()['category']),
+                child_relation=VenueConstraintSerializer().get_fields()['category'],
                 required=False, write_only=True,
                 help_text='Remove constraints for these venue categories, regardless of priority. Missing constraints are ignored.',
             )
@@ -1051,24 +1052,13 @@ class TeamSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, se
 class InstitutionSerializer(VenueConstraintSerializerMixin, serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(view_name='api-global-institution-detail')
     region = fields.CreatableSlugRelatedField(slug_field='name', queryset=Region.objects, required=False, allow_null=True)
-    venue_constraints = VenueConstraintSerializer(many=True, required=False)
 
     class Meta:
         model = Institution
         fields = '__all__'
 
-    def create(self, validated_data):
-        venue_constraints = validated_data.pop('venue_constraints', [])
-
-        institution = super().create(validated_data)
-
-        save_related(VenueConstraintSerializer, venue_constraints, self.context, {'subject': institution})
-
-        return institution
-
     @transaction.atomic
     def update(self, instance, validated_data):
-        save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         return super().update(instance, validated_data)
 
 
