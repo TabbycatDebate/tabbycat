@@ -67,6 +67,10 @@ Options are set in the **Configuration** page as described in :ref:`starting a t
       - Choose from teams with the lowest draw strength by speaks so far
       - Choose from teams with the lowest draw strength by wins so far
 
+  * - :ref:`Pullup lower bracket percentage <draw-pullup-percentage>`
+    - Which share of the bracket below can be pulled up
+    - - A whole number from 0 to 100 (default 100). At least 2 teams are always eligible.
+
 .. caution:: The valid options for intermediate brackets change depending on whether sides are pre-allocated, but these are **not** checked for validity. If you choose an invalid combination, Tabbycat will just crash. This won't corrupt the database, but it might be momentarily annoying.
 
 The big picture
@@ -107,7 +111,7 @@ When sides are not pre-allocated
 
 - **Pull-up methods:** Take a team from the next bracket down, and add them to the odd bracket to form an even bracket. You can choose to pull up the top team from the next bracket, or the bottom team, or the middle team, or a randomly chosen team. (If you pull up the middle team, and the bracket has an even number of teams, then it will choose randomly from the two middle teams.)
 
-- **Intermediate brackets:** Take the bottom team from the odd bracket and match them against the top team from the next bracket. An intermediate bracket always has two teams.
+- **Intermediate brackets:** Take the bottom team from the odd bracket and match them against the top team from the next bracket. An intermediate bracket always has two teams. If a :ref:`pullup restriction <draw-pullup-restriction>` or :ref:`pullup lower bracket percentage <draw-pullup-percentage>` is set, the team from the next bracket is instead the highest-ranked eligible team.
 
   If you're using conflict avoidance and intermediate brackets, you will probably want to use **Intermediate with bubble-up-bubble-down** instead. This uses the "bubble-up-bubble-down" rule to swap teams out of an intermediate bracket if there is a history or institution conflict. This is defined in the Australs constitution and is analogous to the "one-up-one-down" rule.
 
@@ -217,7 +221,17 @@ You can restrict which teams can be pulled up by configuring the draw generator 
 
   If you choose speaks, it's unlikely that two teams will have the same draw strength by speaks, so most of the time this will just choose the team in the lower bracket that's had the easiest draw so far (as measured by their opponents' speaker scores).
 
-Pullup restrictions only apply when the :ref:`odd bracket resolution method <draw-odd-bracket>` is a pullup method. They have no effect on intermediate brackets.
+Pullup restrictions apply when the :ref:`odd bracket resolution method <draw-odd-bracket>` is a pullup method or **Intermediate** / **Intermediate with bubble-up-bubble-down**. They have no effect on BP, on pre-allocated sides, or on minimum cost matching including pullups.
+
+.. _draw-pullup-percentage:
+
+Pullup lower bracket percentage
+-------------------------------
+This limits pullups to the highest-ranked teams in the bracket below. Only teams ranked within this percentage of that bracket (rounded down) can be pulled up, but at least 2 teams are always eligible. For example, at 25%, a bracket of 12 teams has 3 eligible teams, and a bracket of 7 teams has 2.
+
+The percentage is applied first, and any :ref:`pullup restriction <draw-pullup-restriction>` then chooses among the eligible teams. It applies to the same odd bracket methods as pullup restrictions.
+
+The default of 100 makes every team in the bracket below eligible, which is the same as not using this setting. Leave it at 100 unless your tournament's rules require otherwise. In case it is required that only the larger of the top 2 teams or the top 25% to be pulled up, choosing the team pulled up the fewest times so far. To follow this, set this to 25 and the pullup restriction to **choose from teams who have been pulled up the fewest times so far**.
 
 What do I do if the draw looks wrong?
 =====================================
