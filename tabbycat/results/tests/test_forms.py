@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from adjallocation.models import DebateAdjudicator
 from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
-from participants.models import Adjudicator, Team
+from participants.models import Adjudicator, Speaker, Team
 from results.forms import PerAdjudicatorBallotSetForm, SingleBallotSetForm
 from results.models import BallotSubmission, ScoreCriterion
 from tournaments.models import Round, Tournament
@@ -97,6 +97,19 @@ class PerAdjudicatorBallotSetFormTests(TestCase):
 
         with self.assertRaises(forms.ValidationError):
             form.fields[field_name].clean(0)
+
+    def test_repeated_speaker_selectors_render_without_queries(self):
+        speaker = Speaker.objects.create(team=self.debate.get_team(DebateSide.AFF), name='Affirmative speaker')
+        opponent = Speaker.objects.create(team=self.debate.get_team(DebateSide.NEG), name='Negative speaker')
+        form = PerAdjudicatorBallotSetForm(self.ballotsub, tabroom=True)
+        field_name = form._fieldname_speaker(DebateSide.AFF, 1)
+
+        with self.assertNumQueries(0):
+            for _ in range(3):
+                self.assertIn(speaker.name, str(form[field_name]))
+        self.assertEqual(form.fields[field_name].clean(str(speaker.pk)), speaker)
+        with self.assertRaises(forms.ValidationError):
+            form.fields[field_name].clean(str(opponent.pk))
 
 
 class Criteria(list):

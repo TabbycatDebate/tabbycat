@@ -2,6 +2,7 @@ from unittest.mock import Mock
 
 from django.test import TestCase
 
+from adjallocation.models import DebateAdjudicator
 from draw.consumers import DebateEditConsumer
 from draw.models import Debate, DebateTeam
 from participants.models import Adjudicator, Team
@@ -37,12 +38,11 @@ class DebateEditConsumerTournamentScopeTests(TestCase):
         self.assertEqual(debates, [self.debate])
 
     def test_foreign_adjudicator_does_not_change_allocation(self):
+        chair = Adjudicator.objects.create(tournament=self.tournament, name="Chair")
+        assignment = self.debate.debateadjudicator_set.create(adjudicator=chair, type=DebateAdjudicator.TYPE_CHAIR)
         foreign_adjudicator = Adjudicator.objects.create(
             tournament=self.other_tournament, name="Foreign Adjudicator",
         )
-        self.consumer.delete_adjudicators = Mock()
-        self.consumer.create_adjudicators = Mock()
-        self.consumer.adjudicators_serializer = Mock()
 
         self.consumer.receive_adjudicators({
             'adjudicators': [{
@@ -51,8 +51,29 @@ class DebateEditConsumerTournamentScopeTests(TestCase):
             }],
         })
 
-        self.consumer.delete_adjudicators.assert_not_called()
-        self.consumer.create_adjudicators.assert_not_called()
+        self.assertEqual(list(self.debate.debateadjudicator_set.all()), [assignment])
+
+    def test_save_panel_preserves_retained_assignment_and_broadcasts_new_roles(self):
+        chair = Adjudicator.objects.create(tournament=self.tournament, name="Chair")
+        panellist = Adjudicator.objects.create(tournament=self.tournament, name="Panellist")
+        replacement = Adjudicator.objects.create(tournament=self.tournament, name="Replacement")
+        retained = self.debate.debateadjudicator_set.create(
+            adjudicator=chair, type=DebateAdjudicator.TYPE_CHAIR, timing_confirmed=True,
+        )
+        self.debate.debateadjudicator_set.create(adjudicator=panellist, type=DebateAdjudicator.TYPE_PANEL)
+
+        self.consumer.receive_adjudicators({'adjudicators': [{
+            'id': self.debate.id,
+            'adjudicators': {'C': [replacement.pk], 'P': [chair.pk]},
+        }]})
+
+        retained.refresh_from_db()
+        self.assertEqual(retained.type, DebateAdjudicator.TYPE_PANEL)
+        self.assertTrue(retained.timing_confirmed)
+        self.assertFalse(self.debate.debateadjudicator_set.filter(adjudicator=panellist).exists())
+        serialized = self.consumer.return_attributes.call_args.args[1]
+        with self.assertNumQueries(0):
+            self.assertEqual(serialized.data[0]['adjudicators'], {'C': [replacement.pk], 'P': [chair.pk], 'T': []})
 
     def test_foreign_team_does_not_change_debate(self):
         foreign_team = Team.objects.create(
