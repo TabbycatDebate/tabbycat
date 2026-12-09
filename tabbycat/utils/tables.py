@@ -611,6 +611,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
     def add_debate_adjudicators_column(self, debates, title="Adjudicators",
             show_splits=False, highlight_adj=None, for_admin=False):
         da_data = []
+        unredact = self.admin and has_permission(self.user, Permission.VIEW_ANONYMOUS, self.tournament)
 
         def construct_text(adjs_data):
             adjs_list = []
@@ -646,7 +647,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
 
                 descriptors = " (%s)" % (", ".join(descriptors)) if descriptors else ""
 
-                if self._show_record_links:
+                if self._show_record_links and not (a['adj'].anonymous and not unredact):
                     popover_data.append(self._adjudicator_record_link(a['adj'], suffix=descriptors))
                 else:
                     popover_data.append({'text': text + "" + descriptors})
