@@ -95,6 +95,7 @@ def populate_results(ballotsubs, tournament=None):
 
     results_by_debate_id = {}
     results_by_ballotsub_id = {}
+    rounds_by_id = {}
 
     debateteams = DebateTeam.objects.filter(
         debate__ballotsubmission__in=ballotsubs,
@@ -105,6 +106,13 @@ def populate_results(ballotsubs, tournament=None):
 
     # Create the DebateResults
     for ballotsub in ballotsubs:
+        # Joined ballots have separate Round instances. Share the instance so
+        # cached properties such as is_last are evaluated once per round.
+        debate = ballotsub.debate
+        if debate.round_id not in rounds_by_id:
+            rounds_by_id[debate.round_id] = debate.round
+        debate.round = rounds_by_id[debate.round_id]
+
         if ballotsub.debate_id in bye_debate_ids:
             sides = [DebateSide.BYE]
         else:
