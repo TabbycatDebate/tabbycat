@@ -2,6 +2,7 @@ from importlib import import_module
 
 from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from breakqual.models import BreakCategory
 from draw.generator.bpelimination import AfterPartialBPEliminationDrawGenerator, SubsequentBPEliminationDrawGenerator
@@ -10,6 +11,7 @@ from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
 from participants.models import Institution, Speaker, Team
 from results.models import BallotSubmission, TeamScore
+from results.views import AdminResultsEntryForRoundView
 from tournaments.models import Round, Tournament
 
 
@@ -70,6 +72,27 @@ class TestBPScoredElimination(TestCase):
             DebateSide.OG: False, DebateSide.OO: False,
             DebateSide.CG: True, DebateSide.CO: True,
         })
+
+    def test_admin_results_check_for_later_round_once_per_round(self):
+        self.tournament.preferences['debate_rules__speakers_in_ballots'] = 'prelim'
+        for index in range(3):
+            debate = Debate.objects.create(round=self.semifinal, room_rank=index + 1)
+            for side, team in zip(self.sides, self.teams[4 * index:4 * (index + 1)]):
+                DebateTeam.objects.create(debate=debate, team=team, side=side)
+            BallotSubmission.objects.create(
+                debate=debate, confirmed=True, submitter_type=BallotSubmission.Submitter.TABROOM,
+            )
+
+            view = AdminResultsEntryForRoundView()
+            view.round = Round.objects.get(pk=self.semifinal.pk)
+            with CaptureQueriesContext(connection) as queries:
+                results = [debate.confirmed_ballot.result for debate in view._get_draw()]
+
+            self.assertEqual([result.scoresheet.number_winners for result in results], [2] * (index + 1))
+            later_round_checks = [
+                query for query in queries if '"tournaments_round"."seq" >' in query['sql']
+            ]
+            self.assertEqual(len(later_round_checks), 1)
 
     def test_resaving_repairs_existing_win_values(self):
         ballot = self.make_ballot(self.teams[:4])
