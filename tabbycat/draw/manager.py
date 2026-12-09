@@ -45,12 +45,12 @@ OPTIONS_TO_CONFIG_MAPPING = {
     "exponent"              : "draw_rules__bp_position_cost_exponent",
     "max_times_on_one_side" : "draw_rules__max_times_per_side",
     "pullup_penalty"        : "draw_rules__draw_pullup_penalty",
+    "bracket_penalty"       : "draw_rules__draw_bracket_penalty",
 }
 
 
-def DrawManager(round: Round, active_only: bool = True, draw_type: Round.DrawType | str | None = None):  # noqa: N802 (factory function)
+def DrawManager(round: Round, active_only: bool = True):  # noqa: N802 (factory function)
     teams_in_debate = round.tournament.pref('teams_in_debate')
-    draw_type = draw_type or round.draw_type
     try:
         if teams_in_debate in [2, 4]:
             klass = DRAW_MANAGER_CLASSES[(teams_in_debate, round.draw_type)]
@@ -243,13 +243,21 @@ class ManualDrawManager(BaseDrawManager):
 class PowerPairedDrawManager(BaseDrawManager):
     generator_type = "power_paired"
 
+    def create(self, options: dict | None = None) -> list[Debate]:
+        if 'elim_progress' in self.round.tournament.pref('team_standings_precedence'):
+            raise DrawUserError(_(
+                "Power-paired draws can't be generated when elimination round progression is included "
+                "in the team standings precedence. Remove it before generating this draw.",
+            ))
+        return super().create(options)
+
     def get_relevant_options(self):
         options = super().get_relevant_options()
         if self.teams_in_debate == 2:
             options.extend([
                 "avoid_conflicts", "odd_bracket", "pairing_method",
                 "pullup_restriction", "pullup_percentage", "side_allocations",
-                "max_times_on_one_side", "pullup_penalty",
+                "max_times_on_one_side", "pullup_penalty", "bracket_penalty",
             ])
         elif self.teams_in_debate == 4:
             options.extend(["pullup", "position_cost", "assignment_method", "renyi_order", "exponent", "pullup_penalty"])
@@ -271,8 +279,10 @@ class PowerPairedDrawManager(BaseDrawManager):
         pullup_penalty = self.round.tournament.pref("draw_pullup_penalty")
         if pullup_penalty > 0:
             extra_metrics.add("npullups")
+        if self.round.tournament.pref("draw_odd_bracket") in ('pullup_lowest_ds_rank', 'pullup_lowest_ds_rank_npulls'):
+            extra_metrics.add('draw_strength_rank')
         if self.round.tournament.pref("draw_odd_bracket") == 'pullup_lowest_ds_rank_npulls':
-            extra_metrics |= {'npullups', 'draw_strength_rank'}
+            extra_metrics.add('npullups')
         extra_metrics -= set(metrics)
 
         generator = TeamStandingsGenerator(metrics, ('rank', 'subrank'), tiebreak="random", extra_metrics=list(extra_metrics))
@@ -289,9 +299,10 @@ class PowerPairedDrawManager(BaseDrawManager):
                 setattr(team, pullup_metric, standing.metrics[pullup_metric])
             if pullup_penalty > 0:
                 team.npullups = standing.metrics.get('npullups', 0)
+            if self.round.tournament.pref("draw_odd_bracket") in ('pullup_lowest_ds_rank', 'pullup_lowest_ds_rank_npulls'):
+                team.draw_strength_rank = standing.metrics.get('draw_strength_rank')
             if self.round.tournament.pref("draw_odd_bracket") == 'pullup_lowest_ds_rank_npulls':
                 team.npullups = standing.metrics.get('npullups')
-                team.draw_strength_rank = standing.metrics.get('draw_strength_rank')
 
             ranked.append(team)
 
@@ -363,8 +374,8 @@ class RoundRobinDrawManager(BaseDrawManager):
         return teams, byes
 
     def create(self, options: dict | None = None) -> list[Debate]:
-        competing, _ = super().get_teams()
-        if self.teams_in_debate == 2 and any(t.seed is None for t in competing):
+        competing, byes = super().get_teams()
+        if any(t.seed is None for t in competing):
             raise DrawUserError(_("Every team must have a seed set for round-robin draws. "
                 "Assign seeds before generating the draw."))
         return super().create(options)

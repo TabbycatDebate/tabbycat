@@ -239,6 +239,144 @@ class TestPowerPairedDrawGeneratorParts(unittest.TestCase):
         ])
         self.brackets_intermediate_bubble_up_down(brackets, expected)
 
+    def test_pullup_percentage_subset_size(self):
+        cases = [
+            (25, 12, 3),
+            (25, 16, 4),
+            (25, 8, 2),
+            (25, 7, 2),
+            (25, 2, 2),
+            (25, 1, 1),
+            (50, 9, 4),
+            (0, 10, 2),
+            (100, 5, 5),
+            (100, 1, 1),
+        ]
+        for percentage, size, expected in cases:
+            with self.subTest(percentage=percentage, size=size):
+                self.ppd.options["pullup_restriction"] = "none"
+                self.ppd.options["pullup_percentage"] = percentage
+                teams = list(range(1, size + 1))
+                self.assertEqual(self.ppd._pullup_filter(teams), teams[:expected])
+
+    def test_pullup_percentage_least_to_date(self):
+        cases = [
+            (25, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 3]),
+            (25, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [1, 2, 3]),
+            (25, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [3]),
+            (25, [2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 3]),
+            (100, [1, 1, 0, 0, 0, 0], [3, 4, 5, 6]),
+        ]
+        for percentage, npullups, expected in cases:
+            with self.subTest(percentage=percentage, npullups=npullups):
+                teams = [TestTeam(i, 'X', 2, npullups=n) for i, n in enumerate(npullups, start=1)]
+                self.ppd.options["pullup_restriction"] = "least_to_date"
+                self.ppd.options["pullup_percentage"] = percentage
+                self.assertEqual([t.id for t in self.ppd._pullup_filter(teams)], expected)
+
+    def test_pullup_percentage_lowest_draw_strength(self):
+        teams = [TestTeam(i, 'X', 2, draw_strength=ds) for i, ds in
+                 enumerate([3, 2, 2, 1, 1, 1, 1, 1], start=1)]
+        self.ppd.options["pullup_restriction"] = "lowest_ds_wins"
+        self.ppd.options["pullup_percentage"] = 50
+        self.assertEqual([t.id for t in self.ppd._pullup_filter(teams)], [4])
+
+    def test_intermediate_pullup_from_subset(self):
+        higher = [TestTeam(1, 'A', 3), TestTeam(2, 'B', 3), TestTeam(3, 'C', 3)]
+        lower = [TestTeam(i, 'D', 2, npullups=n) for i, n in
+                 [(11, 1), (12, 1), (13, 0), (14, 0), (15, 0), (16, 0), (17, 0), (18, 0), (19, 0)]]
+        self.ppd.options["odd_bracket"] = "intermediate"
+        self.ppd.options["pullup_restriction"] = "least_to_date"
+        self.ppd.options["pullup_percentage"] = 50
+        brackets = OrderedDict([(3, higher), (2, lower)])
+        self.ppd.resolve_odd_brackets(brackets)
+        self.assertEqual({p: [t.id for t in b] for p, b in brackets.items()},
+                         {3: [1, 2], 2.5: [3, 13], 2: [11, 12, 14, 15, 16, 17, 18, 19]})
+        teams = {t.id: t for b in brackets.values() for t in b}
+        self.assertEqual(self.ppd.team_flags[teams[13]], ["pullup"])
+
+    def test_intermediate_pullup_outside_subset_not_chosen(self):
+        higher = [TestTeam(1, 'A', 3), TestTeam(2, 'B', 3), TestTeam(3, 'C', 3)]
+        lower = [TestTeam(i, 'D', 2, npullups=n) for i, n in
+                 [(11, 1), (12, 1), (13, 1), (14, 0), (15, 0), (16, 0), (17, 0), (18, 0), (19, 0)]]
+        self.ppd.options["odd_bracket"] = "intermediate"
+        self.ppd.options["pullup_restriction"] = "least_to_date"
+        self.ppd.options["pullup_percentage"] = 25
+        brackets = OrderedDict([(3, higher), (2, lower)])
+        self.ppd.resolve_odd_brackets(brackets)
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 11])
+
+    def bubble_down_brackets(self, lower_insts, lower_npullups, restriction="least_to_date", percentage=50):
+        higher = [TestTeam(1, 'B', 3), TestTeam(2, 'A', 3), TestTeam(3, 'A', 3)]
+        lower = [TestTeam(i, inst, 2, npullups=n) for i, inst, n in
+                 zip(range(11, 20), lower_insts, lower_npullups)]
+        self.ppd.options["odd_bracket"] = "intermediate_bubble_up_down"
+        self.ppd.options["pullup_restriction"] = restriction
+        self.ppd.options["pullup_percentage"] = percentage
+        brackets = OrderedDict([(3, higher), (2, lower)])
+        self.ppd.resolve_odd_brackets(brackets)
+        teams = {t.id: t for b in brackets.values() for t in b}
+        return brackets, teams
+
+    def test_bubble_down_next_eligible_team(self):
+        brackets, teams = self.bubble_down_brackets('CABDEEEEE', [1, 0, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 13])
+        self.assertEqual(self.ppd.team_flags[teams[12]], ["bub_dn_inst"])
+        self.assertEqual(self.ppd.team_flags[teams[13]], ["bub_dn_accom", "pullup"])
+
+    def test_bubble_down_only_tries_next_eligible_team(self):
+        brackets, teams = self.bubble_down_brackets('CAADEEEEE', [1, 0, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 12])
+        self.assertEqual(self.ppd.team_flags[teams[3]], ["no_bub_updn"])
+        self.assertEqual(self.ppd.team_flags[teams[12]], ["pullup"])
+        self.assertNotIn(teams[14], self.ppd.team_flags)
+
+    def test_bubble_down_skips_teams_outside_pool(self):
+        brackets, teams = self.bubble_down_brackets('CABDEEEEE', [1, 0, 1, 0, 0, 0, 0, 0, 0])
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 14])
+        self.assertEqual(self.ppd.team_flags[teams[14]], ["bub_dn_accom", "pullup"])
+        self.assertNotIn(teams[13], self.ppd.team_flags)
+
+    def test_bubble_down_empty_pool(self):
+        brackets, teams = self.bubble_down_brackets('CABDEEEEE', [1, 0, 1, 1, 0, 0, 0, 0, 0])
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 12])
+        self.assertEqual(self.ppd.team_flags[teams[3]], ["no_bub_updn"])
+        self.assertEqual(self.ppd.team_flags[teams[12]], ["pullup"])
+
+    def test_bubble_down_history_conflict(self):
+        higher = [TestTeam(1, 'B', 3), TestTeam(2, 'C', 3, [12]), TestTeam(3, 'A', 3, [12])]
+        lower = [TestTeam(11, 'D', 2, npullups=1), TestTeam(12, 'E', 2, [2, 3], npullups=0),
+                 TestTeam(13, 'F', 2, npullups=0), TestTeam(14, 'G', 2, npullups=0)]
+        lower += [TestTeam(i, 'H', 2, npullups=0) for i in range(15, 20)]
+        self.ppd.options["odd_bracket"] = "intermediate_bubble_up_down"
+        self.ppd.options["pullup_restriction"] = "least_to_date"
+        self.ppd.options["pullup_percentage"] = 50
+        brackets = OrderedDict([(3, higher), (2, lower)])
+        self.ppd.resolve_odd_brackets(brackets)
+        teams = {t.id: t for b in brackets.values() for t in b}
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 13])
+        self.assertEqual(self.ppd.team_flags[teams[12]], ["bub_dn_hist"])
+
+    def test_bubble_up_keeps_pullup(self):
+        higher = [TestTeam(1, 'B', 3), TestTeam(2, 'C', 3), TestTeam(3, 'A', 3)]
+        lower = [TestTeam(11, 'C', 2, npullups=1), TestTeam(12, 'A', 2, npullups=0)]
+        lower += [TestTeam(i, 'E', 2, npullups=0) for i in range(13, 20)]
+        self.ppd.options["odd_bracket"] = "intermediate_bubble_up_down"
+        self.ppd.options["pullup_restriction"] = "least_to_date"
+        self.ppd.options["pullup_percentage"] = 50
+        brackets = OrderedDict([(3, higher), (2, lower)])
+        self.ppd.resolve_odd_brackets(brackets)
+        teams = {t.id: t for b in brackets.values() for t in b}
+        self.assertEqual([t.id for t in brackets[2.5]], [2, 12])
+        self.assertEqual(self.ppd.team_flags[teams[12]], ["pullup"])
+        self.assertEqual(self.ppd.team_flags[teams[3]], ["bub_up_inst"])
+        self.assertEqual(self.ppd.team_flags[teams[2]], ["bub_up_accom"])
+
+    def test_bubble_down_no_restriction_uses_top_team(self):
+        brackets, teams = self.bubble_down_brackets('AACDEEEEE', [0] * 9, restriction="none", percentage=100)
+        self.assertEqual([t.id for t in brackets[2.5]], [3, 11])
+        self.assertEqual(self.ppd.team_flags[teams[3]], ["no_bub_updn"])
+
     def pairings(self, name, expected):
         ppd = self.ppd
         ppd.options["odd_bracket"] = "pullup_top"

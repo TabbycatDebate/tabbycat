@@ -1,6 +1,9 @@
 import logging
+from types import SimpleNamespace
 
-from django.test import TestCase
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from adjallocation.models import DebateAdjudicator
 from draw.models import Debate, DebateTeam
@@ -11,8 +14,60 @@ from tournaments.models import Round, Tournament
 from utils.tests import suppress_logs
 from venues.models import Venue
 
-from ..base import StandingsError
+from ..base import Standings, StandingsError
+from ..ranking import BasicRankAnnotator
 from ..teams import TeamStandingsGenerator
+
+
+class TestNoneMetricOrdering(SimpleTestCase):
+
+    class Instance:
+        _meta = SimpleNamespace(verbose_name='instance')
+
+        def __init__(self, id):
+            self.id = id
+
+    def test_none_can_sort_and_rank_below_zero(self):
+        none_instance = self.Instance(1)
+        zero_instance = self.Instance(2)
+        standings = Standings([none_instance, zero_instance])
+        standings.record_added_metric(
+            'progress',
+            'progress',
+            'Prog',
+            None,
+            ascending=False,
+            none_is_lowest=True,
+        )
+        standings.add_metric(none_instance, 'progress', None)
+        standings.add_metric(zero_instance, 'progress', 0)
+
+        standings.sort(('progress',))
+        BasicRankAnnotator(('progress',)).run(standings)
+
+        self.assertEqual(standings.get_instance_list(), [zero_instance, none_instance])
+        self.assertEqual(standings.get_standing(zero_instance).rankings['rank'], (1, False))
+        self.assertEqual(standings.get_standing(none_instance).rankings['rank'], (2, False))
+
+
+class TestEmptyEliminationStandings(TestCase):
+
+    def test_empty_queryset_with_tournament_context(self):
+        tournament = Tournament.objects.create(name="Empty elimination standings", slug="empty-elimination")
+        for metrics, extra_metrics in ((('elim_progress',), ()), (('points',), ('elim_progress',))):
+            with self.subTest(metrics=metrics):
+                generator = TeamStandingsGenerator(metrics, ('rank',), extra_metrics)
+                standings = generator.generate(tournament.team_set.all(), tournament=tournament)
+                self.assertEqual(len(standings), 0)
+                self.assertIn('elim_progress', standings.metric_keys)
+
+    def test_empty_queryset_with_round_context(self):
+        tournament = Tournament.objects.create(name="Empty round standings", slug="empty-round")
+        round = Round.objects.create(tournament=tournament, seq=1)
+        generator = TeamStandingsGenerator(('elim_progress',), ('rank',))
+        standings = generator.generate(tournament.team_set.all(), round=round)
+        self.assertEqual(len(standings), 0)
+        self.assertIn('elim_progress', standings.metric_keys)
 
 
 class TestTrivialStandings(TestCase):
@@ -174,8 +229,48 @@ class TestTrivialStandings(TestCase):
     def test_pullup_debates(self):
         self._base_metric_test({'pullup_debates': [2, 2]})
 
-    def test_pullup_debates_combinable(self):
+    def test_pullup_debates_with_points(self):
         self._base_metric_test({'points': [2, 0], 'npullups': [2, 0], 'pullup_debates': [2, 2]})
+
+    def test_num_debates(self):
+        self._base_metric_test({'num_debates': [2, 2]})
+
+    def test_num_debates_combinable(self):
+        self._base_metric_test({'points': [2, 0], 'num_debates': [2, 2], 'speaks_sum': [203, 197]})
+
+    def test_num_debates_up_to_round(self):
+        generator = TeamStandingsGenerator(('num_debates',), ())
+        rd = Round.objects.get(tournament=self.tournament, seq=1)
+        with suppress_logs('standings.metrics', logging.INFO):
+            standings = generator.generate(self.tournament.team_set.all(), round=rd)
+        self.assertEqual(standings.get_standing(self.team1).metrics['num_debates'], 1)
+        self.assertEqual(standings.get_standing(self.team2).metrics['num_debates'], 1)
+
+    def test_num_debates_ignores_unconfirmed_ballot_submissions(self):
+        # A superseded ballot submission must not count as another debate
+        for debate in Debate.objects.filter(round__tournament=self.tournament):
+            ballotsub = BallotSubmission.objects.create(debate=debate, confirmed=False, discarded=True)
+            for dt in debate.debateteam_set.all():
+                TeamScore.objects.create(debate_team=dt, ballot_submission=ballotsub,
+                    margin=0, points=0, score=100, win=False, votes_given=0, votes_possible=1)
+        self._base_metric_test({'num_debates': [2, 2]})
+
+    def test_num_debates_excludes_byes(self):
+        rd = Round.objects.create(tournament=self.tournament, seq=4, schedule_group=4)
+        debate = Debate.objects.create(round=rd)
+        dt = DebateTeam.objects.create(debate=debate, team=self.team1, side=DebateSide.BYE)
+        ballotsub = BallotSubmission.objects.create(debate=debate, confirmed=True,
+            submitter_type=BallotSubmission.Submitter.AUTOMATION)
+        TeamScore.objects.create(debate_team=dt, ballot_submission=ballotsub, points=1, win=True)
+        self._base_metric_test({'points': [3, 0], 'num_debates': [2, 2]})
+
+    def test_num_debates_with_extra_team(self):
+        team_extra = Team.objects.create(tournament=self.tournament, reference="extra", use_institution_prefix=False)
+        generator = TeamStandingsGenerator(('num_debates',), ('rank',))
+        standings = self.get_standings(generator)
+        self.assertEqual(standings.get_standing(team_extra).metrics['num_debates'], 0)
+        self.assertEqual(standings.get_standing(self.team1).rankings['rank'], (1, True))
+        self.assertEqual(standings.get_standing(team_extra).rankings['rank'], (3, False))
 
     def test_points_ranked(self):
         generator = TeamStandingsGenerator(('points',), ('rank',))
@@ -205,6 +300,23 @@ class TestTrivialStandings(TestCase):
         self.assertEqual(standings.get_standing(self.team1).rankings['subrank'], (1, False))
         self.assertEqual(standings.get_standing(self.team2).rankings['subrank'], (1, False))
 
+    def test_institution_rank_uses_full_precedence(self):
+        # team1 has more points but team2 has higher speaks, so ranking within
+        # the institution must not ignore the first metric
+        institution = Institution.objects.create(name="Institution", code="Inst")
+        self.tournament.team_set.update(institution=institution)
+        TeamScore.objects.filter(debate_team__team=self.team2).update(score=110)
+
+        # speaks_sum is computed in SQL, draw_strength is not; both paths must agree
+        for metrics in [('points', 'speaks_sum'), ('points', 'draw_strength')]:
+            with self.subTest(metrics=metrics):
+                generator = TeamStandingsGenerator(metrics, ('rank', 'institution_rank'))
+                standings = self.get_standings(generator)
+                self.assertEqual(standings.get_standing(self.team1).rankings['rank'], (1, False))
+                self.assertEqual(standings.get_standing(self.team2).rankings['rank'], (2, False))
+                self.assertEqual(standings.get_standing(self.team1).rankings['institution_rank'], (1, False))
+                self.assertEqual(standings.get_standing(self.team2).rankings['institution_rank'], (2, False))
+
     def test_double_metric_error(self):
         self.assertRaises(StandingsError, TeamStandingsGenerator, ('points', 'wbw', 'points'), ('rank',))
 
@@ -217,6 +329,14 @@ class TestTrivialStandings(TestCase):
         self.assertEqual(standings.get_standing(self.team2).rankings['rank'], (2, False))
         self.assertEqual(standings.get_standing(team_extra).rankings['rank'], (3, False))
 
+    def test_draw_strength_rank_no_debates(self):
+        team_extra = Team.objects.create(tournament=self.tournament, reference="extra", use_institution_prefix=False)
+        generator = TeamStandingsGenerator(('points',), ('rank', 'subrank'), extra_metrics=('draw_strength_rank',))
+        standings = self.get_standings(generator)
+        self.assertEqual(standings.get_standing(self.team1).metrics['draw_strength_rank'], 2)
+        self.assertEqual(standings.get_standing(self.team2).metrics['draw_strength_rank'], 1)
+        self.assertIsNone(standings.get_standing(team_extra).metrics['draw_strength_rank'])
+
     def test_wins_with_extra_team(self):
         # check that a team with no debates doesn't throw off the rankings
         team_extra = Team.objects.create(tournament=self.tournament, reference="extra", use_institution_prefix=False)
@@ -226,15 +346,51 @@ class TestTrivialStandings(TestCase):
         self.assertEqual(standings.get_standing(self.team2).rankings['rank'], (2, True))
         self.assertEqual(standings.get_standing(team_extra).rankings['rank'], (2, True))
 
-    def test_noncombinable_metric(self):
+    def test_metrics_with_different_joins(self):
         # Check that metrics that add a join do not interfere with other metrics
         self.set_up_speaker_scores(1)
         self.set_up_speaker_scores(2)
         self._base_metric_test({'wins': [2, 0], 'speaks_ind_avg': [101.5, 98.5]})
 
+    def test_metric_query_groups_with_multiple_ballot_versions(self):
+        self.set_up_speaker_scores(1)
+        self.set_up_speaker_scores(2)
+        round = self.tournament.round_set.get(seq=2)
+        debate = self.tournament.round_set.get(seq=1).debate_set.get()
+        ballot = BallotSubmission.objects.create(debate=debate, confirmed=False)
+        for dt in debate.debateteam_set.all():
+            TeamScore.objects.create(debate_team=dt, ballot_submission=ballot, points=3, score=500)
+            speaker = Speaker.objects.filter(team=dt.team).first()
+            SpeakerScore.objects.create(debate_team=dt, ballot_submission=ballot,
+                speaker=speaker, position=1, score=500)
+
+        groups = (('wins', 'points', 'speaks_avg'), ('speaks_ind_avg',), ('npullups', 'pullup_debates'))
+        expected = {'wins': [2, 0], 'speaks_ind_avg': [101.5, 98.5], 'points': [2, 0],
+                    'npullups': [2, 0], 'speaks_avg': [101.5, 98.5], 'pullup_debates': [2, 2]}
+        for metrics in (tuple(expected), *groups):
+            with self.subTest(metrics=metrics):
+                extra_metrics = tuple(key for key in expected if key not in metrics)
+                generator = TeamStandingsGenerator(metrics, ('rank',), extra_metrics)
+                with CaptureQueriesContext(connection) as queries:
+                    standings = generator.generate(self.tournament.team_set.all(), round=round)
+
+                for key, values in expected.items():
+                    for team, value in zip((self.team1, self.team2), values):
+                        self.assertEqual(standings.get_standing(team).metrics[key], value)
+                self.assertEqual(standings.get_standing(self.team1).rankings['rank'], (1, False))
+                self.assertEqual(standings.get_standing(self.team2).rankings['rank'], (2, False))
+                self.assertEqual(standings.metric_keys, list(metrics + extra_metrics))
+
+                metric_queries = [q['sql'] for q in queries if any(f' AS "{group[0]}"' in q['sql'] for group in groups)]
+                self.assertEqual(len(metric_queries), len(groups))
+                for group in groups:
+                    query, = [sql for sql in metric_queries if f' AS "{group[0]}"' in sql]
+                    for key in group:
+                        self.assertIn(f' AS "{key}"', query)
+                    self.assertNotIn('DISTINCT', query)
+
     def test_metric_columns_follow_settings_order(self):
-        # Non-combinable metrics (e.g. AISS) are computed in an earlier pass than
-        # combinable ones; display order must still follow precedence + extras.
+        # Query grouping must preserve the configured metric display order.
         self.set_up_speaker_scores(1)
         self.set_up_speaker_scores(2)
         generator = TeamStandingsGenerator(('wins', 'speaks_ind_avg', 'points'), ())
@@ -421,3 +577,86 @@ class TestMissingStandings(TestCase):
         standings = self.get_standings(generator)
         self.assertEqual(standings.get_standing(self.team1).metrics['num_adjs'], 0)
         self.assertEqual(standings.get_standing(self.team2).metrics['num_adjs'], 0)
+
+
+class TestTeamScoreFiltering(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tournament = Tournament.objects.create(slug='team-score-filtering', name='Team score filtering')
+        cls.active, cls.unconfirmed, cls.empty = [
+            Team.objects.create(tournament=cls.tournament, reference=name)
+            for name in ('Active', 'Unconfirmed', 'Empty')
+        ]
+        speaker = Speaker.objects.create(team=cls.active, name='Speaker')
+        cls.rounds = []
+        for seq in range(1, 5):
+            rd = Round.objects.create(tournament=cls.tournament, seq=seq, schedule_group=seq,
+                stage=Round.Stage.ELIMINATION if seq == 4 else Round.Stage.PRELIMINARY,
+                weight=2 if seq == 1 else 1)
+            cls.rounds.append(rd)
+            debate = Debate.objects.create(round=rd, flags=['pullup'])
+            dt = DebateTeam.objects.create(debate=debate, team=cls.active, side=DebateSide.AFF, flags=['pullup'])
+            ballot = BallotSubmission.objects.create(debate=debate, confirmed=seq != 2)
+            TeamScore.objects.create(debate_team=dt, ballot_submission=ballot,
+                points=1, win=True, score=150, margin=4, votes_given=1, votes_possible=1, has_ghost=True)
+            for position, score, ghost in ((1, 75, False), (2, 200, True), (cls.tournament.reply_position, 50, False)):
+                SpeakerScore.objects.create(debate_team=dt, ballot_submission=ballot,
+                    speaker=speaker, position=position, score=score, ghost=ghost)
+            if seq == 2:
+                other = DebateTeam.objects.create(debate=debate, team=cls.unconfirmed,
+                    side=DebateSide.NEG, flags=['pullup'])
+                TeamScore.objects.create(debate_team=other, ballot_submission=ballot, points=3, score=999)
+            if seq == 1:
+                draft = BallotSubmission.objects.create(debate=debate, confirmed=False)
+                TeamScore.objects.create(debate_team=dt, ballot_submission=draft, points=3, score=999)
+                SpeakerScore.objects.create(debate_team=dt, ballot_submission=draft,
+                    speaker=speaker, position=1, score=999)
+
+    def test_score_groups_preserve_pullups_and_teams_without_results(self):
+        expected = {
+            'points': 2, 'wins': 1, 'speaks_sum': 150, 'speaks_avg': 150, 'speaks_stddev': 0,
+            'margin_sum': 4, 'margin_avg': 4, 'num_adjs': 3, 'num_iron': 1,
+            'speaks_ind_avg': 75, 'npullups': 2, 'pullup_debates': 2,
+        }
+        for precedence in (('points',), ('speaks_ind_avg',), ('npullups',), ('points', 'speaks_ind_avg')):
+            with self.subTest(precedence=precedence):
+                extras = tuple(key for key in expected if key not in precedence)
+                generator = TeamStandingsGenerator(precedence, ('rank',), extras)
+                standings = generator.generate(self.tournament.team_set.all(), round=self.rounds[1])
+                self.assertEqual(standings.get_standing(self.active).metrics, expected)
+                self.assertEqual(set(standings.infos), {self.active, self.unconfirmed, self.empty})
+                for team in (self.unconfirmed, self.empty):
+                    metrics = standings.get_standing(team).metrics
+                    self.assertEqual(metrics['wins'], 0)
+                    self.assertIsNone(metrics['points'])
+                    self.assertIsNone(metrics['speaks_avg'])
+                    self.assertIsNone(metrics['speaks_ind_avg'])
+                    self.assertEqual(metrics['npullups'], int(team == self.unconfirmed))
+                self.assertEqual(standings.get_standing(self.active).rankings['rank'], (1, False))
+
+    def test_without_round_or_explicit_tournament(self):
+        generator = TeamStandingsGenerator(('points',), ('rank',), ('speaks_ind_avg', 'npullups'))
+        standings = generator.generate(self.tournament.team_set.all())
+        self.assertEqual(standings.get_standing(self.active).metrics,
+                         {'points': 3, 'speaks_ind_avg': 75, 'npullups': 3})
+
+    def test_empty_selection(self):
+        generator = TeamStandingsGenerator(('points',), ('rank',), ('speaks_ind_avg', 'npullups'))
+        self.assertEqual(len(generator.generate(self.tournament.team_set.none())), 0)
+
+    def test_ballot_scope_includes_every_selected_tournament(self):
+        tournament = Tournament.objects.create(slug='other-score-filtering', name='Other score filtering')
+        team = Team.objects.create(tournament=tournament, reference='Other')
+        rd = Round.objects.create(tournament=tournament, seq=1, schedule_group=1)
+        debate = Debate.objects.create(round=rd)
+        dt = DebateTeam.objects.create(debate=debate, team=team, side=DebateSide.AFF)
+        ballot = BallotSubmission.objects.create(debate=debate, confirmed=True)
+        TeamScore.objects.create(debate_team=dt, ballot_submission=ballot, points=3)
+
+        generator = TeamStandingsGenerator(('points',), ('rank',))
+        standings = generator.generate(Team.objects.filter(pk__in=[self.active.pk, team.pk]))
+        for participant in (self.active, team):
+            standing = standings.get_standing(participant)
+            self.assertEqual(standing.metrics['points'], 3)
+            self.assertEqual(standing.rankings['rank'], (1, True))

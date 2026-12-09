@@ -11,11 +11,19 @@ from rest_framework.reverse import reverse
 from rest_framework.serializers import CharField, Field, IntegerField, ListField
 from rest_framework.utils import html
 
+from adjallocation.models import PreformedPanel
+from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
+from breakqual.models import BreakCategory
+from draw.models import Debate
 from draw.types import DebateSide
-from participants.models import Adjudicator, Speaker, Team
-from venues.models import Venue
-
-from .utils import is_staff
+from motions.models import Motion
+from options.models import TournamentPreferenceModel
+from participants.models import Adjudicator, Institution, Speaker, SpeakerCategory, Team, TournamentInstitution
+from registration.models import Question
+from results.models import BallotSubmission
+from tournaments.models import Round, ScheduleEvent, Tournament
+from users.permissions import has_permission, Permission
+from venues.models import Venue, VenueCategory
 
 
 class TournamentRelatedFieldMixin:
@@ -48,8 +56,11 @@ class TournamentRelatedFieldMixin:
 class TournamentHyperlinkedRelatedField(TournamentRelatedFieldMixin, HyperlinkedRelatedField):
     def get_url_kwargs(self, obj):
         lookup_value = getattr(obj, self.lookup_field)
+        tournament = self.get_tournament(obj)
+        if tournament is None:
+            tournament = self.context['tournament']
         kwargs = {
-            'tournament_slug': self.get_tournament(obj).slug,
+            'tournament_slug': tournament.slug,
             self.lookup_url_kwarg: lookup_value,
         }
         return kwargs
@@ -125,17 +136,24 @@ class AnonymisingParticipantNameField(CharField):
         return instance
 
     def to_representation(self, instance):
-        if not is_staff(self.context):
-            if instance.anonymous:
+        if 'view' not in self.context:
+            return super().to_representation(instance.name)
+
+        tournament = self.context['tournament']
+        user = self.context['request'].user
+        if instance.anonymous:
+            if not has_permission(user, Permission.VIEW_ANONYMOUS, tournament):
                 return None
-            return instance.get_public_name(self.context['tournament'])
-        return super().to_representation(instance.name)
+            return super().to_representation(instance.name)
+        if tournament.pref('participant_code_names') == 'off' or has_permission(user, Permission.VIEW_PARTICIPANT_DECODED, tournament):
+            return super().to_representation(instance.name)
+        return instance.get_public_name(tournament)
 
 
 class AnonymisingHyperlinkedTournamentRelatedField(TournamentHyperlinkedRelatedField):
     default_tournament_field = 'team__tournament'
 
-    def __init__(self, view_name=None, queryset=Speaker.objects.all(), **kwargs):
+    def __init__(self, view_name=None, queryset=Speaker.objects, **kwargs):
         self.null_when = kwargs.pop('anonymous_source')
         super().__init__(view_name=view_name, queryset=queryset, **kwargs)
 
@@ -194,7 +212,9 @@ class ParticipantAvailabilityForeignKeyField(TournamentHyperlinkedRelatedField):
             'api-adjudicator-detail': Adjudicator,
             'api-team-detail': Team,
             'api-venue-detail': Venue,
-        }[view_name].objects.get(tournament__slug=view_kwargs['tournament_slug'], pk=view_kwargs['pk'])
+        }[view_name].objects.get(
+            tournament=self.context['tournament'],
+            tournament__slug=view_kwargs['tournament_slug'], pk=view_kwargs['pk'])
 
     def to_internal_value(self, data):
         try:
@@ -307,6 +327,74 @@ class ParticipantSourceField(BaseSourceField):
                 return self.get_url(obj, view_name, self.context['request'], format)
 
 
+@extend_schema_field({'type': 'string', 'format': 'uri', 'nullable': True})
+class ActionLogContentObjectField(Field):
+    """Read-only hyperlink to the object affected by an action log entry.
+
+    As the object is a generic foreign key, the endpoint depends on its model.
+    Objects without an endpoint of their own link to that of their closest
+    related object. Deleted objects and objects of models without a related
+    endpoint are represented as null."""
+
+    # Endpoints identified by the tournament and the object's primary key
+    view_names = {
+        Adjudicator: 'api-adjudicator-detail',
+        AdjudicatorFeedback: 'api-feedback-detail',
+        AdjudicatorFeedbackQuestion: 'api-feedbackquestion-detail',
+        BreakCategory: 'api-breakcategory-detail',
+        Motion: 'api-motion-detail',
+        Question: 'api-question-detail',
+        ScheduleEvent: 'api-scheduleevent-detail',
+        Speaker: 'api-speaker-detail',
+        SpeakerCategory: 'api-speakercategory-detail',
+        Team: 'api-team-detail',
+        Venue: 'api-venue-detail',
+        VenueCategory: 'api-venuecategory-detail',
+    }
+
+    def __init__(self, **kwargs):
+        kwargs['read_only'] = True
+        super().__init__(**kwargs)
+
+    def get_url_kwargs(self, obj):
+        """Returns the view name and URL keyword arguments of the endpoint of
+        the object, or `None` if there is no endpoint for the object."""
+        match obj:
+            case Tournament():
+                return 'api-tournament-detail', {'tournament_slug': obj.slug}
+            case Institution():
+                return 'api-global-institution-detail', {'pk': obj.pk}
+            case TournamentInstitution():
+                return 'api-global-institution-detail', {'pk': obj.institution_id}
+            case Round():
+                view_name, kwargs = 'api-round-detail', {'round_seq': obj.seq}
+            case Debate():
+                view_name, kwargs = 'api-pairing-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
+            case BallotSubmission():
+                view_name, kwargs = 'api-ballot-detail', {'round_seq': obj.debate.round.seq, 'debate_pk': obj.debate_id, 'pk': obj.pk}
+            case PreformedPanel():
+                view_name, kwargs = 'api-preformedpanel-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
+            case TournamentPreferenceModel():
+                view_name, kwargs = 'tournamentpreferencemodel-detail', {'pk': obj.preference.identifier()}
+            case AdjudicatorBaseScoreHistory():
+                view_name, kwargs = 'api-adjudicator-detail', {'pk': obj.adjudicator_id}
+            case _ if type(obj) in self.view_names:
+                view_name, kwargs = self.view_names[type(obj)], {'pk': obj.pk}
+            case _:
+                return None
+
+        # Other objects belong to the tournament whose action log is listed
+        kwargs['tournament_slug'] = self.context['tournament'].slug
+        return view_name, kwargs
+
+    def to_representation(self, value):
+        if (url_kwargs := self.get_url_kwargs(value)) is None:
+            return None
+
+        view_name, kwargs = url_kwargs
+        return reverse(view_name, kwargs=kwargs, request=self.context['request'], format=self.context.get('format'))
+
+
 @extend_schema_field({'anyOf': [{"type": "number"}, {"type": "boolean"}, {"type": "string"}, {"type": "array", "items": {"type": "string"}}]})
 class AnyField(Field):
     def to_representation(self, value):
@@ -339,10 +427,10 @@ class SideChoiceField(IntegerField):
         if t.pref('side_names') != '1-2':
             if value == -1:
                 return 'bye'
-            if t.pref('teams_in_debate') == 2:
-                return ['aff', 'neg'][value]
-            if t.pref('teams_in_debate') == 4:
-                return ['og', 'oo', 'cg', 'co'][value]
+            sides = {2: ['aff', 'neg'], 4: ['og', 'oo', 'cg', 'co']}.get(t.pref('teams_in_debate'), [])
+            if 0 <= value < len(sides):
+                return sides[value]
+            # Preserve stored sides that no longer match the tournament's format.
         return int(value)
 
 

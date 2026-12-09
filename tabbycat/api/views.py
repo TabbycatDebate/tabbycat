@@ -7,6 +7,8 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.prefetch import GenericPrefetch
+from django.db import transaction
 from django.db.models import Avg, Count, Prefetch, Q
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -14,19 +16,19 @@ from dynamic_preferences.api.serializers import PreferenceSerializer
 from dynamic_preferences.api.viewsets import PerInstancePreferenceViewSet
 from push_notifications.api.rest_framework import WebPushDeviceViewSet as BaseWebPushDeviceViewSet
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.fields import DateTimeField
 from rest_framework.generics import CreateAPIView, GenericAPIView, get_object_or_404, ListAPIView, RetrieveUpdateAPIView
 from rest_framework.mixins import ListModelMixin
-from rest_framework.permissions import BasePermission, IsAdminUser
+from rest_framework.permissions import AllowAny, BasePermission, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.reverse import reverse
 from rest_framework.views import APIView
-from rest_framework.viewsets import GenericViewSet, ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from actionlog.models import ActionLogEntry
 from adjallocation.models import DebateAdjudicator, PreformedPanel
-from adjallocation.preformed.anticipated import calculate_anticipated_draw
+from adjallocation.preformed import update_or_create_preformed_panels
 from adjfeedback.models import AdjudicatorFeedback
 from availability.models import RoundAvailability
 from breakqual.models import BreakCategory
@@ -34,22 +36,23 @@ from breakqual.views import GenerateBreakMixin
 from checkins.consumers import CheckInEventConsumer
 from checkins.models import Event
 from checkins.utils import create_identifiers, get_unexpired_checkins
-from draw.models import Debate, DebateTeam
+from draw.models import Debate, DebateTeam, TeamSideAllocation
 from options.models import TournamentPreferenceModel
 from participants.models import Adjudicator, Institution, Person, Speaker, SpeakerCategory, Team
-from results.models import SpeakerScore, TeamScore
+from results.models import BallotSubmission, SpeakerScore, TeamScore
+from standings.base import StandingsError
 from standings.speakers import SpeakerStandingsGenerator
 from standings.teams import TeamStandingsGenerator
 from tournaments.mixins import TournamentFromUrlMixin
 from tournaments.models import Round, Tournament
 from users.permissions import get_permissions, Permission
 from users.permissions import has_permission as user_has_permission
-from venues.models import Venue, VenueCategory
+from venues.models import Venue, VenueCategory, VenueConstraint
 
 from . import serializers
 from .fields import ParticipantAvailabilityForeignKeyField
 from .mixins import AdministratorAPIMixin, APILogActionMixin, PublicAPIMixin, RoundAPIMixin, TournamentAPIMixin, TournamentPublicAPIMixin
-from .permissions import PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
+from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
 from .query_serializers import (
     AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
@@ -70,7 +73,8 @@ id_parameter = OpenApiParameter('id', description="The object's primary key", ty
 
 
 @extend_schema(tags=['root'], summary="API root")
-class APIRootView(PublicAPIMixin, GenericAPIView):
+class APIRootView(GenericAPIView):
+    permission_classes = [AllowAny]
     name = "API Root"
     serializer_class = serializers.RootSerializer
 
@@ -87,7 +91,8 @@ class APIRootView(PublicAPIMixin, GenericAPIView):
 
 
 @extend_schema(tags=['root'], summary="API v1 root")
-class APIV1RootView(PublicAPIMixin, GenericAPIView):
+class APIV1RootView(GenericAPIView):
+    permission_classes = [AllowAny]
     name = "API Version 1 Root"
     serializer_class = serializers.V1RootSerializer
     lookup_field = 'slug'
@@ -116,7 +121,8 @@ class APIV1RootView(PublicAPIMixin, GenericAPIView):
     partial_update=extend_schema(summary="Patch tournament", parameters=[tournament_parameter]),
     destroy=extend_schema(summary="Delete tournament", parameters=[tournament_parameter]),
 )
-class TournamentViewSet(PublicAPIMixin, APILogActionMixin, ModelViewSet):
+class TournamentViewSet(APILogActionMixin, ModelViewSet):
+    permission_classes = [IsAdminOrReadOnly]
     # Don't use TournamentAPIMixin here, it's not filtering objects by tournament.
     queryset = Tournament.objects.all().prefetch_related(
         'breakcategory_set',
@@ -394,7 +400,9 @@ class InstitutionViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
             Prefetch('tournamentinstitution_set',
                 queryset=self.tournament.tournamentinstitution_set.all().prefetch_related(
                     'coach_set__answers__question__tournament', 'answers__question__tournament')),
-            'venue_constraints__category__tournament',
+            Prefetch('venue_constraints', queryset=VenueConstraint.objects.filter(
+                category__tournament=self.tournament,
+            ).select_related('category__tournament')),
         )
         for inst in qs:
             inst.tournament = t[0] if len(t := inst.tournamentinstitution_set.all()) == 1 else None
@@ -497,15 +505,11 @@ class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     partial_update=extend_schema(summary="Patch institution", parameters=[id_parameter]),
     destroy=extend_schema(summary="Delete institution", parameters=[id_parameter]),
 )
-class GlobalInstitutionViewSet(AdministratorAPIMixin, ModelViewSet):
+class GlobalInstitutionViewSet(ModelViewSet):
+    permission_classes = [IsAdminUser]
     serializer_class = serializers.InstitutionSerializer
     action_log_type_created = ActionLogEntry.ActionType.INSTITUTION_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.INSTITUTION_EDIT
-
-    list_permission = Permission.VIEW_INSTITUTIONS
-    create_permission = Permission.ADD_INSTITUTIONS
-    update_permission = Permission.ADD_INSTITUTIONS
-    destroy_permission = Permission.ADD_INSTITUTIONS
 
     def get_queryset(self):
         params = InstitutionParamsSerializer(data=self.request.query_params)
@@ -514,7 +518,7 @@ class GlobalInstitutionViewSet(AdministratorAPIMixin, ModelViewSet):
         filters = Q()
         if region := params.validated_data.get('region'):
             filters &= Q(region__name=region.name)
-        return Institution.objects.filter(filters).select_related('region').prefetch_related('venue_constraints__category__tournament')
+        return Institution.objects.filter(filters).select_related('region')
 
 
 @extend_schema(tags=['teams'], parameters=[tournament_parameter])
@@ -624,6 +628,27 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
         return super().get_queryset().select_related('tournament', 'round').order_by('start_time')
 
 
+@extend_schema(tags=['action-log'], parameters=[tournament_parameter])
+@extend_schema_view(
+    list=extend_schema(summary="List action log entries of the tournament"),
+    retrieve=extend_schema(summary="Get action log entry", parameters=[id_parameter]),
+)
+class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyModelViewSet):
+    serializer_class = serializers.ActionLogEntrySerializer
+
+    list_permission = Permission.VIEW_ACTIONLOGENTRIES
+
+    def get_queryset(self):
+        # The URLs of affected debates, ballots and panels include their round
+        return super().get_queryset().select_related('round__tournament').prefetch_related(
+            GenericPrefetch('content_object', [
+                BallotSubmission.objects.select_related('debate__round'),
+                Debate.objects.select_related('round'),
+                PreformedPanel.objects.select_related('round'),
+            ]),
+        ).order_by('timestamp', 'id')
+
+
 @extend_schema(tags=['checkins'], parameters=[tournament_parameter, id_parameter])
 class BaseCheckinsView(AdministratorAPIMixin, TournamentAPIMixin, APIView):
     name = "Check-ins"
@@ -658,7 +683,7 @@ class BaseCheckinsView(AdministratorAPIMixin, TournamentAPIMixin, APIView):
             checkin = Event.objects.create(identifier=obj.checkin_identifier,
                                            tournament=self.tournament)
             checkin_dict = checkin.serialize()
-            checkin_dict['owner_name'] = obj.name
+            checkin_dict['owner_name'] = obj.matchup if isinstance(obj, Debate) else obj.name
         else:
             checkins = get_unexpired_checkins(self.tournament, self.window_preference_pref)
             checkins.filter(identifier=obj.checkin_identifier).delete()
@@ -737,7 +762,11 @@ class BaseCheckinsView(AdministratorAPIMixin, TournamentAPIMixin, APIView):
 class PersonCheckinMixin:
     class CustomPermission(BasePermission):
         def has_permission(self, request, view):
-            return (view.tournament.pref('public_checkins_submit') == 'private-urls' and view.participant_requester) or request.method != 'POST'
+            return (
+                request.method != 'POST' and
+                view.participant_requester is not None and
+                view.tournament.pref('public_checkins_submit')
+            )
 
     authentication_classes = [TokenAuthentication, SessionAuthentication, URLKeyAuthentication]
     permission_classes = [PerTournamentPermissionRequired | CustomPermission]
@@ -826,21 +855,26 @@ class DebateCheckinsView(BaseCheckinsView):
 
 
 def get_metrics_params(generator):
-    metrics = {
-        'type': 'array',
-        'items': {
-            'type': 'string',
-            'enum': list(generator.metric_annotator_classes.keys()),
-        },
-    }
+    def metric_type(ranked_only=True, for_extra=False):
+        choices = generator.get_metric_choices(ranked_only=ranked_only, for_extra=for_extra)
+        return {
+            'type': 'array',
+            'items': {'type': 'string', 'enum': [key for key, _ in choices]},
+        }
     desc_default = '; default is tournament settings'
+    if generator is SpeakerStandingsGenerator:
+        # Score criteria are per-tournament, so their metric keys can't be
+        # enumerated in a static schema.
+        desc_default += ('. Score criteria also provide the metrics '
+            '`criterion_avg_<seq>` and `criterion_total_<seq>`, where `<seq>` is '
+            "the criterion's sequence number")
     return [
         OpenApiParameter('metrics',
             description='Rank participants with these metrics' + desc_default,
-            required=False, type=metrics, explode=False),
+            required=False, type=metric_type(), explode=False),
         OpenApiParameter('extra_metrics',
             description='Include these unranked metrics for participants' + desc_default,
-            required=False, type=metrics, explode=False),
+            required=False, type=metric_type(ranked_only=False, for_extra=True), explode=False),
     ]
 
 
@@ -861,7 +895,10 @@ class BaseStandingsView(TournamentAPIMixin, TournamentPublicAPIMixin, GenericAPI
     def get_max_round(self):
         if self.params.get('round'):
             return self.params.get('round')
-        return Round.objects.filter(tournament=self.tournament, stage=Round.Stage.PRELIMINARY, completed=True).order_by('seq').last()
+        round = Round.objects.filter(tournament=self.tournament, stage=Round.Stage.PRELIMINARY, completed=True).order_by('seq').last()
+        if round is None:
+            raise ValidationError({'round': 'No completed preliminary rounds. Specify a round explicitly.'})
+        return round
 
     @property
     def generator_kwargs(self):
@@ -870,7 +907,7 @@ class BaseStandingsView(TournamentAPIMixin, TournamentPublicAPIMixin, GenericAPI
     @extend_schema(tags=['standings'], parameters=[
         tournament_parameter,
         OpenApiParameter('category', description='Only include participants in a category (ID)', required=False, type=int),
-        OpenApiParameter('round', description='Sequence of last round to take into account', required=False, type=int),
+        OpenApiParameter('round', description='Sequence of last round to take into account. Defaults to the last completed preliminary round; required if none exist.', required=False, type=int),
     ])
     def get(self, request, **kwargs):
         """Get current standings"""
@@ -880,8 +917,11 @@ class BaseStandingsView(TournamentAPIMixin, TournamentPublicAPIMixin, GenericAPI
 
         queryset = self.get_queryset()
         metrics, extra_metrics = self.get_metrics()
-        generator = self.generator(metrics, ('rank',), extra_metrics, **self.generator_kwargs)
-        standings = generator.generate(queryset, round=self.get_max_round())
+        try:
+            generator = self.generator(metrics, ('rank',), extra_metrics, **self.generator_kwargs)
+            standings = generator.generate(queryset, round=self.get_max_round())
+        except StandingsError as e:
+            raise ValidationError({'detail': str(e)}) from e
         serializer = self.get_serializer(iter(standings), many=True)
         return Response(serializer.data)
 
@@ -917,12 +957,15 @@ class SubstantiveSpeakerStandingsView(BaseStandingsView):
 
     @property
     def generator_kwargs(self):
+        # Needed for the generator to build this tournament's score criterion metrics.
+        kwargs = {'tournament': self.tournament}
         missable = -1 if self.missable_preference is None else self.tournament.pref(self.missable_preference)
         if missable < 0:
-            return {}
+            return kwargs
         total_prelim_rounds = self.tournament.round_set.filter(
             stage=Round.Stage.PRELIMINARY).count()
-        return {'rank_filter': (self.missable_field, total_prelim_rounds - missable)}
+        kwargs['rank_filter'] = (self.missable_field, total_prelim_rounds - missable)
+        return kwargs
 
     def get_metrics(self):
         metrics, extra_metrics = super().get_metrics()
@@ -1024,20 +1067,33 @@ class SpeakerRoundStandingsRoundsView(TournamentAPIMixin, TournamentPublicAPIMix
     list_permission = Permission.VIEW_SPEAKERSSTANDINGS
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        data = {s.id: s for s in qs}
+        return super().get_queryset().order_by('pk')
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        speakers = page if page is not None else queryset
+        data = self.get_round_scores(speakers)
+        serializer = self.get_serializer(data, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    def get_round_scores(self, speakers):
+        data = {s.id: s for s in speakers}
 
         # Bulk load debateteams for all speakers' teams (avoids N+1 from per-speaker access)
         team_ids = list({s.team_id for s in data.values()})
         debateteams_by_team_id = defaultdict(list)
-        for dt in DebateTeam.objects.filter(team_id__in=team_ids).select_related('debate__round__tournament'):
+        debate_teams = DebateTeam.objects.filter(team_id__in=team_ids).select_related('debate__round__tournament').order_by('debate__round__seq', 'pk')
+        for dt in debate_teams:
             debateteams_by_team_id[dt.team_id].append(dt)
 
         params_serializer = SpeakerRoundStandingsRoundsParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
         params_serializer.is_valid(raise_exception=True)
 
         speaker_scores = SpeakerScore.objects.select_related(
-            'speaker', 'debate_team__debate__round__tournament', 'ballot_submission__debate__round__tournament',
+            'debate_team__debate__round__tournament', 'ballot_submission__debate__round__tournament',
         ).filter(
             ballot_submission__confirmed=True, speaker_id__in=data.keys(),
         ).order_by('speaker_id', 'debate_team_id', 'position')
@@ -1074,7 +1130,7 @@ class SpeakerRoundStandingsRoundsView(TournamentAPIMixin, TournamentPublicAPIMix
                     speaker_rounds[dt] = debate_team
                 speaker_rounds[dt].scores.extend(round_scores)
 
-        return data.values()
+        return list(data.values())
 
 
 @extend_schema(tags=['standings'], parameters=[
@@ -1206,6 +1262,7 @@ class PairingViewSet(RoundAPIMixin, ModelViewSet):
     @extend_schema(summary="Delete all pairings in the round")
     def delete_all(self, request, *args, **kwargs):
         self.get_queryset().delete()
+        self.obj = self.round
         self.log_action(type=ActionLogEntry.ActionType.DRAW_REGENERATE, agent=ActionLogEntry.Agent.API)
         return Response(status=204)  # No content
 
@@ -1226,7 +1283,7 @@ class GeneratePairingView(RoundAPIMixin, AdministratorAPIMixin, CreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         draw = self.perform_create(serializer)
-        response_serializer = serializers.RoundPairingSerializer(draw, many=True)
+        response_serializer = serializers.RoundPairingSerializer(draw, many=True, context=self.get_serializer_context())
 
         headers = self.get_success_headers(serializer.data)
         return Response(response_serializer.data, status=201, headers=headers)
@@ -1253,7 +1310,7 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
                 (view.action in ['list', 'retrieve', 'create'] and view.tournament.pref('participant_ballots') == 'private-urls' and view.participant_requester) or
                 (view.action == 'create' and view.tournament.pref('participant_ballots') == 'public') or
                 (view.action in ['list', 'retrieve'] and (
-                    view.tournament.pref('private_ballots_released') or
+                    (view.tournament.pref('private_ballots_released') and view.participant_requester is not None) or
                     view.tournament.pref('ballots_released') or
                     (view.tournament.pref('all_results_released') and view.tournament.pref('speaker_tab_released'))))
             )
@@ -1331,6 +1388,7 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
         instance = self.get_object()
         instance.discarded = True
         instance.save()
+        self.obj = instance
         self.log_action(type=ActionLogEntry.ActionType.BALLOT_DISCARD, agent=ActionLogEntry.Agent.API)
         return self.retrieve(request, *args, **kwargs)
 
@@ -1500,7 +1558,7 @@ class AvailabilitiesViewSet(RoundAPIMixin, AdministratorAPIMixin, APIView):
 
     def get_field(self):
         field = ParticipantAvailabilityForeignKeyField(many=True, view_name='api-availability-list')  # Dummy view name
-        field.root._context = {'request': self.request}
+        field.root._context = {'request': self.request, 'tournament': self.tournament}
         return field
 
     def get_filters(self):
@@ -1544,13 +1602,15 @@ class AvailabilitiesViewSet(RoundAPIMixin, AdministratorAPIMixin, APIView):
 
         return self.get(request, *args, **kwargs)
 
-    @extend_schema(summary="Mark objects as available")
+    @extend_schema(summary="Mark objects as available", description="Objects already marked as available are ignored.")
     def put(self, request, *args, **kwargs):
         objs = sorted(self.get_field().to_internal_value(request.data), key=lambda o: type(o).__name__)
         for model, participants in groupby(objs, key=type):
             contenttype = ContentType.objects.get_for_model(model)
             RoundAvailability.objects.bulk_create(
-                [RoundAvailability(content_type=contenttype, round=self.round, object_id=p.id) for p in participants])
+                [RoundAvailability(content_type=contenttype, round=self.round, object_id=p.id) for p in participants],
+                ignore_conflicts=True,
+            )
         self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
         return self.get(request, *args, **kwargs)
 
@@ -1567,6 +1627,67 @@ class AvailabilitiesViewSet(RoundAPIMixin, AdministratorAPIMixin, APIView):
         return self.get(request, *args, **kwargs)
 
     @extend_schema(summary="Delete class of availabilities", parameters=extra_params)
+    def delete(self, request, *args, **kwargs):
+        self.get_queryset().delete()
+        self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
+        return Response(status=204)
+
+
+@extend_schema(tags=['rounds'], parameters=round_parameters)
+class SideAllocationsView(RoundAPIMixin, TournamentPublicAPIMixin, GenericAPIView):
+    serializer_class = serializers.TeamSideAllocationSerializer
+    pagination_class = None
+    access_preference = 'public_side_allocations'
+    action_log_type_updated = ActionLogEntry.ActionType.SIDE_PREALLOCATIONS_SAVE
+    action_log_content_object_attr = None
+
+    list_permission = Permission.EDIT_ALLOCATESIDES
+    update_permission = Permission.EDIT_ALLOCATESIDES
+    destroy_permission = Permission.EDIT_ALLOCATESIDES
+
+    def get_queryset(self):
+        return super().get_queryset().select_related('team__tournament').order_by('team_id')
+
+    def get_validated_allocations(self):
+        serializer = self.get_serializer(data=self.request.data, many=True)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+    def create_allocations(self, allocations):
+        TeamSideAllocation.objects.bulk_create([
+            TeamSideAllocation(round=self.round, team=allocation['team'], side=allocation['side'])
+            for allocation in allocations if allocation['side'] is not None
+        ])
+
+    @extend_schema(summary="Get side pre-allocations of the round",
+        responses=serializers.TeamSideAllocationSerializer(many=True))
+    def get(self, request, *args, **kwargs):
+        serializer = self.get_serializer(self.get_queryset(), many=True)
+        return Response(serializer.data)
+
+    @extend_schema(summary="Replace all side pre-allocations of the round",
+        request=serializers.TeamSideAllocationSerializer(many=True),
+        responses=serializers.TeamSideAllocationSerializer(many=True))
+    def put(self, request, *args, **kwargs):
+        allocations = self.get_validated_allocations()
+        with transaction.atomic():
+            self.get_queryset().delete()
+            self.create_allocations(allocations)
+        self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
+        return self.get(request, *args, **kwargs)
+
+    @extend_schema(summary="Set or remove side pre-allocations of the included teams",
+        request=serializers.TeamSideAllocationSerializer(many=True),
+        responses=serializers.TeamSideAllocationSerializer(many=True))
+    def patch(self, request, *args, **kwargs):
+        allocations = self.get_validated_allocations()
+        with transaction.atomic():
+            self.get_queryset().filter(team__in=[allocation['team'] for allocation in allocations]).delete()
+            self.create_allocations(allocations)
+        self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
+        return self.get(request, *args, **kwargs)
+
+    @extend_schema(summary="Delete all side pre-allocations of the round")
     def delete(self, request, *args, **kwargs):
         self.get_queryset().delete()
         self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
@@ -1611,21 +1732,19 @@ class PreformedPanelViewSet(RoundAPIMixin, AdministratorAPIMixin, ModelViewSet):
     @extend_schema(summary="Delete all preformed panels from round")
     def delete_all(self, request, *args, **kwargs):
         self.get_queryset().delete()
+        self.obj = self.round
         self.log_action(type=ActionLogEntry.ActionType.PREFORMED_PANELS_DELETE, agent=ActionLogEntry.Agent.API)
         return Response(status=204)  # No content
 
     @extend_schema(summary="Add blank preformed panels")
     def add_blank(self, request, *args, **kwargs):
-        """Adds new complete set of panels, with calculated bracket and liveness."""
-        for i, (bracket_min, bracket_max, liveness) in enumerate(calculate_anticipated_draw(self.round), start=1):
-            PreformedPanel.objects.update_or_create(round=self.round, room_rank=i, defaults={
-                'bracket_max': bracket_max,
-                'bracket_min': bracket_min,
-                'liveness': liveness,
-            })
+        """Adds a complete set of panels with calculated brackets and liveness.
+        Existing panels keep their adjudicators and have their brackets and liveness refreshed."""
+        update_or_create_preformed_panels(self.round)
+        self.obj = self.round
         self.log_action(type=self.action_log_type_created, agent=ActionLogEntry.Agent.API)
 
-        return self.get(request, *args, **kwargs)
+        return self.list(request, *args, **kwargs)
 
 
 @extend_schema(tags=['users'])
@@ -1637,7 +1756,7 @@ class PreformedPanelViewSet(RoundAPIMixin, AdministratorAPIMixin, ModelViewSet):
     partial_update=extend_schema(summary="Patch user", parameters=[id_parameter]),
     destroy=extend_schema(summary="Deactivate user", parameters=[id_parameter]),
 )
-class UserViewSet(AdministratorAPIMixin, ModelViewSet):
+class UserViewSet(ModelViewSet):
     serializer_class = serializers.UserSerializer
     permission_classes = [IsAdminUser]
 
@@ -1663,7 +1782,6 @@ class UserViewSet(AdministratorAPIMixin, ModelViewSet):
 )
 class OwnUserViewSet(UserViewSet):
     serializer_class = serializers.UserSerializer
-    list_permission = True
 
     def get_object(self):
         queryset = self.filter_queryset(self.get_queryset())

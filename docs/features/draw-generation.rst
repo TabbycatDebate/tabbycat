@@ -140,19 +140,22 @@ There are four methods:
 
 Pre-allocated sides
 ^^^^^^^^^^^^^^^^^^^
-There isn't currently any way to edit side allocations from the front end. To do so from the back end, you need to create one ``TeamPositionAllocation`` entry for each team in each round. All teams must have an allocation for every round. There are a few ways to do this, take your pick:
+When sides are pre-allocated, each team needs a side allocation for each preliminary round. There are a few ways to enter them, take your pick:
 
 .. rst-class:: spaced-list
 
+* On the **Sides** page, which appears in the admin menu when the *Side allocations method* draw rule is set to *Pre-allocated*. You can choose each team's side for the next round that doesn't have a draw yet, or copy the sides teams had in a finished round (either the same sides or the opposite ones) to an upcoming round all at once.
 * If you're using the :ref:`importtournament command <importtournament-command>`, it reads sides from the file sides.csv.
-* You can do this from the Django admin interface (under Setup > Edit Database) by going to the relevant team and adding a **team position allocation** entry. That is:
+* Through the :ref:`API <api>`.
+
+* You can do this from the Django admin interface (under Setup > Edit Database) by going to the relevant team and adding a **team side allocation** entry. That is:
 
   #. Click **Admin** on the bottom right of any page after logging into an account with :ref:`superuser access <user-accounts>`.
   #. Next to **Teams**, click **Change**.
   #. Click on the name of the team you want to edit side allocations for.
-  #. Add or edit the entry or entries in the **Team position allocations** table at the bottom.
+  #. Add or edit the entry or entries in the **Team side allocations** table at the bottom.
 
-* You can also do this by writing a script that creates ``TeamPositionAllocation`` objects and saves them. Have a look at `draw/management/commands/generatesideallocations.py <https://github.com/TabbycatDebate/tabbycat/blob/master/tabbycat/draw/management/commands/generatesideallocations.py>`_ for an example.
+* You can also do this by writing a script that creates ``TeamSideAllocation`` objects and saves them. Have a look at `draw/management/commands/generatesideallocations.py <https://github.com/TabbycatDebate/tabbycat/blob/master/tabbycat/draw/management/commands/generatesideallocations.py>`_ for an example.
 
 .. _draw-pairing-method:
 
@@ -190,7 +193,11 @@ It's a bit more complicated than that, for two reasons:
 
 **Minimum cost matching** is a set of more flexible methods designed for APDA and other formats. These methods create either graphs between teams in the same bracket or a single graph between all teams, weighing all possible pairings for conflicts, and finding the minimum weight matching with the `Blossom algorithm <https://en.wikipedia.org/wiki/Blossom_algorithm>`_. Depending on the penalties set, this can have a greater effect than one-up-one-down.
 
-In addition to history and institution conflicts, it can try to minimize the number of times teams have seen a pulled-up team, and stabilise side balance. There is also an option to have the pullups decided by this method versus being decided beforehand. Having them decided beforehand is faster, but can result in a less optimal full draw. The difference is that when pullups are predetermined, the generator will create and solve for graphs for each bracket, rather than create one single big graph between all teams.
+When **avoid team history** is enabled, minimum cost matching prohibits rematches, regardless of the **team history penalty**.
+
+In addition to institution conflicts, it can try to minimize the number of times teams have seen a pulled-up team, and stabilise side balance. There is also an option to have the pullups decided by this method versus being decided beforehand. Having them decided beforehand is faster, but can result in a less optimal full draw. The difference is that when pullups are predetermined, the generator will create and solve for graphs for each bracket, rather than create one single big graph between all teams.
+
+**Cross-bracket penalty** applies to minimum cost matching including pullups. It penalises pairings between teams with different win totals, using the square of the gap and scaling against pullup and pairing penalties. Its default of 0 disables this penalty. This method uses **draw odd brackets** to rank pullup candidates; **pullup restriction** does not apply. Teams without previous opponents are treated as having the lowest draw strength when selecting pullups by draw-strength rank.
 
 When sides are pre-allocated, this general graph problem reduces to a bipartite graph, where we can apply to `Hungarian algorithm <https://en.wikipedia.org/wiki/Hungarian_algorithm>`_ with the same penalties as would be set under the general case.
 

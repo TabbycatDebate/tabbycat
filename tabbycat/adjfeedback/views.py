@@ -6,7 +6,7 @@ import math
 from django.contrib import messages
 from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce
-from django.forms import HiddenInput
+from django.forms import Form
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.html import conditional_escape, escape
@@ -32,7 +32,7 @@ from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.tables import TabbycatTableBuilder
 from utils.views import PostOnlyRedirectView, VueTableTemplateView
 
-from .forms import make_feedback_form_class, UpdateAdjudicatorScoresForm
+from .forms import FeedbackQuestionEditorForm, make_feedback_form_class, UpdateAdjudicatorScoresForm
 from .models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from .prefetch import populate_debate_adjudicators
 from .progress import get_feedback_progress
@@ -291,6 +291,22 @@ class LatestFeedbackView(FeedbackCardsView):
         return queryset.order_by('-timestamp')[:30]
 
 
+class TesterFeedbackView(FeedbackCardsView):
+    page_title = gettext_lazy("Feedback from Testers")
+    page_emoji = '✅'
+    extra_context = {
+        'feedback_testers_nav': True,
+        'feedback_empty_message': gettext_lazy("No feedback from testers has been submitted yet"),
+    }
+
+    def get_feedback_queryset(self):
+        return super().get_feedback_queryset().filter(
+            Q(source_adjudicator__adjudicator__is_tester=True) |
+            Q(source_adjudicator__adjudicator__adj_core=True),
+            source_adjudicator__debate__round__tournament=self.tournament,
+        ).order_by('-timestamp', '-pk')
+
+
 class CommentsFeedbackView(FeedbackCardsView):
     """View displaying the latest feedback."""
     page_title = gettext_lazy("Only Comments")
@@ -384,7 +400,7 @@ class BaseAddFeedbackIndexView(TournamentMixin, VueTableTemplateView):
         if tournament.pref('show_team_institutions'):
             teams_table.add_column({
                 'key': 'institution',
-                'icon': 'home',
+                'icon': 'house',
                 'tooltip': _("Institution"),
             }, [escape(team.institution.code) if team.institution else TabbycatTableBuilder.BLANK_TEXT for team in tournament.team_set.all()])
 
@@ -401,7 +417,7 @@ class BaseAddFeedbackIndexView(TournamentMixin, VueTableTemplateView):
         if tournament.pref('show_adjudicator_institutions'):
             adjs_table.add_column({
                 'key': 'institution',
-                'icon': 'home',
+                'icon': 'house',
                 'tooltip': _("Institution"),
             }, [escape(adj.institution.code) if adj.institution else TabbycatTableBuilder.BLANK_TEXT for adj in adjudicators])
 
@@ -687,7 +703,7 @@ class BaseJsonAttributeSetView(AdministratorMixin, TournamentMixin, LogActionMix
         return JsonResponse(json.dumps(True), safe=False)
 
 
-class SetAdjudicatorBreakingStatusView(AdministratorMixin, TournamentMixin, LogActionMixin, View):
+class SetAdjudicatorBreakingStatusView(BaseJsonAttributeSetView):
 
     edit_permission = Permission.EDIT_ADJ_BREAK
     action_log_type = ActionLogEntry.ActionType.ADJUDICATOR_BREAK_SET
@@ -695,7 +711,7 @@ class SetAdjudicatorBreakingStatusView(AdministratorMixin, TournamentMixin, LogA
     adj_field = 'breaking'
 
 
-class SetAdjudicatorTesterStatusView(AdministratorMixin, TournamentMixin, LogActionMixin, View):
+class SetAdjudicatorTesterStatusView(BaseJsonAttributeSetView):
 
     edit_permission = Permission.EDIT_ADJ_TESTER
     action_log_type = ActionLogEntry.ActionType.ADJUDICATOR_TESTER_SET
@@ -875,25 +891,27 @@ class UpdateAdjudicatorScoresView(AdministratorMixin, LogActionMixin, Tournament
 
 class AdjFeedbackQuestionsFormset(CustomQuestionFormsetView):
     formset_model = AdjudicatorFeedbackQuestion
-    formset_factory_kwargs = {
-        'fields': [
-            'tournament', 'for_content_type',
-            'name', 'reference', 'from_adj', 'from_team',
-            'text', 'help_text', 'answer_type', 'required', 'min_value', 'max_value', 'choices',
-        ],
-        'widgets': {
-            'tournament': HiddenInput,
-            'for_content_type': HiddenInput,
-        },
-    }
+    question_form_class = FeedbackQuestionEditorForm
     question_model = AdjudicatorFeedback
-    success_url = 'adjfeedback-overview'
 
     page_emoji = '❓'
     page_title = gettext_lazy("Custom Feedback Questions")
 
-    def get_page_subtitle(self):
-        return ''
+    success_message = gettext_lazy("Feedback questions were successfully saved.")
+    editor_help = gettext_lazy(
+        "Use Add question to add a feedback question, then drag its handle or use the arrow buttons to reorder it. "
+        "Questions with neither audience selected are inactive. The overall score is controlled by feedback settings.")
+
+    def get_system_questions(self, model, data, editable):
+        return Form(data=data), [{
+            'label': _("Overall score"), 'type': _("Number"), 'required': True, 'toggle': None,
+            'help_text': _("Minimum: %(min)s; maximum: %(max)s; step: %(step)s.") % {
+                'min': self.tournament.pref('adj_min_score'),
+                'max': self.tournament.pref('adj_max_score'),
+                'step': self.tournament.pref('adj_score_step'),
+            },
+            'condition': _("Configured in feedback settings."),
+        }], None
 
 
 # ==============================================================================

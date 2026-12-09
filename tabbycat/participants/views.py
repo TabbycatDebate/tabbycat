@@ -6,6 +6,7 @@ from operator import itemgetter
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.db.models import Count, Max, Prefetch, Q
 from django.db.models.functions import Coalesce
 from django.forms import HiddenInput
@@ -53,7 +54,7 @@ class BaseParticipantsListView(TournamentMixin, VueTableTemplateView):
 
     def get_tables(self):
         adjudicators = self.tournament.adjudicator_set.select_related('institution')
-        adjs_table = TabbycatTableBuilder(view=self, title=_("Adjudicators"), sort_key="name")
+        adjs_table = TabbycatTableBuilder(view=self, title=_("Adjudicators"), sort_key="name", admin=self.admin)
         adjs_table.add_adjudicator_columns(adjudicators)
 
         speakers = Speaker.objects.filter(team__tournament=self.tournament).select_related(
@@ -230,6 +231,15 @@ class EmailTeamRegistrationView(TournamentTemplateEmailCreateView):
     message_template = 'team_email_message'
 
     tournament_redirect_pattern_name = 'participants-list'
+    template_variables = TournamentTemplateEmailCreateView.template_variables + [
+        ("SHORT", gettext_lazy("recipient team short name")),
+        ("LONG", gettext_lazy("recipient team long name")),
+        ("CODE", gettext_lazy("recipient team code name")),
+        ("EMOJI", gettext_lazy("recipient team emoji")),
+        ("BREAK", gettext_lazy("break categories the recipient team is in")),
+        ("SPEAKERS", gettext_lazy("list of speakers in the recipient team")),
+        ("INSTITUTION", gettext_lazy("recipient team institution name")),
+    ]
 
     def get_queryset(self):
         return Speaker.objects.filter(team__tournament=self.tournament).select_related('team').prefetch_related('team__speaker_set')
@@ -569,28 +579,43 @@ class EditSpeakerCategoryEligibilityView(AdministratorMixin, TournamentMixin, Vu
 class UpdateEligibilityEditView(LogActionMixin, AdministratorMixin, TournamentMixin, View):
     action_log_type = ActionLogEntry.ActionType.SPEAKER_ELIGIBILITY_EDIT
     participant_model = Speaker
+    participant_tournament_field = 'team__tournament'
+    category_model = SpeakerCategory
     many_to_many_field = 'categories'
     edit_permission = Permission.EDIT_SPEAKER_ELIGIBILITY
 
-    def set_category_eligibility(self, participant, sent_status):
-        category_id = sent_status['type']
+    def set_category_eligibility(self, participant, category_id, checked):
         many_to_many_model = getattr(participant, self.many_to_many_field)
         marked_eligible = category_id in {c.id for c in many_to_many_model.all()}
-        if sent_status['checked'] and not marked_eligible:
+        if checked and not marked_eligible:
             many_to_many_model.add(category_id)
-        elif not sent_status['checked'] and marked_eligible:
+        elif not checked and marked_eligible:
             many_to_many_model.remove(category_id)
 
     def post(self, request, *args, **kwargs):
-        body = self.request.body.decode('utf-8')
-        posted_info = json.loads(body)
+        try:
+            updates = {
+                int(participant_id): (int(status['type']), status['checked'])
+                for participant_id, status in json.loads(request.body).items()
+            }
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+            return JsonResponse({'status': 'false', 'message': _("Invalid eligibility update.")}, status=400)
 
         try:
-            participant_ids = [int(key) for key in posted_info.keys()]
-            participants = self.participant_model.objects.prefetch_related(self.many_to_many_field).in_bulk(participant_ids)
-            for participant_id, participant in participants.items():
-                self.set_category_eligibility(participant, posted_info[str(participant_id)])
-            self.log_action()
+            participants = self.participant_model.objects.filter(
+                **{self.participant_tournament_field: self.tournament},
+            ).prefetch_related(self.many_to_many_field).in_bulk(updates)
+            category_ids = {category_id for category_id, _checked in updates.values()}
+            categories = self.category_model.objects.filter(tournament=self.tournament, pk__in=category_ids)
+            if participants.keys() != updates.keys() or categories.count() != len(category_ids):
+                return JsonResponse({
+                    'status': 'false', 'message': _("Participants and categories must belong to this tournament."),
+                }, status=400)
+
+            with transaction.atomic():
+                for participant_id, (category_id, checked) in updates.items():
+                    self.set_category_eligibility(participants[participant_id], category_id, checked)
+                self.log_action()
         except Exception:
             message = "Error handling eligibility updates"
             logger.exception(message)

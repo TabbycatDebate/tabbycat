@@ -3,7 +3,7 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Avg, Count, Prefetch
+from django.db.models import Avg, Count, Exists, OuterRef, Prefetch
 from django.utils.html import escape, mark_safe
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.generic.base import TemplateView
@@ -15,7 +15,7 @@ from notifications.models import BulkNotification
 from notifications.views import RoundTemplateEmailCreateView
 from options.utils import use_team_code_names
 from participants.models import Speaker, SpeakerCategory, Team
-from results.models import SpeakerScore, TeamScore
+from results.models import ScoreCriterion, SpeakerScore, TeamScore
 from tournaments.mixins import PublicTournamentPageMixin, RoundMixin, SingleObjectFromTournamentMixin, TournamentMixin
 from tournaments.models import Round
 from users.permissions import Permission
@@ -27,9 +27,10 @@ from utils.views import VueTableTemplateView
 from .base import StandingsError
 from .diversity import get_diversity_data_sets
 from .round_results import add_speaker_round_results, add_team_round_results, add_team_round_results_public
-from .speakers import SpeakerStandingsGenerator
+from .speakers import (AverageCriterionScoreMetricAnnotator, SpeakerStandingsGenerator,
+    TotalCriterionScoreMetricAnnotator)
 from .teams import TeamStandingsGenerator
-from .templatetags.standingsformat import metricformat
+from .templatetags.standingsformat import metricformat, rankingformat
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,9 @@ class BaseStandingsView(RoundMixin, VueTableTemplateView):
         """Returns all the rounds that should be included in the tab."""
         return self.tournament.prelim_rounds(until=self.round).order_by('seq')
 
+    def add_ranking_columns(self, table, standings):
+        table.add_ranking_columns(standings)
+
     def get_standings_error_message(self, e):
         if self.request.user.is_superuser:
             instructions = self.admin_standings_error_instructions
@@ -132,6 +136,41 @@ class BaseStandingsView(RoundMixin, VueTableTemplateView):
         standings_options_url = reverse_tournament('options-tournament-section', self.tournament, kwargs={'section': 'standings'})
         instructions %= {'standings_options_url': standings_options_url}
         return mark_safe(message + instructions)
+
+
+class CategoryRankColumnsMixin:
+    """Adds one rank column for every category to otherwise overall standings."""
+
+    def get_rank_categories(self):
+        raise NotImplementedError
+
+    def get_category_standings(self, category):
+        raise NotImplementedError
+
+    def add_ranking_columns(self, table, standings):
+        super().add_ranking_columns(table, standings)
+        standing_infos = list(standings)
+        for category in self.get_rank_categories():
+            category_rankings = {
+                info.instance_id: info.rankings['rank']
+                for info in self.get_category_standings(category)
+                if 'rank' in info.rankings
+            }
+
+            table.add_column(
+                {
+                    'key': 'category-' + category.slug,
+                    'title': category.name,
+                    'tooltip': _("%(category)s rank") % {'category': category.name},
+                },
+                [
+                    {
+                        'text': rankingformat(category_rankings[info.instance_id]),
+                        'sort': category_rankings[info.instance_id][0],
+                    } if info.instance_id in category_rankings else ''
+                    for info in standing_infos
+                ],
+            )
 
 
 class PublicTabMixin(PublicTournamentPageMixin):
@@ -205,6 +244,7 @@ class BaseSpeakerStandingsView(BaseStandingsView):
     rankings = ('rank',)
     missable_preference = None
     missable_field = None
+    standalone_criterion = None
 
     def get_standings(self):
         if self.round is None:
@@ -219,7 +259,9 @@ class BaseSpeakerStandingsView(BaseStandingsView):
 
         metrics, extra_metrics = self.get_metrics()
         rank_filter = self.get_rank_filter()
-        generator = SpeakerStandingsGenerator(metrics, self.rankings, extra_metrics, rank_filter=rank_filter)
+        generator = SpeakerStandingsGenerator(metrics, self.rankings, extra_metrics,
+            tournament=self.tournament, standalone_criterion=self.standalone_criterion,
+            rank_filter=rank_filter)
         standings = generator.generate(speakers, round=self.round)
 
         rounds = self.get_rounds()
@@ -246,7 +288,7 @@ class BaseSpeakerStandingsView(BaseStandingsView):
                     info.speaker.anonymise = True
                     info.speaker.team.anonymise = True
 
-        table.add_ranking_columns(standings)
+        self.add_ranking_columns(table, standings)
         table.add_speaker_columns([info.speaker for info in standings])
         table.add_team_columns([info.speaker.team for info in standings])
 
@@ -326,6 +368,21 @@ class SpeakerStandingsView(AdministratorMixin, BaseSubstantiveSpeakerStandingsVi
     view_permission = Permission.VIEW_SPEAKERSSTANDINGS
 
 
+class SpeakerCategoryRankStandingsView(AdministratorMixin, CategoryRankColumnsMixin,
+        BaseSubstantiveSpeakerStandingsView):
+    template_name = 'speaker_standings.html'
+    page_title = gettext_lazy("Speaker Standings by Category")
+    view_permission = Permission.VIEW_SPEAKERSSTANDINGS
+
+    def get_rank_categories(self):
+        return self.tournament.speakercategory_set.all()
+
+    def get_category_standings(self, category):
+        metrics, extra_metrics = self.get_metrics()
+        generator = SpeakerStandingsGenerator(metrics, self.rankings, extra_metrics, rank_filter=self.get_rank_filter())
+        return generator.generate(self.get_speakers().filter(categories=category), round=self.round)
+
+
 class PublicSpeakerTabView(PublicTabMixin, BaseSubstantiveSpeakerStandingsView):
     page_title = gettext_lazy("Speaker Tab")
     public_page_preference = 'speaker_tab_released'
@@ -339,7 +396,7 @@ class BaseSpeakerCategoryStandingsView(SingleObjectFromTournamentMixin, BaseSubs
     slug_url_kwarg = 'category'
 
     def get_speakers(self):
-        return self.object.speaker_set.all()
+        return super().get_speakers().filter(categories=self.object)
 
     def get_page_title(self):
         return _("%(category)s Speaker Standings") % {'category': self.object.name}
@@ -383,9 +440,9 @@ class BaseReplyStandingsView(BaseSpeakerStandingsView):
         if self.tournament.reply_position is None:
             raise StandingsError(_("Reply speeches aren't enabled in this tournament."))
         return Speaker.objects.filter(
+            Exists(SpeakerScore.objects.filter(speaker_id=OuterRef('pk'), position=self.tournament.reply_position)),
             team__tournament=self.tournament,
-            speakerscore__position=self.tournament.reply_position,
-        ).distinct()
+        )
 
     def get_metrics(self):
         return ('replies_avg',), ('replies_stddev', 'replies_count')
@@ -413,6 +470,72 @@ class PublicReplyTabView(PublicTabMixin, BaseReplyStandingsView):
     page_title = gettext_lazy("Reply Speaker Tab")
     public_page_preference = 'replies_tab_released'
     public_limit_preference = 'replies_tab_limit'
+
+
+class BaseCriterionStandingsView(SingleObjectFromTournamentMixin, BaseSubstantiveSpeakerStandingsView):
+    """Speaker standings view for a single score criterion."""
+
+    model = ScoreCriterion
+    slug_field = 'seq'
+    slug_url_kwarg = 'criterion'
+
+    @property
+    def standalone_criterion(self):
+        return self.object
+
+    def get_queryset(self):
+        # These standings are over substantive speeches, so a criterion scored
+        # only on replies has no tab; its URL 404s, as an unknown criterion's
+        # does.
+        return super().get_queryset().exclude(speech_type=ScoreCriterion.SpeechType.REPLY)
+
+    def get_speakers(self):
+        return Speaker.objects.filter(
+            team__tournament=self.tournament,
+            speakerscore__speakercriterionscore__criterion=self.object,
+        ).distinct()
+
+    def get_metrics(self):
+        return (AverageCriterionScoreMetricAnnotator.build_key(self.object.seq),), (
+            TotalCriterionScoreMetricAnnotator.build_key(self.object.seq), 'count')
+
+    def get_page_title(self):
+        return _("%(criterion)s Speaker Standings") % {'criterion': self.object.name}
+
+    def integer_score_columns(self, rounds):
+        # The criterion's own total, rather than the overall speaker score total.
+        if self.object.step % 1 == 0:
+            return [TotalCriterionScoreMetricAnnotator.build_key(self.object.seq)]
+        return []
+
+    def add_round_results(self, standings, rounds):
+        add_speaker_round_results(standings, rounds, self.tournament, criterion=self.object)
+        # The per-round columns hold criterion scores, so they follow the
+        # criterion's own step rather than the tournament's speaker score step.
+        if self.object.step % 1 == 0:
+            is_consensus_by_round = [
+                self.tournament.ballots_per_debate(rd.stage) == 'per-debate' for rd in rounds]
+            for info in standings:
+                for i, is_consensus in enumerate(is_consensus_by_round):
+                    if is_consensus and info.scores[i] is not None and info.scores[i].is_integer():
+                        info.scores[i] = int(info.scores[i])
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        return super().get(request, *args, **kwargs)
+
+
+class CriterionStandingsView(AdministratorMixin, BaseCriterionStandingsView):
+    view_permission = Permission.VIEW_SPEAKERSSTANDINGS
+
+
+class PublicCriterionTabView(PublicTabMixin, BaseCriterionStandingsView):
+    public_page_preference = 'criterion_tabs_released'
+    public_limit_preference = 'speaker_tab_limit'
+
+    def get_page_title(self):
+        title = _("%(criterion)s Speaker Tab") % {'criterion': self.object.name}
+        return self.append_limit(title)
 
 
 # ==============================================================================
@@ -464,7 +587,7 @@ class BaseTeamStandingsView(BaseStandingsView):
             logger.exception("Error generating standings: " + str(e))
             return table
 
-        table.add_ranking_columns(standings)
+        self.add_ranking_columns(table, standings)
         table.add_team_columns([info.team for info in standings], show_break_categories=True)
 
         table.add_standings_results_columns(standings, rounds, self.show_ballots())
@@ -491,6 +614,27 @@ class TeamStandingsView(AdministratorMixin, BaseTeamStandingsView):
     template_name = 'team_standings.html'  # add info alerts
     rankings = ('rank',)
     view_permission = Permission.VIEW_TEAMSTANDINGS
+
+    def show_ballots(self):
+        return True
+
+
+class TeamCategoryRankStandingsView(AdministratorMixin, CategoryRankColumnsMixin,
+        BaseTeamStandingsView):
+    template_name = 'team_standings.html'
+    page_title = gettext_lazy("Team Standings")
+    page_subtitle = gettext_lazy("for all categories")
+    rankings = ('rank',)
+    view_permission = Permission.VIEW_TEAMSTANDINGS
+
+    def get_rank_categories(self):
+        return self.tournament.breakcategory_set.all()
+
+    def get_category_standings(self, category):
+        metrics = self.tournament.pref('team_standings_precedence')
+        extra_metrics = self.tournament.pref('team_standings_extra_metrics')
+        generator = TeamStandingsGenerator(metrics, self.rankings, extra_metrics)
+        return generator.generate(category.team_set.all(), round=self.round)
 
     def show_ballots(self):
         return True
@@ -597,7 +741,7 @@ class PublicCurrentTeamStandingsView(PublicTournamentPageMixin, VueTableTemplate
         # Pre-sort, as Vue tables can't do two sort keys
         teams = sorted(teams, key=lambda t: (-t.points, getattr(t, name_attr)))
         key, title = ('points', _("Points")) if self.tournament.pref('teams_in_debate') == 4 else ('wins', _("Wins"))
-        header = {'key': key, 'tooltip': title, 'icon': 'bar-chart'}
+        header = {'key': key, 'tooltip': title, 'icon': 'chart-no-axes-column-increasing'}
 
         table = TabbycatTableBuilder(view=self, sort_order='desc')
         table.add_team_columns(teams)
@@ -681,6 +825,12 @@ class EmailTeamStandingsView(RoundTemplateEmailCreateView):
     message_template = 'team_points_email_message'
 
     round_redirect_pattern_name = 'tournament-complete-round-check'
+    template_variables = RoundTemplateEmailCreateView.template_variables + [
+        ("ROUND", gettext_lazy("round name")),
+        ("URL", gettext_lazy("link to public team standings (if enabled)")),
+        ("TEAM", gettext_lazy("recipient team name")),
+        ("POINTS", gettext_lazy("recipient team points total")),
+    ]
 
     def get_queryset(self):
         return Speaker.objects.filter(team__tournament=self.tournament)

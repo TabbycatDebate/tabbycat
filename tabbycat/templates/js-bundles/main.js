@@ -2,7 +2,8 @@
 import { createApp, defineAsyncComponent } from 'vue'
 import { createPinia } from 'pinia'
 import * as Sentry from '@sentry/vue';
-import feather from 'feather-icons'
+import { createIcons } from 'lucide'
+import { icons } from '../icons.js'
 import 'bootstrap' // Import bootstrap javascript plugins
 const $ = window.jQuery
 
@@ -16,6 +17,7 @@ import DiversityContainer from '../../participants/templates/DiversityContainer.
 import PrintableBallot from '../../printing/templates/PrintableBallot.vue'
 import BallotEntryContainer from '../../results/templates/BallotEntryContainer.vue'
 import ResultsTablesContainer from '../../results/templates/ResultsTablesContainer.vue'
+import QuestionEditorContainer from '../../registration/templates/QuestionEditorContainer.vue'
 import ScheduleEditorContainer from '../../tournaments/templates/ScheduleEditorContainer.vue'
 import TournamentOverviewContainer from '../../tournaments/templates/TournamentOverviewContainer.vue'
 // Allocations
@@ -100,8 +102,8 @@ $(document).ready(() => {
     html: true,
   })
 
-  // Feather shim for icons
-  feather.replace()
+  // Render icons in server-generated templates as SVG.
+  createIcons({ icons, nameAttr: 'data-icon', attrs: { class: 'svg-icon' } })
 
   // Remove the pre-expanded sidebar states for mobile (they overlap)
   if ($(window).width() < 768) {
@@ -185,6 +187,7 @@ vueComponents.EliminationBracketContainer = EliminationBracketContainer
 // Divisions Containers
 vueComponents.DiversityContainer = DiversityContainer
 vueComponents.ScheduleEditorContainer = ScheduleEditorContainer
+vueComponents.QuestionEditorContainer = QuestionEditorContainer
 vueComponents.TournamentOverviewContainer = TournamentOverviewContainer
 // Printables
 vueComponents.PrintableBallot = PrintableBallot

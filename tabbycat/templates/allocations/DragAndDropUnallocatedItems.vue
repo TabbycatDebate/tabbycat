@@ -1,4 +1,5 @@
 <script setup>
+import SvgIcon from '../components/SvgIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import DroppableItem from './DroppableItem.vue'
 import { useDragAndDropStore } from './DragAndDropStore.js'
@@ -165,7 +166,10 @@ onBeforeUnmount(() => {
       :handle-drop="handleUnusedDrop"
       :drop-context="{ 'assignment': null, 'position': null }"
     >
-      <section class="mb-1 d-flex">
+      <section
+        class="mb-1 d-flex"
+        data-allocation-ignore
+      >
         <div class="small mt-2 pl-1 text-muted text-unselectable">
           <span
             v-for="(value, key) in sorts"
@@ -178,8 +182,8 @@ onBeforeUnmount(() => {
           @dragover.prevent
           @mousedown="resizeStart"
         >
-          <i
-            data-feather="menu"
+          <svg-icon
+            name="menu"
             class="mx-auto d-block"
           />
         </div>

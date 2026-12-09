@@ -1,14 +1,18 @@
 """Standings generator for speakers."""
 
 import logging
+from functools import partialmethod
 
-from django.db.models import Avg, Case, Count, F, FloatField, Max, Min, Q, StdDev, Sum, When
+from django.db.models import Avg, Case, Count, F, FilteredRelation, FloatField, Max, Min, Q, StdDev, Subquery, Sum, Value, When
 from django.db.models.functions import Cast, NullIf, Round as RoundScore
+from django.db.models.lookups import Exact, In
 from django.utils.translation import gettext_lazy as _
 
+from draw.models import DebateTeam
+from results.models import BallotSubmission
 from tournaments.models import Round
 
-from .base import BaseStandingsGenerator
+from .base import BaseStandingsGenerator, StandingsError
 from .metrics import QuerySetMetricAnnotator, SCORE_PRECISION
 from .ranking import BasicRankAnnotator
 
@@ -23,11 +27,24 @@ class SpeakerScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
     """Base class for annotators for metrics based on conditional aggregations
     of SpeakerScore instances."""
 
+    query_group = 'speakerscore'
     function = None
     replies = False
-    field = 'speakerscore__score'
+    filter_positions = True
+    field = 'standings_speakerscore__score'
     where_value = None
     round_value = True
+
+    def get_annotation_filter(self, round):
+        """Returns the Q object restricting which speeches the metric counts."""
+        if not self.filter_positions:
+            return Q()
+        if self.replies:
+            annotation_filter = Q(standings_speakerscore__position=round.tournament.reply_position)
+        else:
+            annotation_filter = Q(standings_speakerscore__position__lte=round.tournament.last_substantive_position)
+
+        return annotation_filter
 
     def get_annotation(self, round):
         annotation = self.get_aggregation(round)
@@ -37,25 +54,16 @@ class SpeakerScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
 
     def get_aggregation(self, round):
         """Build the unrounded aggregate so derived metrics round only once."""
-
-        annotation_filter = Q(
-            speakerscore__ballot_submission__confirmed=True,
-            speakerscore__debate_team__debate__round__seq__lte=round.seq,
-            speakerscore__debate_team__debate__round__stage=Round.Stage.PRELIMINARY,
-            speakerscore__ghost=False,
-        )
-        if self.replies:
-            annotation_filter &= Q(speakerscore__position=round.tournament.reply_position)
-        else:
-            annotation_filter &= Q(speakerscore__position__lte=round.tournament.last_substantive_position)
-
-        return self.function(self.field, filter=annotation_filter)
+        return self.function(self.field, filter=self.get_annotation_filter(round))
 
 
 class TeamMetricQuerySetMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
 
-    combinable = False
+    query_group = 'team__debateteam__teamscore'
     round_value = False
+
+    def get_field(self):
+        return self.field
 
     def get_annotation(self, round):
         """Returns a QuerySet annotated with the metric."""
@@ -67,7 +75,7 @@ class TeamMetricQuerySetMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
         if self.where_value is not None:
             annotation_filter &= Q(**{self.field: self.where_value})
 
-        return self.function(self.field, filter=annotation_filter)
+        return self.function(self.get_field(), filter=annotation_filter)
 
 
 class TotalSpeakerScoreMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
@@ -242,13 +250,16 @@ class TrimmedMeanSpeakerScoreMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator
         # that the main annotation will know what 'count' means. We can't do
         # this inline in get_annotation() because Django doesn't support the
         # syntax F('count') > 2, and we're forced to use count__gt=2 instead.
-        queryset = self.SpeechCount().get_annotated_queryset(queryset, round=round)
+        count = self.SpeechCount()
+        count.filter_positions = self.filter_positions
+        queryset = count.get_annotated_queryset(queryset, round=round)
         return super().get_annotated_queryset(queryset, round=round)
 
     def get_annotation(self, round=None):
-        total = TotalSpeakerScoreMetricAnnotator().get_aggregation(round)
-        highest = self.MaximumScore().get_aggregation(round)
-        lowest = self.MinimumScore().get_aggregation(round)
+        annotators = (TotalSpeakerScoreMetricAnnotator(), self.MaximumScore(), self.MinimumScore())
+        for annotator in annotators:
+            annotator.filter_positions = self.filter_positions
+        total, highest, lowest = (annotator.get_aggregation(round) for annotator in annotators)
 
         return RoundScore(Case(
             When(speech_count__gt=2, then=(total - highest - lowest) / (F('speech_count') - 2)),
@@ -264,8 +275,103 @@ class SpeakerScoreRankingsMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
     abbr = _("SRank")
     function = Sum
     ascending = True
-    field = 'speakerscore__rank'
+    field = 'standings_speakerscore__rank'
     round_value = False
+
+
+# ==============================================================================
+# Score criterion metric annotators
+# ==============================================================================
+
+class BaseCriterionMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
+    """Base class for metrics on a single score criterion. These are keyed by
+    the criterion's seq, so use criterion_metric_annotator_classes() to build
+    them for a tournament rather than instantiating these directly."""
+
+    field = 'standings_speakerscore__speakercriterionscore__score'
+    key_prefix = None  # must be set by subclasses
+    name_format = None  # must be set by subclasses
+    abbr_format = None  # must be set by subclasses
+
+    query_group = 'speakerscore__speakercriterionscore'
+
+    # Set by views dedicated to a single criterion, where the criterion's name
+    # is already in the page title and would just repeat in every column.
+    standalone = False
+
+    def __init__(self, criterion):
+        self.criterion = criterion
+        self.key = self.build_key(criterion.seq)
+        self.name = self.name_format % {'criterion': criterion.name}
+        self.abbr = self.short_abbr if self.standalone else (
+            self.abbr_format % {'criterion': criterion.name})
+
+    @classmethod
+    def build_key(cls, seq):
+        return '%s%d' % (cls.key_prefix, seq)
+
+    @classmethod
+    def choice_label(cls):
+        return (cls.name_format % {'criterion': cls.criterion_name}).capitalize()
+
+    def get_annotation_filter(self, round):
+        # The inherited filter restricts this to the substantive speeches, as
+        # for the other speaker metrics. The criterion's own speech_type
+        # doesn't narrow it further: a criterion is only ever scored on the
+        # speeches it applies to, and one scored only on replies has no
+        # standings of its own.
+        return super().get_annotation_filter(round) & Q(
+            standings_speakerscore__speakercriterionscore__criterion=self.criterion)
+
+
+class TotalCriterionScoreMetricAnnotator(BaseCriterionMetricAnnotator):
+    """Metric annotator for total score on a single criterion."""
+    key_prefix = "criterion_total_"
+    name_format = _("total for %(criterion)s")
+    abbr_format = _("%(criterion)s Total")
+    short_abbr = _("Total")
+    function = Sum
+
+
+class AverageCriterionScoreMetricAnnotator(BaseCriterionMetricAnnotator):
+    """Metric annotator for average score on a single criterion."""
+    key_prefix = "criterion_avg_"
+    name_format = _("average for %(criterion)s")
+    abbr_format = _("%(criterion)s Avg")
+    short_abbr = _("Avg")
+    function = Avg
+
+
+def is_criterion_metric_key(key):
+    """Whether `key` names a score criterion metric. The criteria themselves are
+    per-tournament, so preference validation, which has no tournament to hand,
+    checks the key's shape only; unavailable criteria raise a StandingsError
+    when the standings are generated."""
+    for base in (AverageCriterionScoreMetricAnnotator, TotalCriterionScoreMetricAnnotator):
+        if key.startswith(base.key_prefix) and key[len(base.key_prefix):].isdigit():
+            return True
+    return False
+
+
+def criterion_metric_annotator_classes(tournament, standalone_criterion=None):
+    """Returns the metric annotator classes for the tournament's score criteria,
+    keyed by metric key. Criteria scored only on replies are left out, since
+    these metrics are over substantive speeches. Each binds its criterion, so that they can
+    be used like the classes in SpeakerStandingsGenerator's static dict.
+
+    `standalone_criterion`, if given, is the criterion whose page this is, and
+    so whose metrics should be labelled without repeating its name."""
+    classes = {}
+    for criterion in tournament.substantive_score_criteria:
+        for base in (AverageCriterionScoreMetricAnnotator, TotalCriterionScoreMetricAnnotator):
+            key = base.build_key(criterion.seq)
+            classes[key] = type(base.__name__, (base,), {
+                '__init__': partialmethod(base.__init__, criterion),
+                'key': key,
+                'criterion_name': criterion.name,
+                'standalone': criterion == standalone_criterion,
+            })
+    return classes
 
 
 # ==============================================================================
@@ -315,3 +421,72 @@ class SpeakerStandingsGenerator(BaseStandingsGenerator):
     }
 
     tournament_field = 'team__tournament'
+
+    def get_queryset_for_metrics(self, queryset, standings, tournament, round):
+        queryset = super().get_queryset_for_metrics(queryset, standings, tournament, round)
+        score_annotators = [a for a in self.metric_annotators
+            if isinstance(a, SpeakerScoreQuerySetMetricAnnotator) and not isinstance(a, TeamMetricQuerySetMetricAnnotator)]
+        if not score_annotators:
+            return queryset
+
+        # The join already restricts positions unless substantive and reply
+        # metrics share it. Current views and API endpoints request them
+        # separately; only mixed queries need per-aggregate filters.
+        mixed_positions = len({a.replies for a in score_annotators}) > 1
+        for annotator in score_annotators:
+            annotator.filter_positions = mixed_positions
+
+        positions = Q()
+        if any(a.replies for a in score_annotators):
+            positions |= Q(speakerscore__position=round.tournament.reply_position)
+        if any(not a.replies for a in score_annotators):
+            positions |= Q(speakerscore__position__lte=round.tournament.last_substantive_position)
+
+        debate_teams = DebateTeam.objects.filter(
+            debate__round__tournament=tournament,
+            debate__round__seq__lte=round.seq,
+            debate__round__stage=Round.Stage.PRELIMINARY,
+        ).order_by().values('pk')
+        ballots = BallotSubmission.objects.filter(
+            confirmed=True, debate__round__tournament=tournament,
+        ).order_by().values('pk')
+        condition = positions & Q(speakerscore__ghost=False)
+        # Explicit comparisons retain hashed membership subplans, avoiding
+        # repeated joins for every score. Value(True) keeps "= TRUE" in SQL.
+        condition &= Q(Exact(In(F('speakerscore__debate_team_id'), Subquery(debate_teams)), Value(True)))
+        condition &= Q(Exact(In(F('speakerscore__ballot_submission_id'), Subquery(ballots)), Value(True)))
+        return queryset.annotate(standings_speakerscore=FilteredRelation(
+            'speakerscore', condition=condition,
+        ))
+
+    def __init__(self, metrics, rankings, extra_metrics=(), tournament=None,
+            standalone_criterion=None, **options):
+        # Score criteria are per-tournament rows, so their annotator classes
+        # can't live in the class-level dict; build them per instance.
+        if tournament is not None:
+            self.metric_annotator_classes = {
+                **self.metric_annotator_classes,
+                **criterion_metric_annotator_classes(tournament, standalone_criterion),
+            }
+            unavailable = [m for m in (*metrics, *extra_metrics)
+                if is_criterion_metric_key(m) and m not in self.metric_annotator_classes]
+            if unavailable:
+                raise StandingsError(_(
+                    "The speaker standings reference unavailable score criteria: %(metrics)s. "
+                    "Update the speaker standings precedence and extra metrics in Setup > Standings.",
+                ) % {'metrics': ", ".join(dict.fromkeys(unavailable))})
+        super().__init__(metrics, rankings, extra_metrics, **options)
+
+    @classmethod
+    def get_metric_choices(cls, ranked_only=True, for_extra=False, tournament=None):
+        """Adds this tournament's score criteria to the standard choices."""
+        choices = super().get_metric_choices(ranked_only=ranked_only, for_extra=for_extra)
+        if tournament is None:
+            return choices
+
+        criterion_choices = [
+            (key, annotator.choice_label())
+            for key, annotator in criterion_metric_annotator_classes(tournament).items()
+        ]
+        criterion_choices.sort(key=lambda x: x[1])
+        return choices + criterion_choices

@@ -21,31 +21,43 @@ TEMPLATES[0]['OPTIONS']['loaders'] = [
 USE_WEBPACK_SERVER = True
 
 # ==============================================================================
-# Redis
+# Channels & cache (PostgreSQL by default; optional Redis)
 # ==============================================================================
 
-USE_REDIS_LOCALLY = False
+from .postgres_channels_cache import postgres_channel_layers, postgres_database_cache
 
-# Option to run channels/cache on Redis locally (requires redis install)
+# Set TABBYCAT_USE_REDIS_CHANNELS_CACHE=1 to use Redis for channels and page
+# cache instead of PostgreSQL. Requires a running Redis server and:
+# pipenv install --categories=redis-channels-cache
+USE_REDIS_LOCALLY = os.environ.get('TABBYCAT_USE_REDIS_CHANNELS_CACHE', '').lower() in {
+    '1',
+    'true',
+    'yes',
+}
+
 if USE_REDIS_LOCALLY:
     CHANNEL_LAYERS = {
-        "default": {
-            "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {
-                "hosts": [("localhost", 6379)],
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                'hosts': [{'address': 'redis://localhost:6379', 'socket_timeout': 10}],
+                'group_expiry': 10800,
             },
         },
     }
     CACHES = {
-        "default": {
-            "BACKEND": "django_redis.cache.RedisCache",
-            "LOCATION": "redis://127.0.0.1:6379/1",
-            "OPTIONS": {
-                "CLIENT_CLASS": "django_redis.client.DefaultClient",
-                "IGNORE_EXCEPTIONS": True, # Don't crash on say ConnectionError due to limits
-            }
-        }
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': 'redis://127.0.0.1:6379/1',
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'IGNORE_EXCEPTIONS': True,
+            },
+        },
     }
+else:
+    CACHES = postgres_database_cache()
+    CHANNEL_LAYERS = postgres_channel_layers(DATABASES['default'])
 
 # ==============================================================================
 # Debug Toolbar (development aid; helps diagnose queries and performance)
@@ -75,7 +87,7 @@ if ENABLE_DEBUG_TOOLBAR:
 # Email Backend (print all emails to STDOUT)
 # ==============================================================================
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
 
 # ==============================================================================
 # REST Framework (Browse through APIs)

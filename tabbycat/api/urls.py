@@ -97,6 +97,10 @@ urlpatterns = [
                             views.AvailabilitiesViewSet.as_view(),
                             name='api-availability-list'),
 
+                        path('/side-allocations',
+                            views.SideAllocationsView.as_view(),
+                            name='api-sideallocation-list'),
+
                         path('/pairings', include([
                             path('',
                                 views.PairingViewSet.as_view({'get': 'list', 'post': 'create', 'delete': 'delete_all'}),
@@ -262,6 +266,15 @@ urlpatterns = [
                     path('/<int:pk>',
                         views.ScheduleEventViewSet.as_view(detail_methods),
                         name='api-scheduleevent-detail'),
+                ])),
+
+                path('/action-log', include([
+                    path('',
+                        views.ActionLogEntryViewSet.as_view({'get': 'list'}),
+                        name='api-actionlogentry-list'),
+                    path('/<int:pk>',
+                        views.ActionLogEntryViewSet.as_view({'get': 'retrieve'}),
+                        name='api-actionlogentry-detail'),
                 ])),
 
                 path('/user-groups', include([

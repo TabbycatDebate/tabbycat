@@ -19,6 +19,12 @@
       {% trans "Teams" %}
     {% endif %}
   </a>
+  {% if tournament.breakcategory_set.count > 0 %}
+    <a class="btn btn-outline-primary"
+       href="{% roundurl 'standings-team-categories' current_round %}">
+      {% trans "All Categories" %}
+    </a>
+  {% endif %}
   {% for category in tournament.break_categories_nongeneral %}
     <a class="btn btn-outline-primary"
        href="{% roundurl 'standings-break-category' round=current_round category=category.slug %}">
@@ -28,7 +34,7 @@
 </div>
 
 <div class="btn-group flex-wrap">
-  {% if tournament.speakercategory_set.all.count > 0 or pref.reply_scores_enabled %}
+  {% if tournament.speakercategory_set.all.count > 0 or pref.reply_scores_enabled or tournament.substantive_score_criteria %}
     <div class="btn btn-outline-primary disabled">{% trans "Speakers" %}</div>
   {% endif %}
   <a class="btn btn-outline-primary {% if standings_speaker_nav %}active{% endif %}"
@@ -41,6 +47,12 @@
       {% trans "Speakers " %}
     {% endif %}
   </a>
+  {% if tournament.speakercategory_set.count > 0 %}
+    <a class="btn btn-outline-primary"
+       href="{% roundurl 'standings-speaker-categories' current_round %}">
+      {% trans "All Categories" %}
+    </a>
+  {% endif %}
   {% for category in tournament.speakercategory_set.all %}
     <a class="btn btn-outline-primary"
        href="{% roundurl 'standings-speaker-category' round=current_round category=category.slug %}">
@@ -55,6 +67,14 @@
       {% trans "Replies" %}
     </a>
   {% endif %}
+  {% for criterion in tournament.substantive_score_criteria %}
+    <a class="btn btn-outline-primary"
+       href="{% roundurl 'standings-criterion' round=current_round criterion=criterion.seq %}">
+      {% blocktrans trimmed with criterion=criterion.name %}
+        {{ criterion }}
+      {% endblocktrans %}
+    </a>
+  {% endfor %}
 </div>
 
 {% if pref.enable_motion_reuse %}
