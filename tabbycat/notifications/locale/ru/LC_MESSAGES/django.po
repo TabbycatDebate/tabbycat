@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:37\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -126,7 +126,7 @@ msgstr "командная сетка опубликована"
 
 #: notifications/models.py
 msgid "institution registration"
-msgstr ""
+msgstr "регистрация клуба"
 
 #: notifications/models.py
 msgid "participant slots allocated"
@@ -134,7 +134,7 @@ msgstr ""
 
 #: notifications/models.py
 msgid "user invitation"
-msgstr ""
+msgstr "приглашение пользователя"
 
 #: notifications/models.py
 msgid "custom institution message"
@@ -158,11 +158,11 @@ msgstr "раунд"
 
 #: notifications/models.py
 msgid "subject template"
-msgstr ""
+msgstr "шаблон темы"
 
 #: notifications/models.py
 msgid "body template"
-msgstr ""
+msgstr "шаблон основной части"
 
 #: notifications/models.py
 msgid "bulk notification"
@@ -218,7 +218,7 @@ msgstr "Возобновлена подписка на группу"
 
 #: notifications/models.py
 msgid "Failed to send"
-msgstr ""
+msgstr "Ошибка отправки"
 
 #: notifications/models.py
 msgid "email message"
@@ -234,15 +234,15 @@ msgstr "статусы email"
 
 #: notifications/models.py
 msgid "participant"
-msgstr ""
+msgstr "участник"
 
 #: notifications/models.py
 msgid "The participant (adjudicator or speaker) who owns this device"
-msgstr ""
+msgstr "Участник (судья или спикер), владеющий этим устройством"
 
 #: notifications/models.py
 msgid "language"
-msgstr ""
+msgstr "язык"
 
 #: notifications/models.py
 msgid "The language preference of the participant at subscription time"
