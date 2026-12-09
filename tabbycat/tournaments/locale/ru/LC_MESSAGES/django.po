@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-08 12:29\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -263,15 +263,15 @@ msgstr "Выпущено"
 
 #: tournaments/models.py
 msgid "Not released"
-msgstr ""
+msgstr "Не опубликовано"
 
 #: tournaments/models.py
 msgid "Info-slides released"
-msgstr ""
+msgstr "Инфослайд опубликован"
 
 #: tournaments/models.py
 msgid "Motions released"
-msgstr ""
+msgstr "Тема опубликована"
 
 #: tournaments/models.py
 msgid "A number that determines the order of the round, should count consecutively from 1 for the first round"
@@ -357,7 +357,7 @@ msgstr "Если раунд отмечен как закрытый, вся ин�
 
 #: tournaments/models.py
 msgid "motions status"
-msgstr ""
+msgstr "статус темы"
 
 #: tournaments/models.py
 msgid "The release status of motions for this round"
@@ -369,7 +369,7 @@ msgstr "начинается в"
 
 #: tournaments/models.py
 msgid "weight"
-msgstr ""
+msgstr "вес"
 
 #: tournaments/models.py
 msgid "A factor for the points received in the round. For example, if 2, all points are doubled."
@@ -421,7 +421,7 @@ msgstr "Судейство"
 
 #: tournaments/models.py
 msgid "Meal/break"
-msgstr ""
+msgstr "Обед/перерыв"
 
 #: tournaments/models.py
 msgid "Break announcement"
@@ -1147,35 +1147,35 @@ msgstr "Отв"
 
 #: tournaments/utils.py
 msgid "1st team"
-msgstr ""
+msgstr "1-я команда"
 
 #: tournaments/utils.py
 msgid "2nd team"
-msgstr ""
+msgstr "2-я команда"
 
 #: tournaments/utils.py
 msgid "plaintiff/prosecution"
-msgstr ""
+msgstr "обвинение"
 
 #: tournaments/utils.py
 msgid "defense"
-msgstr ""
+msgstr "защита"
 
 #: tournaments/utils.py
 msgid "plaintiff/prosecution team"
-msgstr ""
+msgstr "команда обвинения"
 
 #: tournaments/utils.py
 msgid "defense team"
-msgstr ""
+msgstr "команда защиты"
 
 #: tournaments/utils.py
 msgid "Pl"
-msgstr ""
+msgstr "Обв"
 
 #: tournaments/utils.py
 msgid "Def"
-msgstr ""
+msgstr "Защ"
 
 #: tournaments/utils.py
 msgid "opening government"
