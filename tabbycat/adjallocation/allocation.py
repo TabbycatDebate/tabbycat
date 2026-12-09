@@ -1,9 +1,60 @@
 import logging
 from warnings import warn
 
+from django.db import transaction
+
 from adjallocation.models import DebateAdjudicator
 
 logger = logging.getLogger(__name__)
+
+
+@transaction.atomic
+def save_adjudicator_allocations(allocations, *, replace=False):
+    """Save the complete adjudicator roster for each supplied debate or panel.
+
+    Supply instances of one model, mapped to dictionaries of adjudicator IDs
+    and roles. Callers scope the input to the tournament before calling this
+    helper. The writes target those specific debates or panels by primary key.
+
+    Manual edits and automatic adjudicator allocation preserve retained rows,
+    including confirmation and any related records, and update their roles.
+    Copying preformed panels uses `replace=True` to clear and rebuild each
+    debate's roster. An empty roster clears the assignments in either mode.
+    """
+    if not allocations:
+        return
+
+    container = next(iter(allocations))
+    manager = container.related_adjudicator_set
+    assignment_model = manager.model
+    container_field = manager.field.attname
+    pending_roles = {obj.pk: roles.copy() for obj, roles in allocations.items()}
+
+    # Serialize competing edits even when the panels have no adjudicators yet.
+    locked_ids = list(type(container).objects.filter(pk__in=pending_roles).order_by('pk')
+        .select_for_update().values_list('pk', flat=True))
+    assignments = assignment_model.objects.select_related(None).filter(**{f'{container_field}__in': locked_ids})
+    if replace:
+        assignments.delete()
+    else:
+        obsolete_ids = []
+        updated = []
+        for assignment in assignments:
+            roles = pending_roles[getattr(assignment, container_field)]
+            role = roles.pop(assignment.adjudicator_id, None)
+            if role is None:
+                obsolete_ids.append(assignment.pk)
+            elif assignment.type != role:
+                assignment.type = role
+                updated.append(assignment)
+
+        assignments.filter(pk__in=obsolete_ids).delete()
+        assignment_model.objects.bulk_update(updated, ['type'])
+
+    assignment_model.objects.bulk_create([
+        assignment_model(**{container_field: container_id}, adjudicator_id=adjudicator_id, type=role)
+        for container_id in locked_ids for adjudicator_id, role in pending_roles[container_id].items()
+    ])
 
 
 class AdjudicatorAllocation:

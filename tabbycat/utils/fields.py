@@ -1,3 +1,5 @@
+from functools import cache
+
 from django import forms
 from django.contrib.postgres.fields import ArrayField
 from django.db.models import ForeignKey
@@ -19,6 +21,25 @@ class ChoiceArrayField(ArrayField):
         # Skip our parent's formfield implementation completely as we don't
         # care for it.
         return super(ArrayField, self).formfield(**defaults)
+
+
+class CachedModelChoiceField(forms.ModelChoiceField):
+    """Cache rendered choices per field and validate submissions against the queryset."""
+
+    @forms.ModelChoiceField.queryset.setter
+    def queryset(self, queryset):
+        forms.ModelChoiceField.queryset.fset(self, queryset)
+
+        @cache
+        def rendered_choices():
+            choices = [('', self.empty_label)] if self.empty_label is not None else []
+            if queryset is not None:
+                iterator = self.iterator(self)
+                choices.extend(iterator.choice(obj) for obj in queryset)
+            return choices
+
+        # Keep the supplied queryset so rendering can reuse prefetched objects.
+        self.choices = rendered_choices
 
 
 class LabelByNameModelChoiceField(forms.ModelChoiceField):

@@ -64,7 +64,10 @@ class VenueAllocator:
         relating to the teams, adjudicators, and institutions of the debate."""
 
         all_constraints = {}
-        for vc in VenueConstraint.objects.filter_for_debates(debates).prefetch_related('subject'):
+        constraints = VenueConstraint.objects.filter_for_debates(debates).select_related('category').prefetch_related(
+            'subject', 'category__venues',
+        )
+        for vc in constraints:
             all_constraints.setdefault(vc.subject, []).append(vc)
 
         debate_constraints = []
@@ -80,7 +83,7 @@ class VenueAllocator:
             if len(constraints) > 0:
                 constraints.sort(key=lambda x: x.priority, reverse=True)
                 debate_constraints.append((debate, constraints))
-                logger.info("Constraints on %s: %s", debate, constraints)
+                logger.info("Constraints on debate %s: %s", debate.pk, [constraint.pk for constraint in constraints])
 
         debate_constraints.sort(key=lambda x: x[1][0].priority, reverse=True)
 
@@ -111,9 +114,9 @@ class VenueAllocator:
 
             # If we can't fulfil the highest constraint, bump it down the list.
             if len(eligible_venues) == 0:
-                logger.debug("Unfulfilled (highest): %s", highest_constraint)
+                logger.debug("Unfulfilled highest constraint: %s", highest_constraint.pk)
                 if len(constraints) == 0:
-                    logger.debug("%s is now unconstrained", debate)
+                    logger.debug("Debate %s is now unconstrained", debate.pk)
                     continue  # Failed all constraints, debate is now unconstrained
                 new_priority = constraints[0].priority
                 for i, dc in enumerate(debate_constraints):
@@ -133,7 +136,7 @@ class VenueAllocator:
                     continue  # Skip if we've already done a constraint for this subject
                 constraint_venues = set(constraint.category.venues.all())
                 if eligible_venues.isdisjoint(constraint_venues):
-                    logger.debug("Unfilfilled: %s", constraint)
+                    logger.debug("Unfulfilled constraint: %s", constraint.pk)
                 else:
                     eligible_venues &= constraint_venues
                     satisified_constraints.append(constraint)
@@ -141,7 +144,7 @@ class VenueAllocator:
             # If no eligible venues are preferred venues, drop the last preferred venue.
             preferred_venues = set(self._preferred_venues)
             if eligible_venues.isdisjoint(preferred_venues):
-                logger.debug("No preferred venues available: %s", debate)
+                logger.debug("No preferred venues available for debate %s", debate.pk)
                 self._preferred_venues = self._preferred_venues[:-1]
             else:
                 eligible_venues &= preferred_venues
@@ -152,7 +155,7 @@ class VenueAllocator:
             self._all_venues.remove(venue)
             if venue in self._preferred_venues:
                 self._preferred_venues.remove(venue)
-            logger.debug("Assigning %s to %s", venue, debate)
+            logger.debug("Assigning room %s to debate %s", venue.pk, debate.pk)
 
         return debate_venues
 
