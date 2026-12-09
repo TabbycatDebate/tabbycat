@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 19:03\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -41,7 +41,7 @@ msgstr "Результаты"
 
 #: results/forms.py
 msgid "Tournament password"
-msgstr ""
+msgstr "Пароль турнира"
 
 #: results/forms.py
 msgid "That password isn't correct."
@@ -176,7 +176,7 @@ msgstr ""
 
 #: results/migrations/0019_scorecriterion_speech_type.py results/models.py
 msgid "All speeches"
-msgstr ""
+msgstr "Все речи"
 
 #: results/migrations/0019_scorecriterion_speech_type.py results/models.py
 msgid "Substantive speeches"
@@ -413,11 +413,11 @@ msgstr "вес"
 
 #: results/models.py
 msgid "minimum score"
-msgstr ""
+msgstr "минимальный результат"
 
 #: results/models.py
 msgid "maximum score"
-msgstr ""
+msgstr "максимальный результат"
 
 #: results/models.py
 msgid "step"
