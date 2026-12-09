@@ -42,7 +42,13 @@ urlpatterns = [
     path('team/<int:pk>/speaker/<int:speaker_pk>/delete/',
         views.AdminDeleteSpeakerView.as_view(),
         name='participants-team-speaker-delete'),
+    path('team/<int:team_pk>/speaker/<int:pk>/change-role/',
+        views.SpeakerToAdjudicatorView.as_view(),
+        name='participants-speaker-change-role'),
     path('adjudicator/<int:pk>/',
         views.AdjudicatorRecordView.as_view(),
         name='participants-adjudicator-record'),
+    path('adjudicator/<int:pk>/change-role/',
+        views.AdjudicatorToSpeakerView.as_view(),
+        name='participants-adjudicator-change-role'),
 ]

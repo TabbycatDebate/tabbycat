@@ -6,10 +6,22 @@
       <h4 class="card-title mb-0">
         {{ card_title|safe }}
       </h4>
-      {% if admin_page and user.is_staff %}
-        <a href="{% url 'admin:participants_adjudicator_change' adjudicator.pk %}" class="btn btn-sm btn-outline-secondary">
-          {% trans "Edit Database" %}
-        </a>
+      {% if admin_page %}
+        {% haspermission "add.adj" as add_adj_perm %}
+        {% haspermission "add.team" as add_team_perm %}
+        <div>
+          {% if add_adj_perm and add_team_perm and adjudicator.tournament_id and adjudicator.tournament_id == tournament.id %}
+            <a href="{% tournamenturl 'participants-adjudicator-change-role' pk=adjudicator.pk %}"
+                class="btn btn-sm btn-outline-secondary">
+              {% trans "Change role" %}
+            </a>
+          {% endif %}
+          {% if user.is_staff %}
+            <a href="{% url 'admin:participants_adjudicator_change' adjudicator.pk %}" class="btn btn-sm btn-outline-secondary">
+              {% trans "Edit Database" %}
+            </a>
+          {% endif %}
+        </div>
       {% endif %}
     </div>
 

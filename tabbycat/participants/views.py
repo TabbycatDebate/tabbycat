@@ -5,12 +5,14 @@ from operator import itemgetter
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import transaction
 from django.db.models import Count, Max, Prefetch, Q
 from django.db.models.functions import Coalesce
-from django.forms import HiddenInput
+from django.forms import Form, HiddenInput
 from django.http import HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils.functional import cached_property
 from django.utils.html import escape
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from django.views.generic.base import View
@@ -29,14 +31,15 @@ from registration.forms import AdminSpeakerForm
 from tournaments.mixins import (PublicTournamentPageMixin,
                                 SingleObjectFromTournamentMixin, TournamentMixin)
 from tournaments.models import Round
-from users.permissions import Permission
+from users.permissions import has_permission, Permission
 from utils.misc import redirect_tournament, reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.tables import TabbycatTableBuilder
 from utils.views import ModelFormSetView, VueTableTemplateView
 
-from .forms import ConfirmSpeakerDeletionForm
+from .forms import AdjudicatorToSpeakerForm, ConfirmSpeakerDeletionForm
 from .models import Adjudicator, Institution, Person, Speaker, SpeakerCategory, Team
+from .role_changes import change_role
 from .serializers import SpeakerSerializer
 from .tables import AdjudicatorDebateTable, TeamDebateTable
 
@@ -464,6 +467,72 @@ class AdjudicatorRecordView(AdministratorMixin, BaseAdjudicatorRecordView):
             'venue_constraints__category',
             'answers__question',
         )
+
+
+class BaseChangeRoleView(AdministratorMixin, TournamentMixin, FormView):
+    template_name = 'change_role.html'
+    page_title = gettext_lazy("Change role")
+
+    @cached_property
+    def participant(self):
+        return get_object_or_404(self.get_queryset(), pk=self.kwargs['pk'])
+
+    def get_edit_permission(self):
+        return all(has_permission(self.request.user, permission, self.tournament)
+                   for permission in self.required_permissions)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            participant=self.participant, cancel_url=self.get_cancel_url(), **kwargs,
+        )
+
+    def form_valid(self, form):
+        try:
+            change_role(self.participant, self.tournament, **form.cleaned_data)
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.form_invalid(form)
+
+        messages.success(self.request, self.success_message)
+        return HttpResponseRedirect(self.get_destination_url(form))
+
+
+class SpeakerToAdjudicatorView(BaseChangeRoleView):
+    form_class = Form
+    required_permissions = (Permission.ADD_TEAMS, Permission.DELETE_SPEAKER, Permission.ADD_ADJUDICATORS)
+    success_message = gettext_lazy("The participant is now an adjudicator.")
+
+    def get_queryset(self):
+        return Speaker.objects.filter(team_id=self.kwargs['team_pk'], team__tournament=self.tournament)
+
+    def get_cancel_url(self):
+        return reverse_tournament('participants-team-record', self.tournament, kwargs={'pk': self.kwargs['team_pk']})
+
+    def get_destination_url(self, form):
+        return reverse_tournament('participants-adjudicator-record', self.tournament, kwargs={'pk': self.participant.pk})
+
+
+class AdjudicatorToSpeakerView(BaseChangeRoleView):
+    form_class = AdjudicatorToSpeakerForm
+    required_permissions = (Permission.ADD_ADJUDICATORS, Permission.ADD_TEAMS)
+    success_message = gettext_lazy("The participant is now a speaker.")
+
+    def get_queryset(self):
+        return Adjudicator.objects.all_with_unconfirmed.filter(tournament=self.tournament)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs.update(
+            adjudicator=self.participant, tournament=self.tournament, user=self.request.user,
+            can_edit_conflicts=has_permission(self.request.user, Permission.EDIT_TEAM_INST_CONFLICTS, self.tournament),
+        )
+        return kwargs
+
+    def get_cancel_url(self):
+        return reverse_tournament('participants-adjudicator-record', self.tournament, kwargs={'pk': self.participant.pk})
+
+    def get_destination_url(self, form):
+        return reverse_tournament('participants-team-record', self.tournament, kwargs={'pk': form.cleaned_data['team'].pk})
 
 
 class PublicTeamRecordView(PublicTournamentPageMixin, BaseTeamRecordView):
