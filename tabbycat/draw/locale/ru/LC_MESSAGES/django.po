@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-11-28 09:20\n"
+"PO-Revision-Date: 2026-12-09 09:39\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -1151,23 +1151,23 @@ msgstr ""
 
 #: draw/templates/side_allocations.html
 msgid "Copy from:"
-msgstr ""
+msgstr "Скопировать из:"
 
 #: draw/templates/side_allocations.html
 msgid "Same side"
-msgstr ""
+msgstr "Та же сторона"
 
 #: draw/templates/side_allocations.html
 msgid "Opposite side"
-msgstr ""
+msgstr "Противоположная сторона"
 
 #: draw/templates/side_allocations.html
 msgid "Apply to all teams"
-msgstr ""
+msgstr "Применить ко всем командам"
 
 #: draw/templates/side_allocations.html
 msgid "No finished rounds yet to copy from."
-msgstr ""
+msgstr "Еще нет завершённых раундов для копирования."
 
 #: draw/views.py
 msgid "No debates in this round"
@@ -1211,7 +1211,7 @@ msgstr "Назначения судей"
 
 #: draw/views.py
 msgid "Position"
-msgstr ""
+msgstr "Позиция"
 
 #: draw/views.py
 msgid "Team Pairings"
@@ -1269,7 +1269,7 @@ msgstr "Аннотированная сетка"
 #: draw/views.py
 #, python-format
 msgid "Could not create draw for %(round)s, there is already a draw!"
-msgstr ""
+msgstr "Не удалось создать сетку для %(round)s, так как сетка уже создана!"
 
 #: draw/views.py
 #, python-format
@@ -1294,7 +1294,7 @@ msgstr "<p>Положение команд не может быть сгенер
 
 #: draw/views.py
 msgid "The draw could not be created, because another user was also creating a draw."
-msgstr ""
+msgstr "Сетка не может быть создана, так как другой пользователь уже ее создает."
 
 #: draw/views.py
 msgid "Rooms were not auto-allocated because there are one or more adjudicator room constraints. You should run room allocations after allocating adjudicators."
@@ -1302,11 +1302,11 @@ msgstr "Аудитории не были автоматически распре
 
 #: draw/views.py
 msgid "There is no draw."
-msgstr ""
+msgstr "Нет сетки."
 
 #: draw/views.py
 msgid "The draw had already been confirmed."
-msgstr ""
+msgstr "Сетка уже подтверждена."
 
 #: draw/views.py
 msgid "Overwrote preformed panels with current panels."
@@ -1318,11 +1318,11 @@ msgstr "Сетка удалена. Теперь вы можете создать
 
 #: draw/views.py
 msgid "The draw has already been released."
-msgstr ""
+msgstr "Сетка уже опубликована."
 
 #: draw/views.py
 msgid "The draw must be confirmed before being released."
-msgstr ""
+msgstr "Сетка должна быть подтверждена перед публикацией."
 
 #: draw/views.py
 msgid "Released the draw."
@@ -1331,7 +1331,7 @@ msgstr "Сетка опубликована."
 #: draw/views.py
 #, python-format
 msgid "%(tournament)s - %(round)s"
-msgstr ""
+msgstr "%(tournament)s - %(round)s"
 
 #: draw/views.py
 #, python-format
