@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-08 12:29\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -24,7 +24,7 @@ msgstr "Настройки турнира"
 
 #: options/forms.py
 msgid "Minimum score must be less than maximum score"
-msgstr ""
+msgstr "Минимальный балл должен быть меньше максимального балла"
 
 #: options/forms.py
 msgid "Intermediate 1 or 2 require preallocated sides"
@@ -53,11 +53,11 @@ msgstr ""
 
 #: options/forms.py
 msgid "Must set a password if using a password is enabled"
-msgstr ""
+msgstr "Необходимо установить пароль, если функция введения пароля включена"
 
 #: options/forms.py
 msgid "Showing team institutions defeats the purpose of code names"
-msgstr ""
+msgstr "Отображение клубов противоречит цели использования кодовых имен"
 
 #: options/models.py
 msgid "instance"
@@ -149,7 +149,7 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Mean (average)"
-msgstr ""
+msgstr "Среднее арифметическое (среднее)"
 
 #: options/preferences.py
 msgid "Median (in even-numbered panels, decimals rounded up)"
@@ -657,7 +657,7 @@ msgstr ""
 
 #: options/preferences.py
 msgid "No one"
-msgstr ""
+msgstr "Никто"
 
 #: options/preferences.py
 msgid "Show unexpected feedback submissions in participants pages"
@@ -689,11 +689,11 @@ msgstr "Правила дебатов"
 
 #: options/preferences.py
 msgid "How many teams are in each debate (normally 2 but 4 for BP)"
-msgstr ""
+msgstr "Сколько команд в дебатах (обычно 2, для Британского парламентского 4)"
 
 #: options/preferences.py
 msgid "Number of teams per debate"
-msgstr ""
+msgstr "Количество команд в каждых дебатах"
 
 #: options/preferences.py
 msgid "Whether panels submit a ballot each or a single ballot for a debate during the preliminary rounds. Note: BP must use one per debate."
@@ -809,7 +809,7 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Preparation Time"
-msgstr ""
+msgstr "Прептайм"
 
 #: options/preferences.py
 msgid "Whether there should be an option in ballot forms to mark a team as having forfeitted a round, rendering the debate win/loss without speaker scores"
@@ -1561,11 +1561,11 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Alphabetical (Team A, Team B, ...)"
-msgstr ""
+msgstr "Алфавитный (команда А, команда Б, ...)"
 
 #: options/preferences.py
 msgid "Numerical (Team 1, Team 2, ...)"
-msgstr ""
+msgstr "Числовой (команда 1, команда 2, ...)"
 
 #: options/preferences.py
 msgid "Speaker initials (Team CZ, Team BT, ...)"
