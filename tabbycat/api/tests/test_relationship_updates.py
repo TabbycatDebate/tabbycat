@@ -129,18 +129,33 @@ class RelationshipUpdateTests(APITestCase):
         response = self.client.get(reverse('api-schema'), HTTP_ACCEPT='application/vnd.oai.openapi+json')
         self.assertEqual(response.status_code, 200)
         schema = response.json()
-        for component, names in [('PatchedTeam', ['institution_conflicts']), ('PatchedAdjudicator', ['institution_conflicts', 'team_conflicts', 'adjudicator_conflicts'])]:
-            for name in names:
-                field = schema['components']['schemas'][component]['properties']['remove_' + name]
-                self.assertEqual(field['type'], 'array')
-                self.assertTrue(field['writeOnly'])
-                self.assertEqual(field['description'], f"Remove these {name.removesuffix('_conflicts')} conflicts. Missing conflicts are ignored. Only available on PATCH")
-                self.assertEqual(schema['components']['schemas'][component]['properties'][name]['description'], 'Merges into existing conflicts')
-        for component in ['PatchedTeam', 'PatchedAdjudicator', 'PatchedInstitution']:
-            field = schema['components']['schemas'][component]['properties']['remove_venue_constraints']
-            self.assertEqual(field['type'], 'array')
-            self.assertEqual(field['items']['format'], 'uri')
-            self.assertTrue(field['writeOnly'])
+
+        def properties(content):
+            ref = content['application/json']['schema']['$ref']
+            return schema['components']['schemas'][ref.rsplit('/', 1)[1]]['properties']
+
+        for resource, conflicts, existing in [
+            ('tournaments/{tournament_slug}/teams', ['institution_conflicts'], 'reference'),
+            ('tournaments/{tournament_slug}/adjudicators', AdjudicatorSerializer.conflict_fields, 'base_score'),
+            ('institutions', [], 'code'),
+        ]:
+            collection = '/api/v1/' + resource
+            detail = schema['paths'][collection + '/{id}']
+            patch = detail['patch']
+            fields = properties(patch['requestBody']['content'])
+            self.assertIn(existing, fields)
+            removals = {'remove_' + name for name in conflicts} | {'remove_venue_constraints'}
+            for name in conflicts:
+                self.assertEqual(fields[name]['description'], 'Merges into existing conflicts.')
+            for name in removals:
+                self.assertEqual(fields[name]['type'], 'array')
+                self.assertEqual(fields[name]['items']['format'], 'uri')
+                self.assertTrue(fields[name]['writeOnly'])
+                self.assertTrue(fields[name]['example'][0].startswith('https://example.com/api/v1/'))
+                self.assertNotIn('Only available on PATCH', fields[name]['description'])
+            for operation in [detail['post'], schema['paths'][collection]['post']]:
+                self.assertTrue(removals.isdisjoint(properties(operation['requestBody']['content'])))
+            self.assertTrue(removals.isdisjoint(properties(patch['responses']['200']['content'])))
 
     def test_venue_constraint_removal_and_retries(self):
         old, keep, new = self.categories

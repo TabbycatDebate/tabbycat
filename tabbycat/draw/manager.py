@@ -48,9 +48,8 @@ OPTIONS_TO_CONFIG_MAPPING = {
 }
 
 
-def DrawManager(round: Round, active_only: bool = True, draw_type: Round.DrawType | str | None = None):  # noqa: N802 (factory function)
+def DrawManager(round: Round, active_only: bool = True):  # noqa: N802 (factory function)
     teams_in_debate = round.tournament.pref('teams_in_debate')
-    draw_type = draw_type or round.draw_type
     try:
         if teams_in_debate in [2, 4]:
             klass = DRAW_MANAGER_CLASSES[(teams_in_debate, round.draw_type)]
@@ -242,6 +241,14 @@ class ManualDrawManager(BaseDrawManager):
 
 class PowerPairedDrawManager(BaseDrawManager):
     generator_type = "power_paired"
+
+    def create(self, options: dict | None = None) -> list[Debate]:
+        if 'elim_progress' in self.round.tournament.pref('team_standings_precedence'):
+            raise DrawUserError(_(
+                "Power-paired draws can't be generated when elimination round progression is included "
+                "in the team standings precedence. Remove it before generating this draw.",
+            ))
+        return super().create(options)
 
     def get_relevant_options(self):
         options = super().get_relevant_options()

@@ -2,14 +2,18 @@
 
 import logging
 from builtins import round as builtins_round
+from itertools import groupby
 from statistics import mean
 
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.db.models import Avg, Count, F, FloatField, PositiveIntegerField, Q, StdDev, Sum
+from django.db.models import Avg, Count, F, FilteredRelation, FloatField, PositiveIntegerField, Prefetch, Q, StdDev, Subquery, Sum, Value
 from django.db.models.functions import Cast, NullIf, Round as RoundScore
+from django.db.models.lookups import Exact, In
 from django.utils.translation import gettext_lazy as _
 
-from results.models import TeamScore
+from draw.models import Debate
+from draw.types import DebateSide
+from results.models import BallotSubmission, TeamScore
 from tournaments.models import Round
 
 from .base import BaseStandingsGenerator
@@ -23,10 +27,63 @@ logger = logging.getLogger(__name__)
 # Metric annotators
 # ==============================================================================
 
+class ElimProgressMetricAnnotator(BaseMetricAnnotator):
+    """Metric for progress through the highest-priority general break."""
+
+    key = "elim_progress"
+    name = _("progression through elimination rounds")
+    abbr = _("Elim")
+    none_is_lowest = True
+
+    def annotate(self, queryset, standings, round=None, tournament=None):
+        tournament = tournament or getattr(round, 'tournament', None)
+        if tournament is None:
+            tournament = getattr(queryset.select_related('tournament').first(), 'tournament', None)
+        if tournament is None:
+            return
+        category = tournament.breakcategory_set.filter(is_general=True).order_by('-priority', 'seq').first()
+
+        category_rounds = Round.objects.filter(
+            break_category=category,
+            stage=Round.Stage.ELIMINATION,
+        )
+        if round is not None:
+            category_rounds = category_rounds.filter(seq__lte=round.seq)
+        round_levels = {
+            round_id: level
+            for level, round_id in enumerate(category_rounds.order_by('seq').values_list('id', flat=True))
+        }
+
+        debate_team_model = queryset.model.debateteam_set.rel.related_model
+        debate_teams = debate_team_model.objects.filter(
+            team_id__in=queryset.values_list('id', flat=True),
+            debate__round_id__in=round_levels,
+        ).prefetch_related(
+            Prefetch(
+                'teamscore_set',
+                queryset=TeamScore.objects.filter(ballot_submission__confirmed=True),
+                to_attr='confirmed_scores',
+            ),
+        ).order_by('team_id', '-debate__round__seq')
+
+        progress_by_team_id = {}
+        for team_id, rounds in groupby(debate_teams, key=lambda dt: dt.team_id):
+            last_round = next(iter(rounds))
+            won = bool(last_round.confirmed_scores and last_round.confirmed_scores[0].win)
+            progress = (round_levels[last_round.debate.round_id] * 2 + won) / 2
+            progress_by_team_id[team_id] = progress
+
+        for info in standings.infoview():
+            info.add_metric(self.key, progress_by_team_id.get(info.instance_id))
+
+
 class TeamScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
     """Base class for annotators that metrics based on conditional aggregations
     of TeamScore instances."""
 
+    query_group = 'debateteam__teamscore'
+    score_relation = 'debateteam__teamscore'
+    scores_filtered = False
     function = None  # must be set by subclasses
     field = None  # must be set by subclasses
     output_field = None
@@ -38,12 +95,14 @@ class TeamScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
 
     def get_field(self):
         """Subclasses with complicated fields override this method."""
-        return 'debateteam__teamscore__' + self.field
+        return self.score_relation + '__' + self.field
 
     def get_where_field(self):
         return self.get_field()
 
     def get_annotation_filter(self, round=None):
+        if self.scores_filtered:
+            return Q(**{self.get_where_field(): self.where_value}) if self.where_value is not None else Q()
         annotation_filter = Q(
             debateteam__debate__round__stage=Round.Stage.PRELIMINARY,
         )
@@ -150,13 +209,16 @@ class AverageIndividualScoreMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
     abbr = _("AISS")
 
     function = Avg
-    combinable = False
+    query_group = 'debateteam__speakerscore'
+    score_relation = 'debateteam__speakerscore'
     round_value = True
 
     def get_field(self):
-        return 'debateteam__speakerscore__score'
+        return self.score_relation + '__score'
 
     def get_annotation_filter(self, round=None):
+        if self.scores_filtered:
+            return Q()
         annotation_filter = Q(
             debateteam__debate__round__stage=Round.Stage.PRELIMINARY,
             debateteam__speakerscore__ballot_submission__confirmed=True,
@@ -188,7 +250,7 @@ class BaseDrawStrengthMetricAnnotator(BaseMetricAnnotator):
     opponent_annotator = None
     round_value = False
 
-    def annotate(self, queryset, standings, round=None):
+    def annotate(self, queryset, standings, round=None, tournament=None):
         if not queryset.exists():
             return
 
@@ -233,7 +295,7 @@ class DrawStrengthByRankMetricAnnotator(BaseMetricAnnotator):
     ascending = True
     extra_only = True  # Cannot rank based on ranking
 
-    def annotate(self, queryset, standings, round=None):
+    def annotate(self, queryset, standings, round=None, tournament=None):
         if not queryset.exists():
             return
 
@@ -292,6 +354,7 @@ class TeamPullupsMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
     name = _("number of pullups")
     abbr = _("PU")
 
+    query_group = 'debateteam'
     function = Count
     where_value = ['pullup']
     exclude_unconfirmed = False
@@ -335,8 +398,8 @@ class NumberOfAdjudicatorsMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
         self.adjs_per_debate = adjs_per_debate
 
     def get_field(self):
-        return (Cast('debateteam__teamscore__votes_given', FloatField()) /
-            NullIf('debateteam__teamscore__votes_possible', 0, output_field=FloatField()) *
+        return (Cast(self.score_relation + '__votes_given', FloatField()) /
+            NullIf(self.score_relation + '__votes_possible', 0, output_field=FloatField()) *
             self.adjs_per_debate)
 
     def annotate_with_queryset(self, queryset, standings):
@@ -392,6 +455,22 @@ class IronsMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
     where_value = True
 
 
+class NumberOfDebatesMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
+    """Metric annotator for the number of debates the team has had a confirmed
+    result in. Byes are not counted, as the team did not debate in them."""
+    key = "num_debates"
+    name = _("number of debates")
+    abbr = _("Debates")
+
+    function = Count
+
+    def get_field(self):
+        return self.score_relation
+
+    def get_annotation_filter(self, round=None):
+        return super().get_annotation_filter(round) & ~Q(debateteam__side=DebateSide.BYE)
+
+
 class WhoBeatWhomMetricAnnotator(RepeatedMetricAnnotator):
     """Metric annotator for who-beat-whom. Use once for every who-beat-whom in
     the precedence."""
@@ -420,7 +499,7 @@ class WhoBeatWhomMetricAnnotator(RepeatedMetricAnnotator):
             ts["points__sum"])
         return ts
 
-    def annotate(self, queryset, standings, round=None):
+    def annotate(self, queryset, standings, round=None, tournament=None):
         key = metricgetter(self.keys)
 
         def who_beat_whom(tsi):
@@ -460,6 +539,7 @@ class TeamStandingsGenerator(BaseStandingsGenerator):
     QUERYSET_TIEBREAK_FIELDS["institution"] = 'institution__name'
 
     metric_annotator_classes = {
+        "elim_progress"       : ElimProgressMetricAnnotator,
         "points"              : PointsMetricAnnotator,
         "wins"                : WinsMetricAnnotator,
         "speaks_sum"          : TotalSpeakerScoreMetricAnnotator,
@@ -478,6 +558,7 @@ class TeamStandingsGenerator(BaseStandingsGenerator):
         "seconds"             : NumberOfSecondsMetricAnnotator,
         "thirds"              : NumberOfThirdsMetricAnnotator,
         "num_iron"            : IronsMetricAnnotator,
+        "num_debates"         : NumberOfDebatesMetricAnnotator,
         "wbw"                 : WhoBeatWhomMetricAnnotator,
     }
 
@@ -488,3 +569,40 @@ class TeamStandingsGenerator(BaseStandingsGenerator):
     }
 
     tournament_field = 'tournament'
+
+    def get_queryset_for_metric_group(self, queryset, annotators, standings, tournament, round):
+        group = annotators[0].query_group
+        if group == 'debateteam__teamscore':
+            alias = 'standings_team_scores'
+        elif group == 'debateteam__speakerscore':
+            if tournament is None:
+                first = next(iter(standings.infoview()), None)
+                tournament = first.instance.tournament if first is not None else None
+            alias = 'standings_individual_scores'
+        else:
+            # Pull-up counts include debates with no confirmed result.
+            return queryset
+
+        tournament_ids = {info.instance.tournament_id for info in standings.infoview()}
+        debates = Debate.objects.filter(round__stage=Round.Stage.PRELIMINARY, round__tournament_id__in=tournament_ids)
+        if round is not None:
+            debates = debates.filter(round__seq__lte=round.seq)
+        ballots = BallotSubmission.objects.filter(
+            confirmed=True, debate__round__tournament_id__in=tournament_ids,
+        ).order_by().values('pk')
+        condition = Q(debateteam__debate_id__in=Subquery(debates.order_by().values('pk')))
+        # Keep "= TRUE" in SQL so PostgreSQL can hash this subplan once instead
+        # of pulling IN into a repeated nested-loop join. Value(True) prevents
+        # Django from simplifying away the comparison.
+        condition &= Q(Exact(In(F(group + '__ballot_submission_id'), Subquery(ballots)), Value(True)))
+        if group == 'debateteam__speakerscore':
+            condition &= Q(**{group + '__ghost': False})
+            if tournament is not None:
+                condition &= Q(**{group + '__position__lte': tournament.last_substantive_position})
+
+        for annotator in annotators:
+            annotator.score_relation = alias
+            annotator.scores_filtered = True
+        return queryset.annotate(**{alias: FilteredRelation(
+            group, condition=condition,
+        )})

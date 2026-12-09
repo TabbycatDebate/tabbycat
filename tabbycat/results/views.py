@@ -43,7 +43,7 @@ from .consumers import BallotStatusConsumer
 from .forms import (broadcast_results, PerAdjudicatorBallotSetForm, PerAdjudicatorEliminationBallotSetForm,
                     SingleBallotSetForm, SingleEliminationBallotSetForm)
 from .models import BallotSubmission, ScoreCriterion, TeamScore
-from .prefetch import populate_confirmed_ballots, populate_results
+from .prefetch import populate_confirmed_ballots, populate_results, populate_wins_for_debateteams
 from .result import DebateResult, get_class_name
 from .tables import ResultsTableBuilder
 from .utils import get_status_meta, populate_identical_ballotsub_lists
@@ -180,7 +180,10 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
 
         table = TabbycatTableBuilder(view=self, sort_key="venue")
         table.add_debate_venue_columns(debates)
-        table.add_debate_results_columns(debates, n_cols=debates.aggregate(n=Max('debateteam__side'))['n']+1)
+        n_cols = debates.aggregate(
+            n=Coalesce(Max('debateteam__side'), self.tournament.pref('teams_in_debate') - 1),
+        )['n'] + 1
+        table.add_debate_results_columns(debates, n_cols=n_cols)
         if not (self.tournament.pref('teams_in_debate') == 4 and self.round.is_break_round):
             table.add_debate_ballot_link_column(debates)
         table.add_debate_adjudicators_column(debates, show_splits=True)
@@ -207,6 +210,8 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
             populate_opponents([ts.debate_team for ts in teamscores])
         populate_confirmed_ballots(debates, motions=True,
             results=self.round.ballots_per_debate == 'per-adj')
+        populate_wins_for_debateteams(
+            [dt for ts in teamscores for dt in ts.debate_team.debate.debateteam_set.all()])
 
         table = TabbycatTableBuilder(view=self, sort_key="team")
         table.add_team_columns([ts.debate_team.team for ts in teamscores])
@@ -947,7 +952,7 @@ class BaseMergeLatestBallotsView(BaseNewBallotSetView):
     def get_form(self):
         form = super().get_form()
         for error in self.errors:
-            msg, t, side, pos = error.args
+            msg, t, side, pos = error.args[:4]
             if t == 'speaker':
                 field = form._fieldname_speaker(side, pos)
             elif t == 'ghost':
@@ -959,6 +964,8 @@ class BaseMergeLatestBallotsView(BaseNewBallotSetView):
                     field = form._fieldname_declared_winner()
             elif t == 'scores':
                 field = form._fieldname_score(side, pos)
+            elif t == 'criterion':
+                field = form._fieldname_criterion_score(side, pos, error.args[4])
             elif t == 'speaker_ranks':
                 field = form._fieldname_srank(side, pos)
             form.cleaned_data = {}

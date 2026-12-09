@@ -2,10 +2,6 @@
 // Overall Layout
 //------------------------------------------------------------------------------
 
-.table-search {
-  padding-left: 21px; // Match margin of cards and titles
-}
-
 .table {
   font-size: $font-size-sm;
   background: $alt-bg; // For when tables blow out on mobile
@@ -79,8 +75,8 @@ thead,
   }
 
   // By default don't show if not hovering or active
-  .feather-chevrons-up,
-  .feather-chevrons-down {
+  [data-icon="chevrons-up"],
+  [data-icon="chevrons-down"] {
     display: none;
     margin-bottom: -3px; // Align with text
     margin-right: -4px; // Overwrite the padding as it acts as a spacer
@@ -91,7 +87,7 @@ thead,
 
     cursor: pointer;
     // By default; if not sorting is active; show sort-desc
-    .vue-sort-key .feather-chevrons-up {
+    .vue-sort-key [data-icon="chevrons-up"] {
       display: inline;
     }
   }
@@ -99,22 +95,22 @@ thead,
   // When active show the currently active sort order
   .vue-sort-active.sort-by-desc {
 
-    .feather-chevrons-down {
+    [data-icon="chevrons-down"] {
       display: inline;
     }
 
-    .feather-chevrons-up {
+    [data-icon="chevrons-up"] {
       display: none;
     }
   }
 
   .vue-sort-active.sort-by-asc {
 
-    .feather-chevrons-up {
+    [data-icon="chevrons-up"] {
       display: inline;
     }
 
-    .feather-chevrons-down {
+    [data-icon="chevrons-down"] {
       display: none;
     }
   }
@@ -125,7 +121,8 @@ thead,
 //------------------------------------------------------------------------------
 
 .table > thead > tr > th,
-.table > tbody > tr > td {
+.table > tbody > tr > td,
+.table > tfoot > tr > td {
   padding: 8px 8px 8px 4px;
 }
 
@@ -164,12 +161,12 @@ thead,
 .table > tbody > tr > td {
 
   i,
-  .feather {
+  .svg-icon {
     width: 24px;
     height: 24px;
   }
 
-  .feather {
+  .svg-icon {
     margin-bottom: -6px;
     margin-left: -2px;
   }
@@ -232,7 +229,12 @@ thead,
 }
 
 .table-check {
-  padding-left: 1.25rem;
+  display: flex;
+  align-items: center;
+
+  .form-check-input {
+    margin: 0;
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -255,7 +257,8 @@ thead,
     }
 
     .table > thead > tr > th:first-child,
-    .table > tbody > tr > td:first-child {
+    .table > tbody > tr > td:first-child,
+    .table > tfoot > tr > td:first-child {
       padding-left: 8px; // Double padding to compensate for smushed borders
     }
   }

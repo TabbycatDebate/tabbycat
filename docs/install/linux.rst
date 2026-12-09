@@ -28,7 +28,7 @@ Short version
 ::
 
   curl -sL https://deb.nodesource.com/setup_16.x | sudo -E bash -    # add Node.js source repository
-  sudo apt install python3.11 python3-distutils pipenv postgresql libpq-dev nodejs gcc g++ make redis-server
+  sudo apt install python3.15 pipenv postgresql libpq-dev nodejs gcc g++ make
   git clone https://github.com/TabbycatDebate/tabbycat.git
   cd tabbycat
   git checkout master
@@ -45,6 +45,7 @@ That should open your Pipenv shell, then inside it run::
 
   cd tabbycat
   dj migrate
+  dj createcachetable
   npm run build
   dj collectstatic
   dj createsuperuser
@@ -57,22 +58,22 @@ First, you need to install all of the software on which Tabbycat depends, if you
 .. admonition:: Advanced users
   :class: tip
 
-  These instructions are for Ubuntu, and are targeted at Ubuntu 18.04. If you have another distribution of Linux, we trust you'll know how to navigate the package manager for your distribution to install the dependencies.
+  These instructions use Ubuntu package names. Package availability varies by distribution and release; install Python 3.15 using your distribution's packages or the instructions on the Python website.
 
 .. _install-linux-python:
 
 1(a). Python
 ------------
-Tabbycat uses Python 3.11.  You probably already have Python 3, but you'll also need the development package in order to install Psycopg2 later.  You'll also want `Pipenv <https://pipenv.pypa.io/en/latest/>`_, if you don't already have it. Install::
+Tabbycat uses Python 3.15. Make sure this version is installed even if your system already has an older Python 3.  You'll also want `Pipenv <https://pipenv.pypa.io/en/latest/>`_, if you don't already have it. Install::
 
-    $ sudo apt install python3.11 python3-distutils pipenv
+    $ sudo apt install python3.15 pipenv
 
 Check the version::
 
     $ python3 --version
-    Python 3.11.10
+    Python 3.15.2
 
-.. warning:: Tabbycat does not support Python 2. You must use Python 3.11.
+.. warning:: Tabbycat does not support Python 2. You must use Python 3.15.
 
 .. admonition:: Advanced users
    :class: tip
@@ -112,24 +113,15 @@ Some of the Python packages require GCC, G++ and Make in order to install::
 
     $ sudo apt install gcc g++ make
 
-1(e). Redis
------------
-  *Redis is an in-memory data structure store, used as a message broker and cache.*
+1(e). Channels, caching, and PostgreSQL
+---------------------------------------
+Real-time pages (adjudicator allocation, check-ins, round results) and public page caching use your existing PostgreSQL database via `channels_postgres <https://github.com/danidee10/channels_postgres>`_ and Django's database cache backend. You do **not** need Redis for a normal installation.
 
-Tabbycat requires Redis for two critical functions:
+After running migrations, create the cache table (this is also done automatically on Heroku, Render, and Docker)::
 
-  1. Asynchronous Background Tasks: Redis serves as a message broker for Django Channels, handling real-time features like live adjudicator allocation, check-ins updates, and round results display.
+    $ dj createcachetable
 
-  2. Page Caching: Redis caches frequently accessed public pages (draws, standings, results) to improve performance during high-traffic periods, especially during tournament events.
-
-Install and start Redis using::
-
-    $ sudo apt install redis-server
-    $ sudo systemctl enable --now redis-server
-
-After installation, Redis will automatically start and be configured to launch on system boot. You can verify it's running with::
-
-    $ sudo systemctl status redis-server
+Advanced deployments can still use Redis by installing ``redis-server`` and the Python packages ``django-redis``, ``channels-redis``, and ``redis``, then setting ``TABBYCAT_USE_REDIS_CHANNELS_CACHE=1`` (Heroku/Render) or uncommenting the Redis blocks in **settings/local.py** (local installs). See **settings/heroku.py** for details.
 
 .. _install-linux-source-code:
 
@@ -233,6 +225,7 @@ e. Navigate to the **tabbycat** sub-directory, initialize the database, compile 
 
     (tabbycat-9BkbSRuB) $ cd tabbycat
     (tabbycat-9BkbSRuB) $ dj migrate
+    (tabbycat-9BkbSRuB) $ dj createcachetable
     (tabbycat-9BkbSRuB) $ npm run build
     (tabbycat-9BkbSRuB) $ dj collectstatic
     (tabbycat-9BkbSRuB) $ dj createsuperuser

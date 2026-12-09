@@ -2,12 +2,39 @@ from types import SimpleNamespace
 
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser
-from django.test import RequestFactory
+from django.test import RequestFactory, TestCase
 
 from adjallocation.models import AdjudicatorInstitutionConflict, TeamInstitutionConflict
 from participants.admin import AdjudicatorAdmin, AdjudicatorForm, TeamAdmin, TeamForm
-from participants.models import Adjudicator, Institution, Team
+from participants.models import Adjudicator, Institution, Speaker, Team
+from tournaments.models import Tournament
 from utils.tests import BaseMinimalTournamentTestCase
+
+
+class SpeakerAdminTest(TestCase):
+    def test_categories_must_match_the_submitted_team_tournament(self):
+        tournament = Tournament.objects.create(slug='first')
+        other_tournament = Tournament.objects.create(slug='second')
+        team = tournament.team_set.create(reference='First team')
+        other_team = other_tournament.team_set.create(reference='Second team')
+        speaker = team.speaker_set.create(name='Speaker')
+        category = tournament.speakercategory_set.create(name='Novice', slug='novice', seq=1)
+        other_category = other_tournament.speakercategory_set.create(name='Novice', slug='novice', seq=1)
+        speaker.categories.add(category)
+
+        request = RequestFactory().post('/')
+        request.user = AnonymousUser()
+        form_class = admin.site.get_model_admin(Speaker).get_form(request, speaker)
+        data = {'name': speaker.name, 'team': other_team.pk, 'categories': [category.pk]}
+        form = form_class(data, instance=speaker)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['categories'][0].code, 'invalid_speaker_category')
+
+        form = form_class({**data, 'categories': [other_category.pk]}, instance=speaker)
+        self.assertTrue(form.is_valid(), form.errors)
+        saved_speaker = form.save()
+        self.assertEqual(saved_speaker.team, other_team)
+        self.assertQuerySetEqual(saved_speaker.categories.all(), [other_category])
 
 
 class TestInstitutionConflictForms(BaseMinimalTournamentTestCase):
