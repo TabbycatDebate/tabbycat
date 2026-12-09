@@ -23,6 +23,7 @@ class SpeakerScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
     """Base class for annotators for metrics based on conditional aggregations
     of SpeakerScore instances."""
 
+    query_group = 'speakerscore'
     function = None
     replies = False
     field = 'speakerscore__score'
@@ -54,8 +55,11 @@ class SpeakerScoreQuerySetMetricAnnotator(QuerySetMetricAnnotator):
 
 class TeamMetricQuerySetMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
 
-    combinable = False
+    query_group = 'team__debateteam__teamscore'
     round_value = False
+
+    def get_field(self):
+        return self.field
 
     def get_annotation(self, round):
         """Returns a QuerySet annotated with the metric."""
@@ -67,7 +71,7 @@ class TeamMetricQuerySetMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):
         if self.where_value is not None:
             annotation_filter &= Q(**{self.field: self.where_value})
 
-        return self.function(self.field, filter=annotation_filter)
+        return self.function(self.get_field(), filter=annotation_filter)
 
 
 class TotalSpeakerScoreMetricAnnotator(SpeakerScoreQuerySetMetricAnnotator):

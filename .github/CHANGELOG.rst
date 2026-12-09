@@ -2,6 +2,12 @@
 Change Log
 ==========
 
+2.12.3 (unreleased)
+-------------------
+
+- Fix team standings overcounting pullups and pullup debates when a debate has multiple ballot versions.
+
+
 2.12.2
 ------
 

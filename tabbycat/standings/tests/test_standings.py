@@ -1,6 +1,8 @@
 import logging
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from adjallocation.models import DebateAdjudicator
 from draw.models import Debate, DebateTeam
@@ -174,8 +176,39 @@ class TestTrivialStandings(TestCase):
     def test_pullup_debates(self):
         self._base_metric_test({'pullup_debates': [2, 2]})
 
-    def test_pullup_debates_combinable(self):
+    def test_pullup_debates_with_points(self):
         self._base_metric_test({'points': [2, 0], 'npullups': [2, 0], 'pullup_debates': [2, 2]})
+
+    def test_pullup_counts_with_multiple_ballot_versions(self):
+        self.set_up_speaker_scores(1)
+        debate = Debate.objects.get(round__tournament=self.tournament, round__seq=1)
+        ballot = BallotSubmission.objects.create(debate=debate, confirmed=False)
+        for debate_team in debate.debateteam_set.all():
+            TeamScore.objects.create(debate_team=debate_team, ballot_submission=ballot, points=3)
+
+        groups = (('points', 'wins'), ('speaks_ind_avg',), ('npullups', 'pullup_debates'))
+        expected = {'points': [2, 0], 'wins': [2, 0], 'speaks_ind_avg': [101.5, 98.5],
+                    'npullups': [2, 0], 'pullup_debates': [2, 2]}
+        for precedence in (tuple(expected), *groups):
+            with self.subTest(precedence=precedence):
+                extra_metrics = tuple(key for key in expected if key not in precedence)
+                generator = TeamStandingsGenerator(precedence, ('rank',), extra_metrics)
+                with CaptureQueriesContext(connection) as queries:
+                    standings = self.get_standings(generator)
+
+                for idx, team in enumerate((self.team1, self.team2)):
+                    standing = standings.get_standing(team)
+                    self.assertEqual(standing.metrics, {key: values[idx] for key, values in expected.items()})
+                    self.assertEqual(standing.rankings['rank'], (idx + 1, False))
+                self.assertEqual(standings.metric_keys, list(precedence + extra_metrics))
+
+                metric_queries = [q['sql'] for q in queries if any(f' AS "{group[0]}"' in q['sql'] for group in groups)]
+                self.assertEqual(len(metric_queries), len(groups))
+                for group in groups:
+                    sql, = [sql for sql in metric_queries if f' AS "{group[0]}"' in sql]
+                    for key in group:
+                        self.assertIn(f' AS "{key}"', sql)
+                    self.assertNotIn('DISTINCT', sql)
 
     def test_points_ranked(self):
         generator = TeamStandingsGenerator(('points',), ('rank',))
@@ -251,15 +284,14 @@ class TestTrivialStandings(TestCase):
         self.assertEqual(standings.get_standing(self.team2).rankings['rank'], (2, True))
         self.assertEqual(standings.get_standing(team_extra).rankings['rank'], (2, True))
 
-    def test_noncombinable_metric(self):
+    def test_metrics_with_different_joins(self):
         # Check that metrics that add a join do not interfere with other metrics
         self.set_up_speaker_scores(1)
         self.set_up_speaker_scores(2)
         self._base_metric_test({'wins': [2, 0], 'speaks_ind_avg': [101.5, 98.5]})
 
     def test_metric_columns_follow_settings_order(self):
-        # Non-combinable metrics (e.g. AISS) are computed in an earlier pass than
-        # combinable ones; display order must still follow precedence + extras.
+        # Query grouping must preserve the configured metric display order.
         self.set_up_speaker_scores(1)
         self.set_up_speaker_scores(2)
         generator = TeamStandingsGenerator(('wins', 'speaks_ind_avg', 'points'), ())
