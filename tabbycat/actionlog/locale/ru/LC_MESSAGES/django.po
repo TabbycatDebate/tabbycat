@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:32\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -31,11 +31,11 @@ msgstr ""
 
 #: actionlog/models.py
 msgid "Created adjudicator"
-msgstr ""
+msgstr "Судья добавлен"
 
 #: actionlog/models.py
 msgid "Edited adjudicator"
-msgstr ""
+msgstr "Судья отредактирован"
 
 #: actionlog/models.py
 msgid "Set adjudicator note"
@@ -55,7 +55,7 @@ msgstr "Отредактирована доступность судей"
 
 #: actionlog/models.py
 msgid "Edited availability"
-msgstr ""
+msgstr "Дотсупность изменена"
 
 #: actionlog/models.py
 msgid "Edited teams availability"
@@ -151,11 +151,11 @@ msgstr "Отредактированы конфликты между коман�
 
 #: actionlog/models.py
 msgid "Created debate"
-msgstr ""
+msgstr "Дебаты созданы"
 
 #: actionlog/models.py
 msgid "Edited debate"
-msgstr ""
+msgstr "Дебаты отредактированы"
 
 #: actionlog/models.py
 msgid "Auto-prioritized debate importance"
@@ -191,11 +191,11 @@ msgstr "Не опубликованная сетка"
 
 #: actionlog/models.py
 msgid "Created feedback question"
-msgstr ""
+msgstr "Вопрос обратной связи создан"
 
 #: actionlog/models.py
 msgid "Edited feedback question"
-msgstr ""
+msgstr "Вопрос обратной связи отредактирован"
 
 #: actionlog/models.py
 msgid "Saved feedback"
@@ -207,11 +207,11 @@ msgstr "Представлена форма обратной связи из п�
 
 #: actionlog/models.py
 msgid "Created institution"
-msgstr ""
+msgstr "Клуб создан"
 
 #: actionlog/models.py
 msgid "Edited institution"
-msgstr ""
+msgstr "Клуб отредактирован"
 
 #: actionlog/models.py
 msgid "Saved a matchup manual edit"
@@ -271,11 +271,11 @@ msgstr "Отметить раунд как завершенный"
 
 #: actionlog/models.py
 msgid "Created round"
-msgstr ""
+msgstr "Раунд создан"
 
 #: actionlog/models.py
 msgid "Edited round"
-msgstr ""
+msgstr "Раунд отредактирован"
 
 #: actionlog/models.py
 msgid "Set start time"
@@ -287,7 +287,7 @@ msgstr "Сохранить статус сторон в сочетании ко�
 
 #: actionlog/models.py
 msgid "Edited side pre-allocations"
-msgstr ""
+msgstr "Предварительное распределение сторон изменено"
 
 #: actionlog/models.py
 msgid "Imported adjudicators using the simple importer"
@@ -311,15 +311,15 @@ msgstr "Отредактирована категории спикеров"
 
 #: actionlog/models.py
 msgid "Created speaker"
-msgstr ""
+msgstr "Спикер создан"
 
 #: actionlog/models.py
 msgid "Deleted speaker"
-msgstr ""
+msgstr "Спикер удалён"
 
 #: actionlog/models.py
 msgid "Edited speaker"
-msgstr ""
+msgstr "Спикер отредактирован"
 
 #: actionlog/models.py
 msgid "Edited speaker category eligibility"
@@ -327,11 +327,11 @@ msgstr "Отредактирована доступность категорий
 
 #: actionlog/models.py
 msgid "Created team"
-msgstr ""
+msgstr "Команда создана"
 
 #: actionlog/models.py
 msgid "Edited team"
-msgstr ""
+msgstr "Команда отредактирована"
 
 #: actionlog/models.py
 msgid "Edited adjudicator base score"
@@ -339,11 +339,11 @@ msgstr "Исходный рейтинг судьи отредактирован"
 
 #: actionlog/models.py
 msgid "Created tournament"
-msgstr ""
+msgstr "Турнир создан"
 
 #: actionlog/models.py
 msgid "Edited tournament"
-msgstr ""
+msgstr "Турнир отредактирован"
 
 #: actionlog/models.py
 msgid "Updated adjudicator scores in bulk"
@@ -359,7 +359,7 @@ msgstr "Редактированы категории аудиторий"
 
 #: actionlog/models.py
 msgid "Created room category"
-msgstr ""
+msgstr "Категория аудитории создана"
 
 #: actionlog/models.py
 msgid "Edited room constraints"
@@ -367,11 +367,11 @@ msgstr "Редактированы ограничения аудиторий"
 
 #: actionlog/models.py
 msgid "Created room"
-msgstr ""
+msgstr "Аудитория создана"
 
 #: actionlog/models.py
 msgid "Edited room"
-msgstr ""
+msgstr "Аудитория отредактирована"
 
 #: actionlog/models.py
 msgid "Auto-allocated rooms"
@@ -383,43 +383,43 @@ msgstr "Сохраненное ручное редактирование ауд�
 
 #: actionlog/models.py
 msgid "Created question"
-msgstr ""
+msgstr "Вопрос создан"
 
 #: actionlog/models.py
 msgid "Edited question"
-msgstr ""
+msgstr "Вопрос отредактирован"
 
 #: actionlog/models.py
 msgid "Registered institution"
-msgstr ""
+msgstr "Клуб зарегистрирован"
 
 #: actionlog/models.py
 msgid "Registered team"
-msgstr ""
+msgstr "Команда зарегистрирована"
 
 #: actionlog/models.py
 msgid "Registered adjudicator"
-msgstr ""
+msgstr "Судья зарегистрирован"
 
 #: actionlog/models.py
 msgid "Registered speaker"
-msgstr ""
+msgstr "Спикер зарегистрирован"
 
 #: actionlog/models.py
 msgid "Confirmed registration"
-msgstr ""
+msgstr "Подтвержденная регистрация"
 
 #: actionlog/models.py
 msgid "Created schedule event"
-msgstr ""
+msgstr "Мероприятие в расписании создано"
 
 #: actionlog/models.py
 msgid "Edited schedule event"
-msgstr ""
+msgstr "Мероприятие в расписании отредактировано"
 
 #: actionlog/models.py
 msgid "API"
-msgstr ""
+msgstr "API"
 
 #: actionlog/models.py
 msgid "Web"
