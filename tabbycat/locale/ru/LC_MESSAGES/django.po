@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-09 09:39\n"
+"PO-Revision-Date: 2026-12-10 21:03\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -511,7 +511,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "invitations"
-msgstr ""
+msgstr "приглашения"
 
 #: registration/models.py
 msgid "Pending"
@@ -675,7 +675,7 @@ msgstr ""
 
 #: registration/templates/coach_private_url.html registration/views.py
 msgid "Register Adjudicator"
-msgstr ""
+msgstr "Зарегистрировать судью"
 
 #: registration/templates/coach_private_url.html
 msgid "or distribute this link to allow members to register themselves as adjudicators:"
@@ -719,7 +719,7 @@ msgstr ""
 
 #: registration/templates/email_institution_coaches.html
 msgid "institution name"
-msgstr ""
+msgstr "название клуба"
 
 #: registration/templates/email_institution_coaches.html
 msgid "tournament name"
@@ -735,7 +735,7 @@ msgstr ""
 
 #: registration/templates/email_institution_coaches.html
 msgid "alternative syntax"
-msgstr ""
+msgstr "альтернативный синтаксис"
 
 #: registration/templates/questions_edit.html
 msgid "These questions appear as extra fields for participants to answer, in feedback or registration forms."
@@ -770,20 +770,20 @@ msgstr ""
 
 #: registration/templates/registration/institution_view_response.html
 msgid "Back to your private URL"
-msgstr ""
+msgstr "Вернуться к личному URL"
 
 #: registration/templates/slot_transfer_request_form.html
 msgid "Submit request"
-msgstr ""
+msgstr "Отправить запрос"
 
 #: registration/templates/slot_transfer_request_form.html
 msgid "Cancel and return to private URL"
-msgstr ""
+msgstr "Отменить и вернуться к личному URL"
 
 #: registration/templates/speaker_registration_form.html
 msgctxt "button"
 msgid "Register as Speaker"
-msgstr ""
+msgstr "Зарегистрироваться как спикер"
 
 #: registration/templates/team_wizard_speakers.html
 msgid "You may register speakers for the team, but if not all speakers are included, a link will be generated to let speakers register themselves to the team after submission which you can then distribute."
@@ -863,11 +863,11 @@ msgstr ""
 
 #: registration/views.py
 msgid "You have been registered as a speaker!"
-msgstr ""
+msgstr "Вы зарегистрировались как спикер!"
 
 #: registration/views.py
 msgid "Edit institution registration"
-msgstr ""
+msgstr "Изменить регистрацию клуба"
 
 #: registration/views.py
 #, python-format
@@ -888,7 +888,7 @@ msgstr ""
 
 #: registration/views.py
 msgid "Institutional Registration"
-msgstr ""
+msgstr "Регистрация клуба"
 
 #: registration/views.py
 msgid "Responses"
@@ -920,7 +920,7 @@ msgstr ""
 
 #: registration/views.py
 msgid "Teams Registered"
-msgstr ""
+msgstr "Команды зарегистрированы"
 
 #: registration/views.py
 msgid "Adjudicators Requested"
@@ -932,7 +932,7 @@ msgstr ""
 
 #: registration/views.py
 msgid "Adjudicators Registered"
-msgstr ""
+msgstr "Судьи зарегистрированы"
 
 #: registration/views.py
 msgid "Region"
@@ -991,11 +991,11 @@ msgstr ""
 
 #: registration/views.py
 msgid "From"
-msgstr ""
+msgstr "От"
 
 #: registration/views.py
 msgid "To"
-msgstr ""
+msgstr "К"
 
 #: registration/views.py
 msgid "Transfer request rejected."
@@ -1230,7 +1230,7 @@ msgstr "Этот сайт работает на Tabbycat %(tabbycat_version)s (%
 
 #: templates/footer.html
 msgid "Tabbycat is an open-source project developed by volunteers and is free to use."
-msgstr ""
+msgstr "Tabbycat - проект с открытым исходным кодом, разработанный добровольцами, он свободен для использования."
 
 #: templates/footer.html
 #, python-format
@@ -1807,7 +1807,7 @@ msgstr "%(email)s не является допустимым email."
 #: users/forms.py
 #, python-format
 msgid "Duplicate email address: %(email)s"
-msgstr ""
+msgstr "Копировать email: %(email)s"
 
 #: users/forms.py
 msgid "Username"
@@ -2007,31 +2007,31 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view room categories"
-msgstr ""
+msgstr "показать категории аудиторий"
 
 #: users/permissions.py
 msgid "edit room constraints"
-msgstr ""
+msgstr "отредактировать ограничения аудиторий"
 
 #: users/permissions.py
 msgid "edit room categories"
-msgstr ""
+msgstr "отредактировать категории аудиторий"
 
 #: users/permissions.py
 msgid "view debates (draw)"
-msgstr ""
+msgstr "показать дебаты (сетку)"
 
 #: users/permissions.py
 msgid "view debates (detailed draw)"
-msgstr ""
+msgstr "показать дебаты (детальную сетку)"
 
 #: users/permissions.py
 msgid "generate debates (draw)"
-msgstr ""
+msgstr "создать дебаты (сетку)"
 
 #: users/permissions.py
 msgid "delete debates (draw)"
-msgstr ""
+msgstr "удалить дебаты (сетку)"
 
 #: users/permissions.py
 msgid "edit debate teams (pairings)"
@@ -2047,11 +2047,11 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view room allocations"
-msgstr ""
+msgstr "показать распределение аудиторий"
 
 #: users/permissions.py
 msgid "edit room allocations"
-msgstr ""
+msgstr "изменить распределение аудиторий"
 
 #: users/permissions.py
 msgid "edit and confirm outround team positions"
@@ -2059,23 +2059,23 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view confirmed ballots"
-msgstr ""
+msgstr "показать подтвержденные бэллоты"
 
 #: users/permissions.py
 msgid "edit non-confirmed ballots"
-msgstr ""
+msgstr "изменить неподтвержденные бэллоты"
 
 #: users/permissions.py
 msgid "view any ballot"
-msgstr ""
+msgstr "показать бэллот"
 
 #: users/permissions.py
 msgid "edit any ballot"
-msgstr ""
+msgstr "изменить бэллот"
 
 #: users/permissions.py
 msgid "create ballots"
-msgstr ""
+msgstr "создать бэллот"
 
 #: users/permissions.py
 msgid "confirm/discard any ballot"
@@ -2095,39 +2095,39 @@ msgstr ""
 
 #: users/permissions.py
 msgid "view motion per round"
-msgstr ""
+msgstr "показать тему раунда"
 
 #: users/permissions.py
 msgid "edit motion per round"
-msgstr ""
+msgstr "изменить сетку раунда"
 
 #: users/permissions.py
 msgid "release draw to public"
-msgstr ""
+msgstr "показать сетку публично"
 
 #: users/permissions.py
 msgid "release motion to public"
-msgstr ""
+msgstr "показать тему публично"
 
 #: users/permissions.py
 msgid "unrelease draw to public"
-msgstr ""
+msgstr "убрать сетку из публичного доступа"
 
 #: users/permissions.py
 msgid "unrelease motion to public"
-msgstr ""
+msgstr "убрать тему из публичного доступа"
 
 #: users/permissions.py
 msgid "add debate start time"
-msgstr ""
+msgstr "добавить время начала дебатов"
 
 #: users/permissions.py
 msgid "view draws (for the briefing room)"
-msgstr ""
+msgstr "показать сетку (для базовой)"
 
 #: users/permissions.py
 msgid "display motion (for the briefing room)"
-msgstr ""
+msgstr "показать тему (для базовой)"
 
 #: users/permissions.py
 msgid "view existing preformed panels"
