@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-12 06:50\n"
+"PO-Revision-Date: 2026-12-12 08:25\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -27,7 +27,7 @@ msgstr "Изменен брейковый статус судьи"
 
 #: actionlog/models.py
 msgid "Changed adjudicator tester status"
-msgstr ""
+msgstr "Измененный статус судейского тестирования"
 
 #: actionlog/models.py
 msgid "Created adjudicator"
@@ -95,7 +95,7 @@ msgstr "Отредактированные категории брейка"
 
 #: actionlog/models.py
 msgid "Deleted team break for category"
-msgstr ""
+msgstr "Удаленный брейк для категории"
 
 #: actionlog/models.py
 msgid "Edited breaking team remarks"
