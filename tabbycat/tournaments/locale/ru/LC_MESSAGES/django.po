@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:41\n"
+"PO-Revision-Date: 2026-12-09 07:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -61,7 +61,7 @@ msgstr "Случайный"
 
 #: tournaments/forms.py
 msgid "Round robin"
-msgstr ""
+msgstr "Раунд робин"
 
 #: tournaments/forms.py
 msgid "Draw format"
@@ -263,15 +263,15 @@ msgstr "Выпущено"
 
 #: tournaments/models.py
 msgid "Not released"
-msgstr ""
+msgstr "Не опубликовано"
 
 #: tournaments/models.py
 msgid "Info-slides released"
-msgstr ""
+msgstr "Инфослайд опубликован"
 
 #: tournaments/models.py
 msgid "Motions released"
-msgstr ""
+msgstr "Тема опубликована"
 
 #: tournaments/models.py
 msgid "A number that determines the order of the round, should count consecutively from 1 for the first round"
@@ -357,7 +357,7 @@ msgstr "Если раунд отмечен как закрытый, вся ин�
 
 #: tournaments/models.py
 msgid "motions status"
-msgstr ""
+msgstr "статус темы"
 
 #: tournaments/models.py
 msgid "The release status of motions for this round"
@@ -369,7 +369,7 @@ msgstr "начинается в"
 
 #: tournaments/models.py
 msgid "weight"
-msgstr ""
+msgstr "вес"
 
 #: tournaments/models.py
 msgid "A factor for the points received in the round. For example, if 2, all points are doubled."
@@ -397,39 +397,39 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "Check-in"
-msgstr ""
+msgstr "Регистрация"
 
 #: tournaments/models.py
 msgid "Briefing"
-msgstr ""
+msgstr "Брифинг"
 
 #: tournaments/models.py
 msgid "Draw/motion announcement"
-msgstr ""
+msgstr "Объявление сетки/темы"
 
 #: tournaments/models.py
 msgid "Preparation time"
-msgstr ""
+msgstr "Прептайм"
 
 #: tournaments/models.py
 msgid "Debate"
-msgstr ""
+msgstr "Дебаты"
 
 #: tournaments/models.py
 msgid "Adjudication"
-msgstr ""
+msgstr "Судейство"
 
 #: tournaments/models.py
 msgid "Meal/break"
-msgstr ""
+msgstr "Обед/перерыв"
 
 #: tournaments/models.py
 msgid "Break announcement"
-msgstr ""
+msgstr "Объявление брейка"
 
 #: tournaments/models.py
 msgid "Award ceremony"
-msgstr ""
+msgstr "Награждение"
 
 #: tournaments/models.py
 msgid "Other"
@@ -457,7 +457,7 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "start time"
-msgstr ""
+msgstr "время начала"
 
 #: tournaments/models.py
 msgid "The time the event starts"
@@ -465,7 +465,7 @@ msgstr ""
 
 #: tournaments/models.py
 msgid "end time"
-msgstr ""
+msgstr "время окончания"
 
 #: tournaments/models.py
 msgid "The time at which the event ends, may be empty"
@@ -569,11 +569,11 @@ msgstr ""
 #: tournaments/templates/create_tournament.html
 msgctxt "button"
 msgid "Continue"
-msgstr ""
+msgstr "Продолжить"
 
 #: tournaments/templates/create_tournament.html
 msgid "Create tournament"
-msgstr ""
+msgstr "Создать турнир"
 
 #: tournaments/templates/create_tournament.html
 msgid "Cancel and go back to the site home page"
@@ -718,7 +718,7 @@ msgstr "Сетка на следующий раунд ещё не опублик
 #: tournaments/templates/public_tournament_index.html
 #: tournaments/templates/tournament_schedule_edit.html
 msgid "Schedule"
-msgstr ""
+msgstr "Расписание"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Check-Ins"
@@ -769,7 +769,7 @@ msgstr "Прогресс отправки форм обратной связи"
 #: tournaments/templates/public_tournament_index.html
 #, python-format
 msgid "Enter Ballot for %(round)s"
-msgstr ""
+msgstr "Добавить бэллот для %(round)s"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Enter Feedback"
@@ -777,15 +777,15 @@ msgstr "Введите форму обратной связи"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Institution"
-msgstr ""
+msgstr "Регистрация клуба"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Open Team"
-msgstr ""
+msgstr "Регистрация команды"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Register Open Adjudicator"
-msgstr ""
+msgstr "Регистрация судей"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Tournament Staff"
@@ -830,7 +830,7 @@ msgstr ""
 
 #: tournaments/templates/round_complete_check.html
 msgid "Mark as Silent"
-msgstr ""
+msgstr "Отметить как закрытый"
 
 #: tournaments/templates/round_complete_check.html
 #, python-format
@@ -940,7 +940,7 @@ msgstr "На данном сайте сейчас нет турниров."
 
 #: tournaments/templates/site_index.html
 msgid "(inactive)"
-msgstr ""
+msgstr "(неактивно)"
 
 #: tournaments/templates/site_index.html
 msgid "New Tournament"
@@ -956,12 +956,12 @@ msgstr "Отправить пробный email"
 
 #: tournaments/templates/site_index.html
 msgid "Import DebateXML"
-msgstr ""
+msgstr "Импорт DebateXML"
 
 #: tournaments/templates/site_index.html
 #, python-format
 msgid "Get API Token / Change Password (%(user)s)"
-msgstr ""
+msgstr "Получить API токен / Изменить пароль (%(user)s)"
 
 #: tournaments/templates/site_index.html
 #, python-format
@@ -1035,7 +1035,7 @@ msgstr ""
 
 #: tournaments/templates/tournament_schedule_edit.html
 msgid "Save Schedule"
-msgstr ""
+msgstr "Сохранить расписание"
 
 #: tournaments/utils.py
 msgid "affirmative"
@@ -1147,35 +1147,35 @@ msgstr "Отв"
 
 #: tournaments/utils.py
 msgid "1st team"
-msgstr ""
+msgstr "1-я команда"
 
 #: tournaments/utils.py
 msgid "2nd team"
-msgstr ""
+msgstr "2-я команда"
 
 #: tournaments/utils.py
 msgid "plaintiff/prosecution"
-msgstr ""
+msgstr "обвинение"
 
 #: tournaments/utils.py
 msgid "defense"
-msgstr ""
+msgstr "защита"
 
 #: tournaments/utils.py
 msgid "plaintiff/prosecution team"
-msgstr ""
+msgstr "команда обвинения"
 
 #: tournaments/utils.py
 msgid "defense team"
-msgstr ""
+msgstr "команда защиты"
 
 #: tournaments/utils.py
 msgid "Pl"
-msgstr ""
+msgstr "Обв"
 
 #: tournaments/utils.py
 msgid "Def"
-msgstr ""
+msgstr "Защ"
 
 #: tournaments/utils.py
 msgid "opening government"
@@ -1261,7 +1261,7 @@ msgstr ""
 #: tournaments/utils.py
 #, python-format
 msgid "Team %d"
-msgstr ""
+msgstr "Команда %d"
 
 #: tournaments/views.py
 #, python-format
@@ -1325,10 +1325,10 @@ msgstr ""
 
 #: tournaments/views.py
 msgid "Tournament Schedule"
-msgstr ""
+msgstr "Расписание турнира"
 
 #: tournaments/views.py
 #, python-format
 msgid "%(tournament)s Schedule"
-msgstr ""
+msgstr "Расписание %(tournament)s"
 

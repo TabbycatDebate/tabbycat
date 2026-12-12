@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-07-06 09:38+1000\n"
-"PO-Revision-Date: 2025-07-05 23:49\n"
+"PO-Revision-Date: 2026-12-07 17:54\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -54,7 +54,7 @@ msgstr "НС"
 
 #: standings/diversity.py
 msgid "Chairs"
-msgstr "Чэйры"
+msgstr "Чейры"
 
 #: standings/diversity.py
 msgid "Panellists"
@@ -171,11 +171,11 @@ msgstr "2х"
 
 #: standings/speakers.py standings/teams.py
 msgid "number of thirds"
-msgstr ""
+msgstr "количество третьих"
 
 #: standings/speakers.py standings/teams.py
 msgid "3rds"
-msgstr ""
+msgstr "3х"
 
 #: standings/speakers.py standings/teams.py
 msgid "number of adjudicators who voted for this team"
@@ -311,7 +311,7 @@ msgstr "DSS"
 
 #: standings/teams.py
 msgid "number of pullups"
-msgstr ""
+msgstr "количество пулл-апов"
 
 #: standings/teams.py
 msgid "PU"
@@ -327,15 +327,15 @@ msgstr ""
 
 #: standings/teams.py
 msgid "number of times ironed"
-msgstr ""
+msgstr "количество раундов айроном"
 
 #: standings/teams.py
 msgid "Irons"
-msgstr ""
+msgstr "Айроны"
 
 #: standings/teams.py
 msgid "Who-beat-whom"
-msgstr "Кто кого победил"
+msgstr "Личные встречи"
 
 #: standings/teams.py
 msgid "WBW"
@@ -343,7 +343,7 @@ msgstr "Кто кого победил"
 
 #: standings/teams.py
 msgid "who-beat-whom"
-msgstr "кто кого победил"
+msgstr "личные встречи"
 
 #: standings/templates/current_standings.html
 msgid "It also excludes results from silent rounds (if any) and from the current round."
