@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-10 21:03\n"
+"PO-Revision-Date: 2026-12-12 08:25\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -23,7 +23,7 @@ msgstr ""
 
 #: checkins/admin.py
 msgid "Type"
-msgstr ""
+msgstr "Тип"
 
 #: checkins/admin.py
 msgid "Checkin time"
@@ -256,15 +256,15 @@ msgstr "Это поле является обязательным."
 
 #: registration/forms.py registration/views.py
 msgid "Institution name"
-msgstr ""
+msgstr "Название клуба"
 
 #: registration/forms.py
 msgid "Institution abbreviation"
-msgstr ""
+msgstr "Аббревиатура клуба"
 
 #: registration/forms.py
 msgid "Institution region"
-msgstr ""
+msgstr "Регион клуба"
 
 #: registration/forms.py
 msgid "An institution with this name is already registered for this tournament."
@@ -300,7 +300,7 @@ msgstr ""
 
 #: registration/forms.py
 msgid "Team name (excluding institution)"
-msgstr ""
+msgstr "Название команды (клуб писать не нужно)"
 
 #: registration/forms.py
 msgid "Full name for tab"
@@ -323,7 +323,7 @@ msgstr ""
 
 #: registration/forms.py
 msgid "Contact email"
-msgstr ""
+msgstr "E-mail для связи"
 
 #: registration/forms.py
 msgid "If the institution is not listed above, enter the contact email for the receiving institution here."
@@ -407,11 +407,11 @@ msgstr ""
 
 #: registration/models.py
 msgid "select one"
-msgstr ""
+msgstr "единичный выбор"
 
 #: registration/models.py
 msgid "select multiple"
-msgstr ""
+msgstr "множественный выбор"
 
 #: registration/models.py
 msgid "date + time"
@@ -459,7 +459,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "minimum value"
-msgstr ""
+msgstr "минимальное значение"
 
 #: registration/models.py
 msgid "Minimum allowed value for numeric fields (ignored for text or boolean fields)"
@@ -467,7 +467,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "maximum value"
-msgstr ""
+msgstr "максимальное значение"
 
 #: registration/models.py
 msgid "Maximum allowed value for numeric fields (ignored for text or boolean fields)"
@@ -507,7 +507,7 @@ msgstr ""
 
 #: registration/models.py
 msgid "invitation"
-msgstr ""
+msgstr "приглашение"
 
 #: registration/models.py
 msgid "invitations"
@@ -564,12 +564,12 @@ msgstr ""
 #: registration/models.py
 #, python-format
 msgid "%(source)s → %(recipient)s (%(status)s)"
-msgstr ""
+msgstr "%(source)s → %(recipient)s (%(status)s)"
 
 #: registration/templates/adjudicator_registration_form.html
 msgctxt "button"
 msgid "Register as Adjudicator"
-msgstr ""
+msgstr "Регистрация в качестве судьи"
 
 #: registration/templates/adjudicator_registration_form.html
 #: registration/templates/speaker_registration_form.html
