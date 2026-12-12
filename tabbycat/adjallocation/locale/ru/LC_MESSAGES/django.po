@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 19:03\n"
+"PO-Revision-Date: 2026-12-12 06:50\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -146,7 +146,7 @@ msgstr "чэйр"
 
 #: adjallocation/models.py
 msgid "panellist"
-msgstr "винг"
+msgstr "член панели"
 
 #: adjallocation/models.py
 msgid "trainee"
