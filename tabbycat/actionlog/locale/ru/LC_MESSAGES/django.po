@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-09 07:41\n"
+"PO-Revision-Date: 2026-12-12 06:50\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -111,7 +111,7 @@ msgstr "Создан командный брейк для всех катего�
 
 #: actionlog/models.py
 msgid "Generated the team break for one category"
-msgstr ""
+msgstr "Сгенерированный бренд для одной категории"
 
 #: actionlog/models.py
 msgid "Edited breaking team remarks and updated all team breaks"
@@ -251,7 +251,7 @@ msgstr "Коллегии распределены"
 
 #: actionlog/models.py
 msgid "Deleted preformed panels"
-msgstr ""
+msgstr "Удаленные сформированные панели"
 
 #: actionlog/models.py
 msgid "Auto-prioritized preformed panels"
@@ -351,7 +351,7 @@ msgstr "Судейские баллы обновлены в массовом п�
 
 #: actionlog/models.py
 msgid "Invited user to the instance"
-msgstr ""
+msgstr "Приглашённый пользователь в экземпляре"
 
 #: actionlog/models.py
 msgid "Edited room categories"
@@ -423,7 +423,7 @@ msgstr "API"
 
 #: actionlog/models.py
 msgid "Web"
-msgstr ""
+msgstr "Веб"
 
 #: actionlog/models.py
 msgid "type"
@@ -459,7 +459,7 @@ msgstr "iD объекта"
 
 #: actionlog/models.py
 msgid "agent"
-msgstr ""
+msgstr "агент"
 
 #: actionlog/models.py
 msgid "action log"
