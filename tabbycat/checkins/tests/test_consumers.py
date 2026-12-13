@@ -4,11 +4,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import TransactionTestCase
 
+from checkins.consumers import CheckInEventConsumer
+from checkins.models import Event, VenueIdentifier
 from tournaments.models import Tournament
 from venues.models import Venue
-
-from ..consumers import CheckInEventConsumer
-from ..models import Event, VenueIdentifier
 
 
 class CheckInConsumerTest(TransactionTestCase):
