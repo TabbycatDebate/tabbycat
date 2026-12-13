@@ -6,7 +6,8 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
+from django.contrib.contenttypes.prefetch import GenericPrefetch
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
 from django.utils import formats, timezone
@@ -23,7 +24,7 @@ from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
 from breakqual.models import BreakCategory
 from breakqual.utils import auto_make_break_rounds
-from draw.models import Debate
+from draw.models import Debate, DebateTeam
 from notifications.models import BulkNotification
 from results.models import BallotSubmission
 from results.prefetch import populate_results
@@ -95,8 +96,12 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
 
         action_perm = has_permission(self.request.user, 'view.actionlogentry', self.tournament)
         if action_perm:
-            actions = ActionLogEntry.objects.filter(tournament=t).prefetch_related(
-                        'content_object', 'user').order_by('-timestamp')[:updates]
+            logged_ballots = BallotSubmission.objects.select_related('debate__round__tournament').prefetch_related(
+                Prefetch('debate__debateteam_set', queryset=DebateTeam.objects.select_related('team')),
+            )
+            actions = ActionLogEntry.objects.filter(tournament=t).select_related(
+                'content_type', 'tournament', 'user',
+            ).prefetch_related(GenericPrefetch('content_object', [logged_ballots])).order_by('-timestamp')[:updates]
             kwargs["initialActions"] = json.dumps([a.serialize for a in actions])
         else:
             kwargs["initialActions"] = json.dumps([])

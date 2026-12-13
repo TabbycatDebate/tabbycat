@@ -4,8 +4,10 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from actionlog.models import ActionLogEntry
 from results.models import BallotSubmission
 from tournaments.models import Tournament
 from utils.misc import reverse_tournament
@@ -27,8 +29,8 @@ class DashboardBallotTests(TestCase):
                 timestamp=timestamp + timedelta(seconds=index),
             )
         self.expected_ids = [ballot.pk for ballot in reversed(self.ballots[-10:])]
-        user = get_user_model().objects.create_user('dashboard-admin', is_superuser=True)
-        self.client.force_login(user)
+        self.user = get_user_model().objects.create_user('dashboard-admin', is_superuser=True)
+        self.client.force_login(self.user)
         self.url = reverse_tournament('tournament-admin-home', self.tournament)
 
     def get_ballots(self):
@@ -61,6 +63,26 @@ class DashboardBallotTests(TestCase):
         BallotSubmission.objects.filter(debate__round=self.round).update(confirmed=False)
 
         self.assertEqual(self.get_ballots(), [])
+
+    def test_ballot_action_queries_do_not_grow_with_log_entries(self):
+        ActionLogEntry.objects.filter(tournament=self.tournament).delete()
+        self.get_ballots()  # Warm template and preference caches.
+        expected_matchups = []
+        query_counts = []
+        for ballot in self.ballots[:3]:
+            ActionLogEntry.objects.create(
+                tournament=self.tournament, user=self.user, content_object=ballot,
+                type=ActionLogEntry.ActionType.BALLOT_CREATE,
+            )
+            expected_matchups.insert(0, ballot.debate.matchup)
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            actions = json.loads(response.context['initialActions'])
+            self.assertEqual([action['param'] for action in actions], expected_matchups)
+            query_counts.append(len(queries))
+
+        self.assertEqual(query_counts, [query_counts[0]] * 3)
 
     def test_confirmation_during_loading_keeps_selected_ballots(self):
         incoming = self.ballots[0]

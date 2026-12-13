@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest import expectedFailure, mock
 
+from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user, get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
@@ -16,6 +17,7 @@ from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
 from draw.models import DebateTeam
 from participants.models import Adjudicator, Institution, Speaker, Team
 from tournaments.models import Tournament
+from utils.fields import CachedModelChoiceField
 from utils.misc import add_query_string_parameter, reverse_tournament
 from utils.tables import BaseTableBuilder, TabbycatTableBuilder
 from venues.models import Venue
@@ -23,6 +25,31 @@ from venues.models import Venue
 V1_ROOT_URL = "http://testserver/api/v1"
 
 logger = logging.getLogger(__name__)
+
+
+class CachedModelChoiceFieldTests(TestCase):
+    def test_choices_are_lazy_and_refreshed_when_queryset_changes(self):
+        first = Tournament.objects.create(slug='first', name='First')
+        second = Tournament.objects.create(slug='second', name='Second')
+
+        class TournamentForm(forms.Form):
+            tournament = CachedModelChoiceField(
+                Tournament.objects.filter(pk=first.pk), empty_label=None, to_field_name='slug',
+            )
+
+        with self.assertNumQueries(0):
+            field = TournamentForm().fields['tournament']
+        with self.assertNumQueries(1):
+            self.assertEqual(list(field.choices), [('first', 'First')])
+        with self.assertNumQueries(0):
+            self.assertEqual(list(field.widget.choices), [('first', 'First')])
+            field.queryset = Tournament.objects.filter(pk=second.pk)
+        with self.assertNumQueries(1):
+            self.assertEqual(list(field.widget.choices), [('second', 'Second')])
+
+        self.assertEqual(field.clean('second'), second)
+        with self.assertRaises(forms.ValidationError):
+            field.clean('first')
 
 
 @contextmanager

@@ -17,6 +17,7 @@ from options.utils import use_team_code_names_data_entry
 from participants.models import Speaker, Team
 from participants.templatetags.team_name_for_data_entry import team_name_for_data_entry
 from tournaments.utils import get_side_name
+from utils.fields import CachedModelChoiceField
 
 from .consumers import BallotResultConsumer, BallotStatusConsumer
 from .result import (ConsensusDebateResult, ConsensusDebateResultWithScores,
@@ -334,7 +335,7 @@ class BaseBallotSetForm(BaseResultForm):
                 coerce=lambda x: tuple(Team.objects.get(id=int(v)) for v in x.split(",")),
             )
             for team in self.debate.teams:
-                self.fields['team_%d' % team.id] = forms.ModelChoiceField(queryset=team.speakers, required=False)
+                self.fields['team_%d' % team.id] = CachedModelChoiceField(team.speakers, required=False)
 
         # 2. Motion fields
         if self.using_motions:
@@ -516,16 +517,17 @@ class ScoresMixin:
             for side in self.sides:
                 self.fields[self._fieldname_forfeit(side)] = forms.BooleanField(required=False)
 
+        if self.choosing_sides:
+            speakers = Speaker.objects.filter(team__in=self.debate.teams)
+            speakers_by_side = dict.fromkeys(self.sides, speakers)
+        else:
+            speakers_by_side = {side: self.debate.get_team(side).speakers for side in self.sides}
+
         for side, pos in product(self.sides, self.positions):
 
             # 3(a). Speaker identity
-            if self.choosing_sides:
-                queryset = Speaker.objects.filter(team__in=self.debate.teams)
-            else:
-                queryset = self.debate.get_team(side).speakers
-
-            self.fields[self._fieldname_speaker(side, pos)] = forms.ModelChoiceField(
-                queryset=queryset, required=False)
+            queryset = speakers_by_side[side]
+            self.fields[self._fieldname_speaker(side, pos)] = CachedModelChoiceField(queryset, required=False)
             if len(queryset) == 1:
                 self.fields[self._fieldname_speaker(side, pos)].initial = queryset[0]
 

@@ -392,6 +392,8 @@ class Team(models.Model):
         return self.speaker_set.all()
 
     def seen(self, other, before_round=None):
+        if before_round is None and hasattr(self, '_pair_history'):
+            return self._pair_history.get(other.pk, 0)
         queryset = self.debateteam_set.filter(debate__debateteam__team=other)
         if before_round:
             queryset = queryset.filter(debate__round__seq__lt=before_round)

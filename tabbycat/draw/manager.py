@@ -14,6 +14,7 @@ from tournaments.models import Round
 from .generator import BPEliminationResultPairing, DrawGenerator, DrawUserError, ResultPairing
 from .generator.utils import ispow2
 from .models import Debate, DebateTeam
+from .prefetch import populate_team_pair_history
 from .types import DebateSide
 
 if TYPE_CHECKING:
@@ -204,6 +205,8 @@ class BaseDrawManager:
         rrseq = self.get_rrseq()
 
         self._populate_side_history(teams)
+        if options.get('avoid_history') and options.get('avoid_conflicts') != 'off':
+            populate_team_pair_history(teams)
         if options.get("side_allocations") == "preallocated":
             self._populate_team_side_allocations(teams)
 
