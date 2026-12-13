@@ -1366,7 +1366,7 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
         if isinstance(self.participant_requester, Adjudicator):
             filters &= Q(debate__debateadjudicator__adjudicator_id=self.participant_requester.id)
         if isinstance(self.participant_requester, Team):
-            filters &= Q(debate__debateteam_set__team_id=self.participant_requester.id)
+            filters &= Q(debate__debateteam__team_id=self.participant_requester.id)
 
         params_serializer = BallotParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
         params_serializer.is_valid(raise_exception=True)
