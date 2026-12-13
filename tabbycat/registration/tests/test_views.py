@@ -1,6 +1,27 @@
-from participants.models import Institution, Speaker, Team
+import json
+
+from participants.models import Coach, Institution, Speaker, Team, TournamentInstitution
 from registration.views import BaseCreateTeamFormView
+from utils.misc import reverse_tournament
 from utils.tests import BaseMinimalTournamentTestCase
+
+
+class InstitutionalLandingPageTests(BaseMinimalTournamentTestCase):
+
+    def test_teams_table_sorts_by_team_column(self):
+        self.tournament.round_set.create(seq=1, name='Round 1', abbreviation='R1')
+        tournament_institution = TournamentInstitution.objects.create(
+            tournament=self.tournament, institution=Institution.objects.first(),
+        )
+        coach = Coach.objects.create(tournament_institution=tournament_institution, name='Coach', url_key='test-coach')
+        url = reverse_tournament('reg-inst-landing', self.tournament, kwargs={'url_key': coach.url_key})
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        _, teams_table = json.loads(response.context['tables_data'])
+        self.assertEqual(teams_table['sort_history'], [{'key': 'team', 'order': 'asc'}])
+        self.assertIn('team', [column['key'] for column in teams_table['head']])
 
 
 class TestInitialsReference(BaseMinimalTournamentTestCase):
