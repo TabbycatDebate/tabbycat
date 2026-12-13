@@ -88,7 +88,7 @@
               var adj_score = $(this, "span").text();
               $("#id_adj_id").val(adj_id); // Updating form ID reference
               $("#id_base_score").prop('placeholder', adj_score); // updating the form's table
-              $('#edit-base-score').modal();
+              window.bootstrap.Modal.getOrCreateInstance('#edit-base-score').show();
             });
           });
           $(".edit-note a").each( function() {
@@ -97,7 +97,7 @@
               var adj_note = $(this).attr("data-target").split("===")[1];
               $("#id_note").val(adj_note);
               $("#id_adj_id_note").val(adj_id);
-              $('#edit-note').modal();
+              window.bootstrap.Modal.getOrCreateInstance('#edit-note').show();
             });
           });
           $(".edit-feedback-weight").click( function(e) {
@@ -105,7 +105,7 @@
             var current_weight = parseFloat($(this).attr("data-weight"));
             var current_weight_percent = Math.round(current_weight * 100);
             $("#id_feedback_weight_percent").val(current_weight_percent);
-            $('#edit-feedback-weight').modal();
+            window.bootstrap.Modal.getOrCreateInstance('#edit-feedback-weight').show();
           });
 
           // Convert percentage to decimal before form submission
