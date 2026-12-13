@@ -176,6 +176,7 @@ class AvailabilityIndexView(RoundMixin, AdministratorMixin, TemplateView):
 
 class AvailabilityTypeBase(RoundMixin, AdministratorMixin, VueTableTemplateView):
     template_name = "base_availability.html"
+    serialize_tables_data = False
 
     def get_context_data(self, **kwargs):
         kwargs['model'] = self.model._meta.label  # does not get translated

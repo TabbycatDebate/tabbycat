@@ -47,7 +47,10 @@ class TestAvailability(BaseMinimalTournamentTestCase):
 
         response = self.client.get(reverse_round('availability-teams', self.round))
         self.assertContains(response, '<availability-table-container')
-        table, = json.loads(response.context['tables_data'])
+        data_script = '<script id="availability-tables-data" type="application/json">'
+        self.assertContains(response, data_script)
+        payload = response.content.decode().split(data_script, 1)[1].split('</script>', 1)[0]
+        table, = json.loads(payload)
         column = next(i for i, header in enumerate(table['head']) if header['key'] == 'checked-in')
         row = next(row for row in table['data'] if row[0]['id'] == team.pk)
         member = next(member for member in row[column]['members'] if member['identifier'] == identifier.barcode)
