@@ -73,6 +73,7 @@ class VueTableTemplateView(TemplateView):
         tables = self.get_tables()
 
         tables_dicts = [tb.jsondict() for tb in tables if tb is not None]
+        kwargs["tables_payload"] = tables_dicts
         kwargs["tables_data"] = json.dumps(tables_dicts)
 
         kwargs["tables_count"] = list(range(len(tables)))
