@@ -2,11 +2,12 @@ import logging
 from html import unescape
 
 from django.contrib.messages import ERROR
+from django.core.cache import cache
 
 from availability.utils import set_availability
 from draw.generator import DrawUserError
 from draw.generator.common import DrawOptionError
-from draw.models import TeamSideAllocation
+from draw.models import DebateTeam, TeamSideAllocation
 from draw.types import DebateSide
 from options.models import TournamentPreferenceModel
 from options.serializers import MultiValueSerializer
@@ -106,3 +107,23 @@ class TestCreateDrawViewErrors(TournamentTestCase):
         message = self.run_test_for_error_response(logging.WARNING, DrawUserError)
 
         self.assertIn("Power-paired draws can't be generated when elimination", unescape(message))
+
+    def test_elimination_draw_for_six_team_format(self):
+        # The fixture reuses the tournament ID across tests.
+        self.addCleanup(cache.clear)
+        self.tournament.preferences['debate_rules__teams_in_debate'] = 6
+        self.round = self.tournament.round_set.get(seq=7)
+        self.round.draw_type = Round.DrawType.ELIMINATION
+        self.round.save(update_fields=['draw_type'])
+        prev_debate = self.round.prev.debate_set.create(bracket=0, room_rank=1)
+        DebateTeam.objects.bulk_create(
+            DebateTeam(debate=prev_debate, team=team, side=side)
+            for side, team in enumerate(self.tournament.team_set.order_by('pk')[:4])
+        )
+
+        message = self.run_test_for_error_response(logging.WARNING, DrawUserError)
+
+        self.assertIn("Automatic elimination draws are only supported", message)
+        self.round.refresh_from_db()
+        self.assertEqual(self.round.draw_status, Round.Status.NONE)
+        self.assertFalse(self.round.debate_set.exists())
