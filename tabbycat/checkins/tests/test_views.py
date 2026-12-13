@@ -1,5 +1,3 @@
-import json
-
 from django.test import TestCase
 
 from utils.tests import AdminTournamentViewSimpleLoadTestMixin, AssistantTournamentViewSimpleLoadTestMixin, ConditionalTournamentViewSimpleLoadTestMixin
@@ -80,7 +78,7 @@ class PublicCheckInStatusViewTest(ConditionalTournamentViewSimpleLoadTestMixin, 
                 response = self.get_response()
                 self.assertResponseOK(response)
                 for context_key, is_public in [('speakers', teams_public), ('adjudicators', adjs_public)]:
-                    people = json.loads(response.context[context_key])
+                    people = response.context['checkin_data'][context_key]
                     self.assertTrue(people)
                     for person in people:
                         self.assertEqual('breaking' in person, is_public)

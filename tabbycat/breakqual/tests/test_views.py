@@ -101,7 +101,9 @@ class PublicEliminationBracketViewTest(CompletedTournamentTestMixin, TestCase):
     def get_bracket_data(self):
         response = self.get_response('breakqual-public-bracket', category='open')
         self.assertResponseOK(response)
-        return json.loads(response.context['bracket_data'])
+        script = '<script id="elimination-bracket-data" type="application/json">'
+        self.assertContains(response, script)
+        return json.loads(response.text.split(script, 1)[1].split('</script>', 1)[0])
 
     def get_oqf_data(self):
         return next(round_data for round_data in self.get_bracket_data()['rounds'] if round_data['seq'] == self.round.seq)

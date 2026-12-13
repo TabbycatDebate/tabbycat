@@ -1,4 +1,3 @@
-import json
 import logging
 
 from django.conf import settings
@@ -356,8 +355,7 @@ class EditTeamEligibilityView(AdministratorMixin, TournamentMixin, VueTableTempl
 
     def get_context_data(self, **kwargs):
         break_categories = self.tournament.breakcategory_set.all()
-        json_categories = BreakCategorySerializer(break_categories, many=True).data
-        kwargs["break_categories"] = json.dumps(json_categories)
+        kwargs["break_categories"] = BreakCategorySerializer(break_categories, many=True).data
         kwargs["break_categories_length"] = break_categories.count()
         return super().get_context_data(**kwargs)
 
@@ -470,7 +468,7 @@ class PublicEliminationBracketView(PublicTournamentPageMixin, SingleObjectFromTo
 
             rounds_data.append(round_info)
 
-        kwargs['bracket_data'] = json.dumps({
+        kwargs['bracket_data'] = {
             'breakCategory': {
                 'name': category.name,
                 'slug': category.slug,
@@ -480,7 +478,7 @@ class PublicEliminationBracketView(PublicTournamentPageMixin, SingleObjectFromTo
             'breakingTeams': breaking_teams_data,
             'rounds': rounds_data,
             'sideNames': {side: get_side_name(tournament, side, 'abbr') for side in tournament.sides},
-        })
+        }
         kwargs['category'] = category
 
         return super().get_context_data(**kwargs)

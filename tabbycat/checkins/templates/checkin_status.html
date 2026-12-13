@@ -20,19 +20,9 @@
 {% endblock content %}
 
 {% block js %}
+  {{ checkin_data|json_script:"checkin-status-data" }}
   <script>
-    window.vueData = {
-      'events': {{ events|safe }},
-      'tournamentSlug': '{{ tournament_slug }}',
-      'adjudicators': {% if adjudicators %}{{ adjudicators|safe }}{% else %}null{% endif %},
-      'speakers': {% if speakers %}{{ speakers|safe }}{% else %}null{% endif %},
-      'venues': {% if venues %}{{ venues|safe }}{% else %}null{% endif %},
-      'teamCodes': {{ team_codes }},
-      'showAdjudicatorInstitutions': {{ pref.show_adjudicator_institutions|yesno:"true,false" }},
-      'forAdmin': {% if for_admin %}true{% else %}false{% endif %},
-      'teamSize': {{ team_size }},
-      'prelimsCompleted': {% if prelims_completed %}true{% else %}false{% endif %},
-    }
+    window.vueData = JSON.parse(document.getElementById('checkin-status-data').textContent)
   </script>
   {{ block.super }}
 {% endblock js %}
