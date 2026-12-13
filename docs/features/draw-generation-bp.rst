@@ -109,6 +109,13 @@ More generally, in most cases, there will be many optimal solutions. To randomis
 Explanations of options
 =======================
 
+Swing teams in lower brackets
+-----------------------------
+
+Enable **Draw swing teams in lower brackets only** in **Draw Rules** to reserve the fewest lowest-ranked rooms needed for teams marked **Swing** in BP power-paired rounds. If those rooms have spare places, Tabbycat fills them with the lowest-scoring other teams. Swing teams cannot be pulled up into higher rooms. Tabbycat still balances BP positions in the reserved rooms.
+
+The rule applies after byes are selected and affects draw placement only. Ballot scores and standings still reflect the results entered for each team.
+
 .. _draw-bp-pullup-distribution:
 
 Pullup distribution

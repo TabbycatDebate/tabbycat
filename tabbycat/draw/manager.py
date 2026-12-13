@@ -38,6 +38,7 @@ OPTIONS_TO_CONFIG_MAPPING = {
     "pullup_restriction"    : "draw_rules__draw_pullup_restriction",
     "max_times_per_side"    : "draw_rules__max_times_per_side",
     "pullup"                : "draw_rules__bp_pullup_distribution",
+    "swing_teams_in_bottom_brackets": "draw_rules__bp_swing_teams_in_bottom_brackets",
     "position_cost"         : "draw_rules__bp_position_cost",
     "assignment_method"     : "draw_rules__bp_assignment_method",
     "renyi_order"           : "draw_rules__bp_renyi_order",
@@ -259,7 +260,8 @@ class PowerPairedDrawManager(BaseDrawManager):
                 "max_times_on_one_side", "pullup_penalty", "bracket_penalty",
             ])
         elif self.teams_in_debate == 4:
-            options.extend(["pullup", "position_cost", "assignment_method", "renyi_order", "exponent", "pullup_penalty"])
+            options.extend(["pullup", "position_cost", "assignment_method", "renyi_order", "exponent",
+                "pullup_penalty", "swing_teams_in_bottom_brackets"])
         return options
 
     def get_teams(self) -> Tuple[List['Team'], List['Team']]:
