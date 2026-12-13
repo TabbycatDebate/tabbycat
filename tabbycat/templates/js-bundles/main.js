@@ -11,6 +11,7 @@ const $ = window.jQuery
 import CheckboxTablesContainer from '../tables/CheckboxTablesContainer.vue'
 import TablesContainer from '../tables/TablesContainer.vue'
 // App Templates
+import AvailabilityTableContainer from '../../availability/templates/AvailabilityTableContainer.vue'
 import EliminationBracketContainer from '../../breakqual/templates/EliminationBracketContainer.vue'
 import CheckInStatusContainer from '../../checkins/templates/CheckInStatusContainer.vue'
 import DiversityContainer from '../../participants/templates/DiversityContainer.vue'
@@ -180,6 +181,7 @@ $(document).ready(() => {
 vueComponents.TablesContainer = TablesContainer
 vueComponents.CheckboxTablesContainer = CheckboxTablesContainer
 vueComponents.ResultsTablesContainer = ResultsTablesContainer
+vueComponents.AvailabilityTableContainer = AvailabilityTableContainer
 // Checkin Statuses
 vueComponents.CheckInStatusContainer = CheckInStatusContainer
 // Break Bracket

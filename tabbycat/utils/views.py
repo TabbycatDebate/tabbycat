@@ -68,12 +68,13 @@ class VueTableTemplateView(TemplateView):
 
     template_name = 'tables/base_vue_table.html'
     tables_orientation = 'columns' # Layout option: tables as rows or as columns
+    serialize_tables_data = True
 
     def get_context_data(self, **kwargs):
         tables = self.get_tables()
 
         tables_dicts = [tb.jsondict() for tb in tables if tb is not None]
-        kwargs["tables_data"] = json.dumps(tables_dicts)
+        kwargs["tables_data"] = json.dumps(tables_dicts) if self.serialize_tables_data else tables_dicts
 
         kwargs["tables_count"] = list(range(len(tables)))
         kwargs["tables_orientation"] = self.tables_orientation
