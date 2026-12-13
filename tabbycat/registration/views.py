@@ -564,7 +564,7 @@ class InstitutionalLandingPageView(TournamentMixin, InstitutionalRegistrationMix
 
     def get_team_table(self):
         teams = Team.objects.all_with_unconfirmed.filter(tournament=self.tournament, institution=self.institution)
-        table = TabbycatTableBuilder(view=self, title=_('Teams'), sort_key='name')
+        table = TabbycatTableBuilder(view=self, title=_('Teams'), sort_key='team')
         table.add_team_columns(teams)
 
         return table
