@@ -757,6 +757,25 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
         response = self.client.get(reverse('api-ballot-list', kwargs={'tournament_slug': self.tournament.slug, 'round_seq': 1, 'debate_pk': 12}), headers={"Authorization": "Key urlkey"})
         self.assertEqual(response.status_code, 200)
 
+    def test_speaker_private_key_only_lists_ballots_for_their_team(self):
+        self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
+        ballot = BallotSubmission.objects.get(debate_id=12, confirmed=True)
+        speaker = ballot.debate.debateteam_set.first().team.speaker_set.first()
+        speaker.url_key = 'speaker-ballot-test-key'
+        speaker.save(update_fields=['url_key'])
+        headers = {"Authorization": f"Key {speaker.url_key}"}
+        other_ballot = BallotSubmission.objects.filter(
+            debate__round=ballot.debate.round, confirmed=True,
+        ).exclude(debate_id=ballot.debate_id).first()
+
+        response = self.client.get(self.reverse_url('api-ballot-list', round_seq=1, debate_pk=ballot.debate_id), headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(ballot.pk, [entry['id'] for entry in response.data])
+
+        response = self.client.get(self.reverse_url('api-ballot-list', round_seq=1, debate_pk=other_ballot.debate_id), headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
     def test_read_ballots_requires_explicit_release_or_private_url_access(self):
         url = self.reverse_url('api-ballot-list', round_seq=1, debate_pk=12)
         headers = {"Authorization": "Key urlkey"}
