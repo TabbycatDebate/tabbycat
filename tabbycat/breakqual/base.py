@@ -4,7 +4,6 @@ generator (which just takes the top teams)."""
 import logging
 from itertools import groupby
 
-from django.db.models import Q
 from django.utils.encoding import force_str
 from django.utils.translation import gettext as _, ngettext
 
@@ -137,8 +136,7 @@ class BaseBreakGenerator:
 
         Most subclasses shouldn't need to modify this method. Specifically, it
         excludes the following:
-         - teams that have an existing remark (marked with remark None to
-           indicate it shouldn't change)
+         - teams that have an existing exclusion remark
          - teams not eligible for this break category (if it is a general
            category)
          - teams that broke in a higher-priority break
@@ -149,29 +147,33 @@ class BaseBreakGenerator:
         institution cap. Such cases should be accounted for directly in the
         `compute_break()` method.
         """
-        existing_remark_teams = self.team_queryset.filter(
-            breakingteam__break_category=self.category,
-            breakingteam__remark__isnull=False,
-        ).exclude(Q(breakingteam__remark__exact='') | Q(breakingteam__remark=BreakingTeam.Remark.RESERVE))
-        different_break_teams = self.team_queryset.exclude(
-            breakingteam__remark__in=[BreakingTeam.Remark.INELIGIBLE, BreakingTeam.Remark.RESERVE],
-            breakingteam__break_category__priority__gt=self.category.priority,
-        ).filter(
-            breakingteam__break_category__priority__gt=self.category.priority,
-        )
+        existing_remarks = dict(self.category.breakingteam_set.filter(
+            remark__isnull=False,
+        ).exclude(remark__in=['', BreakingTeam.Remark.RESERVE]).values_list('team_id', 'remark'))
+        self.coin_toss_losers = {
+            tsi for tsi in self.standings if existing_remarks.get(tsi.team.id) == BreakingTeam.Remark.LOST_COIN_TOSS
+        }
+        different_break_teams = set(BreakingTeam.objects.filter(
+            break_category__tournament=self.category.tournament,
+            break_category__priority__gt=self.category.priority,
+        ).exclude(
+            remark__in=[BreakingTeam.Remark.INELIGIBLE, BreakingTeam.Remark.RESERVE],
+        ).exclude(
+            remark=BreakingTeam.Remark.LOST_COIN_TOSS, break_rank__isnull=True,
+        ).values_list('team_id', flat=True))
         ineligible_teams = self.team_queryset.exclude(break_categories=self.category)
 
         self.excluded_teams = {}
         self.eligible_teams = []
 
         for tsi in self.standings:
-            if tsi.team in existing_remark_teams:
+            if tsi.team.id in existing_remarks and tsi not in self.coin_toss_losers:
                 logger.debug("Excluding %s because it has an existing remark", tsi.team)
-                self.excluded_teams[tsi] = None
+                self.excluded_teams[tsi] = existing_remarks[tsi.team.id]
             elif tsi.team in ineligible_teams:
                 logger.debug("Excluding %s because it is ineligible", tsi.team)
                 self.excluded_teams[tsi] = BreakingTeam.Remark.INELIGIBLE
-            elif tsi.team in different_break_teams:
+            elif tsi.team.id in different_break_teams:
                 logger.debug("Excluding %s because it broke in a different break", tsi.team)
                 self.excluded_teams[tsi] = BreakingTeam.Remark.DIFFERENT_BREAK
             else:
@@ -205,25 +207,23 @@ class BaseBreakGenerator:
         """
         raise NotImplementedError("Subclasses must implement compute_break()")
 
-    def add_reserve_teams(self):
-        # counts the number of ranks we have encountered
-        # we will mark the last `self.reserve_size` ranks as participants
-        number_to_add = self.category.break_size + self.category.reserve_size - len(self.breaking_teams)
+    def _break_order(self, tsi):
+        return tsi.get_ranking("rank"), tsi in self.coin_toss_losers
 
-        last_rank = self.breaking_teams[-1].get_ranking("rank")
-        for tsi in self.eligible_teams[self.break_size:]:
-            if (cur_rank := tsi.get_ranking("rank")) < last_rank:
-                last_rank = cur_rank
-                continue
-            if number_to_add <= 0 and cur_rank != last_rank:
-                break
+    def add_reserve_teams(self):
+        breaking_teams = set(self.breaking_teams)
+        for tsi in self.coin_toss_losers - breaking_teams:
+            self.excluded_teams[tsi] = BreakingTeam.Remark.LOST_COIN_TOSS
+
+        number_to_add = max(self.break_size + self.reserve_size - len(breaking_teams), 0)
+        reserve_candidates = [tsi for tsi in self.eligible_teams if tsi not in breaking_teams and tsi not in self.excluded_teams]
+        for tsi in reserve_candidates[:number_to_add]:
             self.excluded_teams[tsi] = BreakingTeam.Remark.RESERVE
-            number_to_add -= 1
 
     def populate_database(self):
-        """Populates the database with BreakingTeam instances for each team
-        representing in `self.breaking_teams`, and those teams in
-        `self.excluded_teams` that ranked ahead of the last breaking team."""
+        """Populates the database with BreakingTeam instances for breaking teams,
+        reserves, teams with manual exclusions, and other excluded teams ranked
+        ahead of the last breaking team."""
 
         # We could bulk retrieve and create to reduce SQL queries, but this is a
         # rare action and the code's much easier to read using
@@ -236,19 +236,21 @@ class BaseBreakGenerator:
         rank = 0 # rank is referenced after the loop, so initialize first
         for rank, group in groupby(self.breaking_teams, key=lambda tsi: tsi.get_ranking("rank")):
             group = list(group)
-            for tsi in group:
-                bt, _ = BreakingTeam.objects.update_or_create(
-                    break_category=self.category,
-                    team=tsi.team,
-                    defaults={
-                        "rank": rank,
-                        "break_rank": break_rank,
-                        "remark": None,
-                    },
-                )
-                bts_to_keep.append(bt.id)
-                logger.info("Breaking in %s (rank %s): %s", bt.break_rank, rank, bt.team)
-            break_rank += len(group)
+            for lost_coin_toss, seeded_group in groupby(group, key=self.coin_toss_losers.__contains__):
+                seeded_group = list(seeded_group)
+                for tsi in seeded_group:
+                    bt, _ = BreakingTeam.objects.update_or_create(
+                        break_category=self.category,
+                        team=tsi.team,
+                        defaults={
+                            "rank": rank,
+                            "break_rank": break_rank,
+                            "remark": BreakingTeam.Remark.LOST_COIN_TOSS if lost_coin_toss else None,
+                        },
+                    )
+                    bts_to_keep.append(bt.id)
+                    logger.info("Breaking in %s (rank %s): %s", bt.break_rank, rank, bt.team)
+                break_rank += len(seeded_group)
 
             if hasattr(self, "break_rank_correction"):
                 tsi_to_apply_correction, excess = self.break_rank_correction
@@ -259,16 +261,21 @@ class BaseBreakGenerator:
         if not hasattr(self, 'hide_excluded_teams_from'):
             self.hide_excluded_teams_from = rank
 
+        # Keep reserves and manual exclusions available below the cutoff.
+        retained_remarks = (
+            BreakingTeam.Remark.RESERVE,
+            BreakingTeam.Remark.WITHDRAWN,
+            BreakingTeam.Remark.DISQUALIFIED,
+            BreakingTeam.Remark.LOST_COIN_TOSS,
+            BreakingTeam.Remark.ABSENT,
+        )
         for tsi, remark in self.excluded_teams.items():
             rank = tsi.get_ranking("rank")
-            # show all teams who would have broken were they not excluded as well as all the reserve
-            # teams
-            if rank < self.hide_excluded_teams_from or remark is BreakingTeam.Remark.RESERVE:
-                defaults = {'rank': tsi.get_ranking("rank"), 'break_rank': None}
-                if remark is not None:
-                    defaults['remark'] = remark
+            if rank < self.hide_excluded_teams_from or remark in retained_remarks:
                 bt, _ = BreakingTeam.objects.update_or_create(
-                    break_category=self.category, team=tsi.team, defaults=defaults)
+                    break_category=self.category, team=tsi.team,
+                    defaults={'rank': rank, 'break_rank': None, 'remark': remark},
+                )
                 bts_to_keep.append(bt.id)
                 logger.info("Excluded from break (%s, %s): %s", bt.rank, bt.get_remark_display(), bt.team)
 
@@ -282,14 +289,12 @@ class StandardBreakGenerator(BaseBreakGenerator):
     rankings = ('rank',)
 
     def compute_break(self):
+        self.eligible_teams.sort(key=self._break_order)
         self.breaking_teams = self.eligible_teams[:self.break_size]
 
-        # If the last spot is tied, add all tied teams
-        tied_teams_count = 0
-        if len(self.eligible_teams) >= self.break_size:
-            last_rank = self.eligible_teams[self.break_size-1].get_ranking("rank")
+        if self.breaking_teams:
+            cutoff = self._break_order(self.breaking_teams[-1])
             for tsi in self.eligible_teams[self.break_size:]:
-                if tsi.get_ranking("rank") != last_rank:
+                if self._break_order(tsi) != cutoff:
                     break
                 self.breaking_teams.append(tsi)
-                tied_teams_count += 1
