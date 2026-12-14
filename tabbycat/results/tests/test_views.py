@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase
 
@@ -13,6 +14,19 @@ class PublicResultsForRoundViewTestCase(ConditionalTableViewTestsMixin, TestCase
 
     def expected_row_counts(self):
         return [self.round.debate_set.count() * 2]
+
+    def test_view_toggle_does_not_persist_in_session(self):
+        self.tournament.preferences[self.view_toggle_preference] = True
+        cache.clear()
+        url = self.reverse_url(self.view_name)
+
+        for query, expected in (({'view': 'debate'}, 'debate'), ({}, 'team'),
+                                ({'view': 'team'}, 'team'), ({'view': 'unknown'}, 'team')):
+            with self.subTest(query=query):
+                response = self.client.get(url, query)
+                self.assertResponseOK(response)
+                self.assertEqual(response.context['view_type'], expected)
+                self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
 
     def test_debate_view_without_pairings(self):
         self.round.debate_set.all().delete()
