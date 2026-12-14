@@ -177,7 +177,7 @@ class InstitutionGenderDiversityView(AdministratorMixin, TournamentMixin, VueTab
 
         table.add_column(
             {'key': 'institution', 'title': _("Institution")},
-            [inst.name for inst in institutions],
+            [escape(inst.name) for inst in institutions],
         )
         for gender, label in gender_choices.items():
             table.add_column(
@@ -675,7 +675,7 @@ class InstitutionAdjRuleView(TournamentMixin, AdministratorMixin, VueTableTempla
 
         table.add_column(
             {'key': 'code_name', 'title': _("Institution")},
-            [inst.code for inst in institutions],
+            [escape(inst.code) for inst in institutions],
         )
 
         def create_inst_cell(round_id, inst, teams=0, adju=0):

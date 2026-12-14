@@ -56,7 +56,9 @@ class BaseTableBuilder:
       string, and may optionally contain entries under `"tooltip"`, `"icon"`,
       `"visible-sm"`, `"visible-md"` and `"visible-lg"`.
     - A *cell dict* is a dict that contains a value under `"text"` that is a
-      string, and may optionally contain entries under `"sort"`, `"icon"`,
+      string. Vue renders text, subtext and popover content as HTML, so
+      escape user input before combining it with formatting. Cells may also
+      contain entries under `"sort"`, `"icon"`,
       `"emoji"`, `"popover"` and `"link"`.
       `"export"` optionally overrides the value copied to CSV, including for
       icon-only cells. Boolean export values preserve both true and false.
@@ -844,7 +846,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
         conflicts_by_debate = []
         for debate in debates:
             # conflicts is a list of (level, message) tuples
-            conflicts = [("secondary", _draw_flags_dict.get(flag, flag)) for flag in debate.flags]
+            conflicts = [("secondary", _draw_flags_dict.get(flag, escape(flag))) for flag in debate.flags]
             if not debate.is_bye:
                 for dt in debate.debateteams:
                     for flag in dt.flags:
@@ -852,7 +854,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
                             prev_pullups = standings.get_standing(dt.team).metrics['npullups']
                             flag_text = _("Pull-up team (%(ordinal)s pull-up)") % {'ordinal': ordinal(prev_pullups + 1)}
                         else:
-                            flag_text = _draw_flags_dict.get(flag, flag)
+                            flag_text = _draw_flags_dict.get(flag, escape(flag))
                         conflicts.append(("secondary", "%(team)s: %(flag)s" % {
                             'team': self._team_short_name(dt.team),
                             'flag': flag_text,

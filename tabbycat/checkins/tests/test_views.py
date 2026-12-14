@@ -1,6 +1,24 @@
-from django.test import TestCase
+from types import SimpleNamespace
 
+from django.test import SimpleTestCase, TestCase
+
+from checkins.utils import multi_checkin
 from utils.tests import AdminTournamentViewSimpleLoadTestMixin, AssistantTournamentViewSimpleLoadTestMixin, ConditionalTournamentViewSimpleLoadTestMixin
+
+
+class CheckinTooltipTest(SimpleTestCase):
+    def test_names_and_barcodes_are_escaped_in_html_tooltips(self):
+        speaker = SimpleNamespace(
+            checkin_identifier=SimpleNamespace(barcode='<123>'),
+            get_public_name=lambda tournament: '<b>A & B</b>',
+        )
+        team = SimpleNamespace(speaker_set=SimpleNamespace(all=lambda: [speaker]))
+
+        multi_checkin(team, [], SimpleNamespace(pref=lambda key: 2))
+
+        self.assertIn('&lt;b&gt;A &amp; B&lt;/b&gt;', team.checked_tooltip)
+        self.assertIn('&lt;123&gt;', speaker.checked_tooltip)
+        self.assertEqual(speaker.barcode, '<123>')
 
 
 class AdminCheckInPreScanView(AdminTournamentViewSimpleLoadTestMixin, TestCase):

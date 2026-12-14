@@ -1,11 +1,15 @@
 import json
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import override_settings, RequestFactory, SimpleTestCase, TestCase
 
-from utils.tables import BaseTableBuilder
+from availability.views import AvailabilityTypeVenueView
+from registration.models import Question
+from registration.views import handle_question_columns
+from utils.tables import BaseTableBuilder, TabbycatTableBuilder
 from utils.tests import CompletedTournamentTestMixin
 from utils.views import VueTableTemplateView
 
@@ -34,6 +38,38 @@ class VueTableTemplateViewTest(SimpleTestCase):
 
         self.assertEqual(json.loads(payload), [table.jsondict()])
         self.assertIn(r'\u003C/script\u003E', payload)
+
+    def test_cell_html_stays_escaped_after_json_parsing(self):
+        tournament = SimpleNamespace(seq=1, short_name='<b>A & B</b>', pref=lambda key: 2)
+        table = TabbycatTableBuilder(tournament=tournament)
+        table.add_tournament_column([tournament])
+
+        tables = json.loads(self.get_payload(self.render_tables([table])))
+
+        self.assertEqual(tables[0]['data'][0][0]['text'], '&lt;b&gt;A &amp; B&lt;/b&gt;')
+
+    def test_registration_answers_are_escaped(self):
+        question = Question(pk=1, name='Notes')
+        answer = SimpleNamespace(question=question, answer='<em>A & B</em>')
+        participant = SimpleNamespace(answers=SimpleNamespace(all=lambda: [answer]))
+        table = BaseTableBuilder()
+        handle_question_columns(table, [participant], questions=[question])
+
+        tables = json.loads(self.get_payload(self.render_tables([table])))
+
+        self.assertEqual(tables[0]['data'][0][0]['text'], '&lt;em&gt;A &amp; B&lt;/em&gt;')
+
+    def test_room_names_and_categories_are_escaped(self):
+        category = SimpleNamespace(name='A & B')
+        room = SimpleNamespace(display_name='<b>Hall</b>', name='<Hall>', priority=1,
+            venuecategory_set=SimpleNamespace(all=lambda: [category]))
+        table = BaseTableBuilder()
+        AvailabilityTypeVenueView.add_description_columns(table, [room])
+
+        tables = json.loads(self.get_payload(self.render_tables([table])))
+
+        self.assertEqual([cell['text'] for cell in tables[0]['data'][0]],
+            ['&lt;b&gt;Hall&lt;/b&gt;', '&lt;Hall&gt;', 'A &amp; B', '1'])
 
     def test_empty_table_keeps_its_headers_and_empty_message(self):
         table = BaseTableBuilder(empty_title='No entries yet')

@@ -56,7 +56,7 @@ class AdminBreakingTeamsViewTest(CompletedTournamentTestMixin, TestCase):
         response = self.client.get(self.reverse_url('breakqual-teams', category=category.slug))
         self.assertResponseOK(response)
 
-        table = json.loads(response.context['tables_data'])[0]
+        table = response.context['tables_payload'][0]
         remark_index = [header['key'] for header in table['head']].index('edit-remark')
         cells = [row[remark_index] for row in table['data']]
 

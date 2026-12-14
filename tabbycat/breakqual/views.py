@@ -164,7 +164,7 @@ class BreakingTeamsFormView(GenerateBreakMixin, LogActionMixin, AdministratorMix
         table = super().get_table()  # as for public view, but add some more columns
         table.add_column(
             {'key': 'eligible-for', 'title': _("Eligible for")},
-            [", ".join(bc.name for bc in tsi.team.break_categories.all()) for tsi in self.standings],
+            [", ".join(escape(bc.name) for bc in tsi.team.break_categories.all()) for tsi in self.standings],
         )
         table.add_column(
             {'key': 'edit-remark', 'title': _("Edit Remark")},
