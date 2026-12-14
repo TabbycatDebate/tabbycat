@@ -1812,7 +1812,7 @@ class BallotSerializer(serializers.ModelSerializer):
 
         return fields
 
-    def clean_confirmed(self, value):
+    def validate_confirmed(self, value):
         if value and self.context.get('participant_requester'):
             raise PermissionDenied("Public cannot confirm ballot")
         return value
