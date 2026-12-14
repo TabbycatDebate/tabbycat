@@ -157,6 +157,7 @@ class BaseResultForm(forms.Form):
         self.has_tournament_password = password and self.tournament.pref('public_use_password')
         self.tabroom = tabroom
         self.use_codes = use_team_code_names_data_entry(self.tournament, tabroom)
+        self.bypassing_checks = self.tournament.pref('disable_ballot_confirms') and not ballotsub.single_adj
 
         status_choices = Debate.STATUS_CHOICES if self.tournament.pref('enable_postponements') else Debate.STATUS_CHOICES_RESTRICTED
         self.fields['debate_result_status'] = forms.ChoiceField(choices=status_choices)
@@ -176,6 +177,10 @@ class BaseResultForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
+
+        if self.bypassing_checks and self.ballotsub.pk is None and not cleaned_data.get('discarded'):
+            cleaned_data['confirmed'] = True
+            cleaned_data['debate_result_status'] = Debate.STATUS_CONFIRMED
 
         if cleaned_data.get('discarded') and cleaned_data.get('confirmed'):
             for field in ('discarded', 'confirmed'):
@@ -271,7 +276,6 @@ class BaseBallotSetForm(BaseResultForm):
         self.using_replies = self.tournament.pref('reply_scores_enabled')
         self.using_declared_winner = self.tournament.pref('winners_in_ballots') != 'none'
         self.declared_winner = self.tournament.pref('winners_in_ballots')
-        self.bypassing_checks = self.tournament.pref('disable_ballot_confirms') and not self.ballotsub.single_adj
         self.max_margin = self.tournament.pref('maximum_margin')
         self.choosing_sides = (self.tournament.pref('draw_side_allocations') == 'manual-ballot' and
                                self.tournament.pref('teams_in_debate') == 2)
