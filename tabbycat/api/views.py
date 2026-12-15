@@ -58,6 +58,7 @@ from .query_serializers import (
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
     TeamStandingsParamsSerializer,
 )
+from .schema import RelationshipUpdateSchema
 
 
 tournament_parameter = OpenApiParameter('tournament_slug', description="The tournament's slug", type=str, location="path")
@@ -70,6 +71,16 @@ debate_parameters = [
     OpenApiParameter('debate_pk', description="The debate's primary key", type=int, location="path"),
 ]
 id_parameter = OpenApiParameter('id', description="The object's primary key", type=int, location="path")
+
+venue_constraint_patch_description = (
+    "Remove venue constraints by supplying venue category URLs. "
+    "Adding and removing constraints for the same category in one request is rejected."
+)
+participant_patch_description = (
+    "Changing an affiliation does not add or remove conflicts. "
+    "Adding and removing the same conflict in one request is rejected. " +
+    venue_constraint_patch_description
+)
 
 
 @extend_schema(tags=['root'], summary="API root")
@@ -415,10 +426,11 @@ class InstitutionViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     create=extend_schema(summary="Create team"),
     retrieve=extend_schema(summary="Get team", parameters=[id_parameter]),
     update=extend_schema(summary="Update team", parameters=[id_parameter]),
-    partial_update=extend_schema(summary="Patch team", parameters=[id_parameter]),
+    partial_update=extend_schema(summary="Patch team", parameters=[id_parameter], description=participant_patch_description),
     destroy=extend_schema(summary="Delete team", parameters=[id_parameter]),
 )
 class TeamViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
+    schema = RelationshipUpdateSchema()
     serializer_class = serializers.TeamSerializer
     access_preference = 'public_participants'
     action_log_type_created = ActionLogEntry.ActionType.TEAM_CREATE
@@ -457,10 +469,11 @@ class TeamViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
     create=extend_schema(summary="Create adjudicator"),
     retrieve=extend_schema(summary="Get adjudicator", parameters=[id_parameter]),
     update=extend_schema(summary="Update adjudicator", parameters=[id_parameter]),
-    partial_update=extend_schema(summary="Patch adjudicator", parameters=[id_parameter]),
+    partial_update=extend_schema(summary="Patch adjudicator", parameters=[id_parameter], description=participant_patch_description),
     destroy=extend_schema(summary="Delete adjudicator", parameters=[id_parameter]),
 )
 class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
+    schema = RelationshipUpdateSchema()
     serializer_class = serializers.AdjudicatorSerializer
     access_preference = 'public_participants'
     action_log_type_created = ActionLogEntry.ActionType.ADJUDICATOR_CREATE
@@ -502,10 +515,14 @@ class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     create=extend_schema(summary="Create institution"),
     retrieve=extend_schema(summary="Get institution", parameters=[id_parameter]),
     update=extend_schema(summary="Update institution", parameters=[id_parameter]),
-    partial_update=extend_schema(summary="Patch institution", parameters=[id_parameter]),
+    partial_update=extend_schema(
+        summary="Patch institution", parameters=[id_parameter],
+        description="Remove venue constraints using venue category URLs from any tournament.",
+    ),
     destroy=extend_schema(summary="Delete institution", parameters=[id_parameter]),
 )
 class GlobalInstitutionViewSet(ModelViewSet):
+    schema = RelationshipUpdateSchema()
     permission_classes = [IsAdminUser]
     serializer_class = serializers.InstitutionSerializer
     action_log_type_created = ActionLogEntry.ActionType.INSTITUTION_CREATE
