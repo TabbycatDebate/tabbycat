@@ -29,7 +29,7 @@ from registration.forms import AdminSpeakerForm
 from tournaments.mixins import (PublicTournamentPageMixin,
                                 SingleObjectFromTournamentMixin, TournamentMixin)
 from tournaments.models import Round
-from users.permissions import Permission
+from users.permissions import has_permission, Permission
 from utils.misc import redirect_tournament, reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.tables import TabbycatTableBuilder
@@ -99,15 +99,17 @@ class BaseInstitutionsListView(TournamentMixin, VueTableTemplateView):
     page_emoji = '🏫'
 
     def get_table(self):
+        adj_filter = Q(adjudicator__tournament=self.tournament)
+        if not (self.admin and has_permission(self.request.user, Permission.VIEW_ANONYMOUS, self.tournament)):
+            adj_filter &= Q(adjudicator__anonymous=False)
+
         institutions = Institution.objects.select_related('region').filter(
-            Q(team__tournament=self.tournament) | Q(adjudicator__tournament=self.tournament),
+            Q(team__tournament=self.tournament) | adj_filter,
         ).annotate(
             nteams=Count('team', distinct=True, filter=Q(
                 team__tournament=self.tournament)),
-            nadjs=Count('adjudicator', filter=Q(
-                adjudicator__tournament=self.tournament, adjudicator__independent=False), distinct=True),
-            nias=Count('adjudicator', filter=Q(
-                adjudicator__tournament=self.tournament, adjudicator__independent=True), distinct=True),
+            nadjs=Count('adjudicator', filter=adj_filter & Q(adjudicator__independent=False), distinct=True),
+            nias=Count('adjudicator', filter=adj_filter & Q(adjudicator__independent=True), distinct=True),
         ).distinct()
 
         table = TabbycatTableBuilder(view=self, sort_key='code')
