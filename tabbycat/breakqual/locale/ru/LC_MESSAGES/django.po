@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 20:35\n"
+"PO-Revision-Date: 2026-12-16 20:40\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -184,7 +184,7 @@ msgstr ""
 
 #: breakqual/models.py
 msgid "Absent"
-msgstr ""
+msgstr "Отсутствует"
 
 #: breakqual/models.py
 msgid "remark"
@@ -482,12 +482,12 @@ msgstr "%s 1/32"
 #: breakqual/utils.py
 #, python-format
 msgid "Unknown %s break round"
-msgstr ""
+msgstr "Неизвестный %s брейковый раунд"
 
 #: breakqual/utils.py
 #, python-format
 msgid "U%sBR"
-msgstr ""
+msgstr "U%sBR"
 
 #: breakqual/utils.py
 msgid "Unknown break round"
@@ -535,7 +535,7 @@ msgstr "Брейкающиеся судьи"
 
 #: breakqual/views.py
 msgid "Four-team formats require the break size to be either six times or four times a power of two."
-msgstr ""
+msgstr "Форматы, включающие 4 команды (БПФ), требуют, чтобы размер брейка составлял минимум 4 команды, а также либо в шесть раз, либо в четыре раза больше степени двойки."
 
 #: breakqual/views.py
 msgid "Break Eligibility"
@@ -558,5 +558,5 @@ msgstr[3] "В команде %(nspeakers)s спикеров, которым пр
 #: breakqual/views.py
 #, python-format
 msgid "%(category)s Bracket"
-msgstr ""
+msgstr "%(category)s Сетка"
 
