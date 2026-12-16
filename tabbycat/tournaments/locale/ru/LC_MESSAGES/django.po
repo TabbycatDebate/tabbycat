@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-09 07:41\n"
+"PO-Revision-Date: 2026-12-16 20:40\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -744,7 +744,7 @@ msgstr "%(category)s Брейк"
 #: tournaments/templates/public_tournament_index.html
 #, python-format
 msgid "%(category)s Bracket"
-msgstr ""
+msgstr "%(category)s Сетка"
 
 #: tournaments/templates/public_tournament_index.html
 msgid "Breaking Adjudicators"
