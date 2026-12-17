@@ -1,12 +1,15 @@
 from channels.generic.websocket import JsonWebsocketConsumer
 
 from tournaments.mixins import TournamentWebsocketMixin
-from utils.mixins import LoginRequiredWebsocketMixin
+from users.permissions import Permission
+from utils.mixins import SuperuserRequiredWebsocketMixin
 
 
-class BallotResultConsumer(LoginRequiredWebsocketMixin, TournamentWebsocketMixin, JsonWebsocketConsumer):
+class BallotResultConsumer(SuperuserRequiredWebsocketMixin, TournamentWebsocketMixin, JsonWebsocketConsumer):
     group_prefix = 'ballot_results'
+    access_permission = Permission.VIEW_BALLOTSUBMISSIONS
 
 
-class BallotStatusConsumer(LoginRequiredWebsocketMixin, TournamentWebsocketMixin, JsonWebsocketConsumer):
+class BallotStatusConsumer(SuperuserRequiredWebsocketMixin, TournamentWebsocketMixin, JsonWebsocketConsumer):
     group_prefix = 'ballot_statuses'
+    access_permission = Permission.VIEW_BALLOTSUBMISSION_GRAPH
