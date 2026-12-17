@@ -42,7 +42,12 @@
       {% include "components/item-action.html" with id="subscribePushNotifications" url="" icon="bell" child=False %}
     {% endif %}
 
-    {% if pref.public_checkins_submit %}
+    {% if self_checkins_open %}
+      {% if self_checkin_window.1 %}
+        {% blocktrans trimmed with end_time=self_checkin_window.1 asvar self_checkin_subtext %}
+          (open until {{ end_time }})
+        {% endblocktrans %}
+      {% endif %}
       <form action="{% tournamenturl 'checkins-public-submit' url_key %}" method="POST" class="checkInForm">
         {% csrf_token %}
         {% if event %}
@@ -50,23 +55,38 @@
           {% blocktrans trimmed with check_time=event.time asvar text %}
             Revoke check-in from {{ check_time }}
           {% endblocktrans %}
-          {% include "components/item-submit.html" with type="warning" text=text %}
+          {% include "components/item-submit.html" with type="warning" text=text subtext=self_checkin_subtext %}
         {% else %}
           <input type="hidden" name="action" value="checkin" />
           {% trans "Check in" as text %}
-          {% include "components/item-submit.html" with text=text %}
+          {% include "components/item-submit.html" with text=text subtext=self_checkin_subtext %}
         {% endif %}
       </form>
     {% elif checkins_used %}
+      {% if pref.public_checkins_submit %}
+        {% if self_checkin_window.1 %}
+          {# Translators: Include the full-stop; English doesn't because "a.m." already has a full stop. #}
+          {% blocktrans trimmed with start_time=self_checkin_window.0 end_time=self_checkin_window.1 asvar self_checkin_notice %}
+            Self check-in is currently closed. It will be open from {{ start_time }} to {{ end_time }}
+          {% endblocktrans %}
+        {% elif self_checkin_window %}
+          {# Translators: Include the full-stop; English doesn't because "a.m." already has a full stop. #}
+          {% blocktrans trimmed with start_time=self_checkin_window.0 asvar self_checkin_notice %}
+            Self check-in is currently closed. It will open at {{ start_time }}
+          {% endblocktrans %}
+        {% else %}
+          {% trans "Self check-in is currently closed." as self_checkin_notice %}
+        {% endif %}
+      {% endif %}
       {% if event %}
         {# Translators: Include the full-stop; English doesn't because "a.m." already has a full stop. #}
         {% blocktrans trimmed with check_time=event.time asvar text %}
           You have been checked in at {{ check_time }}
         {% endblocktrans %}
-        {% include "components/item-info.html" with type='success' nopad=True %}
+        {% include "components/item-info.html" with type='success' nopad=True p1=self_checkin_notice %}
       {% else %}
         {% trans "You are not currently checked in." as text %}
-        {% include "components/item-info.html" with type='warning' nopad=True %}
+        {% include "components/item-info.html" with type='warning' nopad=True p1=self_checkin_notice %}
       {% endif %}
     {% endif %}
 
