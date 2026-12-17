@@ -1,4 +1,3 @@
-import json
 import logging
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -216,8 +215,8 @@ class TableViewTestsMixin:
     """Mixin providing utility functions for table views."""
 
     def get_table_data(self, response):
-        self.assertIn('tables_data', response.context)
-        return json.loads(response.context['tables_data'])
+        self.assertIn('tables_payload', response.context)
+        return response.context['tables_payload']
 
     def assertNoTables(self, response):  # noqa: N802
         data = self.get_table_data(response)

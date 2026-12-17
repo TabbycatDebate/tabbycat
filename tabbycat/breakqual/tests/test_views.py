@@ -56,7 +56,7 @@ class AdminBreakingTeamsViewTest(CompletedTournamentTestMixin, TestCase):
         response = self.client.get(self.reverse_url('breakqual-teams', category=category.slug))
         self.assertResponseOK(response)
 
-        table = json.loads(response.context['tables_data'])[0]
+        table = response.context['tables_payload'][0]
         remark_index = [header['key'] for header in table['head']].index('edit-remark')
         cells = [row[remark_index] for row in table['data']]
 
@@ -101,7 +101,9 @@ class PublicEliminationBracketViewTest(CompletedTournamentTestMixin, TestCase):
     def get_bracket_data(self):
         response = self.get_response('breakqual-public-bracket', category='open')
         self.assertResponseOK(response)
-        return json.loads(response.context['bracket_data'])
+        script = '<script id="elimination-bracket-data" type="application/json">'
+        self.assertContains(response, script)
+        return json.loads(response.text.split(script, 1)[1].split('</script>', 1)[0])
 
     def get_oqf_data(self):
         return next(round_data for round_data in self.get_bracket_data()['rounds'] if round_data['seq'] == self.round.seq)
