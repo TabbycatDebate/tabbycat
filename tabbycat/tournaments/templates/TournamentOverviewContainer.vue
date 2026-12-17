@@ -2,6 +2,7 @@
 import _ from 'lodash'
 
 import { computed, defineAsyncComponent, ref, toRef } from 'vue'
+import SvgIcon from '../../templates/components/SvgIcon.vue'
 import UpdatesList from '../../templates/graphs/UpdatesList.vue'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
 import { useDjangoI18n } from '../../templates/composables/useDjangoI18n.js'
@@ -12,7 +13,8 @@ const props = defineProps({
   tournamentSlug: String,
   totalDebates: Number,
   initialActions: Array,
-  initialBallots: Array,
+  scheduleEvents: Array,
+  scheduleUrl: String,
   initialGraphData: Array,
   permissions: Object,
 })
@@ -20,7 +22,6 @@ const props = defineProps({
 const { gettext } = useDjangoI18n()
 
 const actionLogs = ref(props.initialActions)
-const ballotResults = ref(props.initialBallots)
 const ballotStatuses = ref(props.initialGraphData)
 
 const tournamentSlugForWSPath = toRef(props, 'tournamentSlug')
@@ -33,9 +34,6 @@ const sockets = computed(() => {
   if (props.permissions.graph) {
     s.push('ballot_statuses')
   }
-  if (props.permissions.results) {
-    s.push('ballot_results')
-  }
   return s
 })
 
@@ -45,19 +43,13 @@ const handleSocketReceive = (socketLabel, payload) => {
     ballotStatuses.value.push(data)
     return
   }
-  const target = (socketLabel === 'ballot_results') ? ballotResults : actionLogs
-  if (socketLabel === 'ballot_results') {
-    if (data.confirmed === false || data.result_status !== 'C') {
-      return
-    }
-  }
-  const duplicateIndex = _.findIndex(target.value, i => i.id === data.id)
+  const duplicateIndex = _.findIndex(actionLogs.value, i => i.id === data.id)
   if (duplicateIndex !== -1) {
-    target.value[duplicateIndex] = data
+    actionLogs.value[duplicateIndex] = data
   } else {
-    target.value.unshift(data)
-    if (target.value.length >= 15) {
-      target.value.pop()
+    actionLogs.value.unshift(data)
+    if (actionLogs.value.length >= 15) {
+      actionLogs.value.pop()
     }
   }
 }
@@ -136,25 +128,54 @@ useWebSocket({
         <div class="card">
           <div class="card-body">
             <h5 class="mb-0">
-              {{ gettext('Latest Results') }}
+              {{ gettext("Today's Schedule") }}
             </h5>
           </div>
-          <ul
-            v-if="permissions.results"
+          <div
+            v-if="permissions.schedule"
             class="list-group list-group-flush"
           >
-            <updates-list
-              v-for="ballot in ballotResults"
-              :key="ballot.id"
-              :item="ballot"
-            />
-          </ul>
+            <div
+              v-for="event in scheduleEvents"
+              :key="event.id"
+              class="list-group-item text-info"
+            >
+              <strong class="pr-1">
+                {{ event.start }}<template v-if="event.end"> – {{ event.end }}</template>
+              </strong>
+              <span
+                v-if="event.round"
+                class="badge badge-secondary mr-1"
+                :title="event.round.name"
+              >{{ event.round.abbreviation }}</span>
+              {{ event.title }}
+            </div>
+            <div
+              v-if="scheduleEvents.length === 0"
+              class="list-group-item text-secondary"
+            >
+              {{ gettext('No Events Scheduled Today') }}
+            </div>
+            <a
+              :href="scheduleUrl"
+              class="list-group-item list-group-item-action text-primary d-flex justify-content-between align-items-center"
+            >
+              <span>
+                <svg-icon
+                  name="clock"
+                  class="mr-1"
+                />
+                {{ permissions.editSchedule ? gettext('Edit Schedule') : gettext('View Schedule') }}
+              </span>
+              <svg-icon name="chevron-right" />
+            </a>
+          </div>
           <ul
             v-else
             class="list-group list-group-flush"
           >
             <li class="list-group-item text-secondary">
-              {{ gettext('No Confirmed Results Yet') }}
+              {{ gettext('No Events Scheduled Today') }}
             </li>
           </ul>
         </div>

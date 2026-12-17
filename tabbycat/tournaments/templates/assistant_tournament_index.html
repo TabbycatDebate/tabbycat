@@ -20,7 +20,8 @@
   <div id="vueMount">
     <tournament-overview-container :tournament-slug="tournamentSlug"
                                    :initial-actions="initialActions"
-                                   :initial-ballots="initialBallots"
+                                   :schedule-events="scheduleEvents"
+                                   :schedule-url="scheduleUrl"
                                    :initial-graph-data="initialGraphData"
                                    :total-debates="totalDebates"
                                    :permissions="permissions">
@@ -30,12 +31,14 @@
 {% endblock content %}
 
 {% block js %}
+  {{ schedule_events|json_script:"overview-schedule-data" }}
   <script>
     window.vueData = {
       tournamentSlug: '{{ tournament_slug }}',
       totalDebates: {{ total_debates }},
       initialActions: {{ initialActions|safe }},
-      initialBallots: {{ initialBallots|safe }},
+      scheduleEvents: JSON.parse(document.getElementById('overview-schedule-data').textContent),
+      scheduleUrl: '{% tournamenturl 'tournament-set-schedule' %}',
       initialGraphData: {{ initial_graph_data|safe }},
       permissions: {{ overview_permissions|safe }}
     }
