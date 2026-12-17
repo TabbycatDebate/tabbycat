@@ -236,6 +236,7 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
         }
         help_texts = {
             'reference': _("Do not include institution name (check the \"Prefix team name with institution name?\" field instead)"),
+            'code_name': _("Leave blank to use a code name based on the team's emoji"),
         }
 
     def __init__(self, tournament, *args, **kwargs):
@@ -269,10 +270,8 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
         else:
             self.fields.pop('seed')
 
-        if tournament.pref('show_code_name_in_importer') == 'off':
+        if tournament.pref('team_code_names') == 'off':
             self.fields.pop('code_name')
-        else:
-            self.fields['code_name'].help_text = _("Leave blank to use a code name based on the team's emoji")
 
     @staticmethod
     def _split_lines(data):
@@ -414,16 +413,19 @@ class BaseNumberForEachInstitutionForm(forms.Form):
                     min_value=0, label=label, required=False,
                     widget=forms.NumberInput(attrs={'placeholder': 0}))
 
+    @property
+    def max_allowed(self):
+        return MAX_FORM_DATA_FIELDS // self.num_detail_fields
+
     def clean(self):
         super().clean()
 
         given = self.cleaned_data.get('number_unaffiliated') or 0  # data might be None
         for institution in self.institutions:
             given += self.cleaned_data.get('number_institution_%d' % institution.id) or 0  # data might be None
-        max_allowed = MAX_FORM_DATA_FIELDS // self.num_detail_fields
-        if given > max_allowed:
+        if given > self.max_allowed:
             raise ValidationError(self.too_many_error_message % {
-                'max_allowed': max_allowed, 'given': given})
+                'max_allowed': self.max_allowed, 'given': given})
 
 
 class ImportTeamsNumbersForm(BaseNumberForEachInstitutionForm):
