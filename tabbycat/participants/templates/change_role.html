@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load debate_tags i18n %}
+
+{% block content %}
+  {% person_display_name participant as name %}
+  <form method="POST">
+    {% csrf_token %}
+    <div class="card">
+      <div class="list-group list-group-flush">
+        <div class="list-group-item">
+          {% if form.team %}
+            {% blocktranslate trimmed %}Change {{ name }} from adjudicator to speaker.{% endblocktranslate %}
+          {% else %}
+            {% blocktranslate trimmed %}Change {{ name }} from speaker to adjudicator.{% endblocktranslate %}
+          {% endif %}
+          {% trans "This removes details specific to the current role." %}
+        </div>
+        {% if form.visible_fields or form.non_field_errors %}
+          {% include "components/form-main.html" %}
+        {% endif %}
+        {% trans "Change role" as save_text %}
+        {% trans "Cancel" as cancel_text %}
+        {% include "components/form-submit.html" with title=save_text suburl=cancel_url subtitle=cancel_text %}
+      </div>
+    </div>
+  </form>
+{% endblock %}

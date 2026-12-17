@@ -116,6 +116,7 @@
     {% haspermission "view.answers" as answers_perm %}
     {% haspermission "add.team" as add_team_perm %}
     {% haspermission "delete.speaker" as delete_speaker_perm %}
+    {% haspermission "add.adj" as add_adj_perm %}
     {% if admin_page and answers_perm %}
       <div class="list-group-item list-group-item-secondary">
         <div>
@@ -152,6 +153,12 @@
         {% for speaker in team.speakers %}
           <div class="d-flex align-items-center mb-1">
             <span class="flex-grow-1">{% person_display_name speaker %}</span>
+            {% if delete_speaker_perm and add_adj_perm %}
+              <a href="{% tournamenturl 'participants-speaker-change-role' team_pk=team.pk pk=speaker.pk %}"
+                  class="btn btn-sm btn-outline-secondary ml-2 flex-shrink-0">
+                {% trans "Change role" %}
+              </a>
+            {% endif %}
             {% if delete_speaker_perm %}
               <a href="{% tournamenturl 'participants-team-speaker-delete' pk=team.pk speaker_pk=speaker.pk %}"
                   class="btn btn-sm btn-outline-danger ml-2 flex-shrink-0">

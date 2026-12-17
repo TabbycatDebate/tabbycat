@@ -1,5 +1,8 @@
 {% load add_field_css %}
 
+{% if field.field.widget.input_type == 'checkbox' and not field|is_choice_widget %}
+  {% include "components/form-check.html" %}
+{% else %}
 <div class="form-group {% if hide_label %}pt-2{% endif %}
             {% if double %}col-lg-6{% endif %}
             {% if triple %}col-lg-4{% endif %}
@@ -26,3 +29,4 @@
   {% endif %}
 
 </div>
+{% endif %}
