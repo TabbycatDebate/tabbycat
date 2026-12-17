@@ -585,7 +585,8 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 'key': "institution",
                 'icon': 'house',
                 'tooltip': _("Institution"),
-            }, [escape(adj.institution.code) if adj.institution else self.BLANK_TEXT for adj in adjudicators])
+            }, [escape(adj.institution.code) if adj.institution and not (adj.anonymous and not unredact)
+                else self.BLANK_TEXT for adj in adjudicators])
 
         if show_metadata:
             adjcore_header = {
@@ -613,6 +614,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
     def add_debate_adjudicators_column(self, debates, title="Adjudicators",
             show_splits=False, highlight_adj=None, for_admin=False):
         da_data = []
+        unredact = self.admin and has_permission(self.user, Permission.VIEW_ANONYMOUS, self.tournament)
 
         def construct_text(adjs_data):
             adjs_list = []
@@ -637,7 +639,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 if a['position'] != AdjudicatorAllocation.POSITION_ONLY:
                     descriptors.append(self.ADJ_POSITION_NAMES[a['position']])
                 if (for_admin or self.tournament.pref('show_adjudicator_institutions')) and \
-                        a['adj'].institution is not None:
+                        a['adj'].institution is not None and not (a['adj'].anonymous and not unredact):
                     descriptors.append(escape(a['adj'].institution.code))
                 if a.get('split', False):
                     if getattr(debate.confirmed_ballot, 'self_split', False):
@@ -648,7 +650,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
 
                 descriptors = " (%s)" % (", ".join(descriptors)) if descriptors else ""
 
-                if self._show_record_links:
+                if self._show_record_links and not (a['adj'].anonymous and not unredact):
                     popover_data.append(self._adjudicator_record_link(a['adj'], suffix=descriptors))
                 else:
                     popover_data.append({'text': text + "" + descriptors})
