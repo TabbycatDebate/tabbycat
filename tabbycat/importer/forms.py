@@ -225,11 +225,11 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
         help_text=_("Optional, useful to include if distributing private URLs, list in same order as speakers' names"))
     short_reference = forms.CharField(widget=forms.HiddenInput, required=False) # doesn't actually do anything, just placeholder to avoid validation failure
 
-    field_order = ['reference', 'use_institution_prefix', 'speakers', 'emails', 'seed']
+    field_order = ['reference', 'use_institution_prefix', 'speakers', 'emails', 'code_name', 'seed']
 
     class Meta:
         model = Team
-        fields = ('reference', 'short_reference', 'use_institution_prefix', 'institution', 'seed')
+        fields = ('reference', 'short_reference', 'use_institution_prefix', 'code_name', 'institution', 'seed')
         labels = {
             'reference': _("Name (excluding institution name)"),
             'use_institution_prefix': _("Prefix team name with institution name?"),
@@ -268,6 +268,11 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
             ), help_text=seed_help)
         else:
             self.fields.pop('seed')
+
+        if tournament.pref('show_code_name_in_importer') == 'off':
+            self.fields.pop('code_name')
+        else:
+            self.fields['code_name'].help_text = _("Leave blank to use a code name based on the team's emoji")
 
     @staticmethod
     def _split_lines(data):

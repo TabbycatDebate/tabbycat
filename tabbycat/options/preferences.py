@@ -1459,6 +1459,19 @@ class ShowSeedInImporter(ChoicePreference):
     default = 'off'
 
 
+@tournament_preferences_registry.register
+class ShowCodeNameInImporter(ChoicePreference):
+    help_text = _("Input team code names in simple team importer")
+    verbose_name = _("Enable team code names in importer")
+    section = ui_options
+    name = 'show_code_name_in_importer'
+    choices = (
+        ('off', _("Do not ask for team code name")),
+        ('on', _("Ask for team code name")),
+    )
+    default = 'off'
+
+
 # ==============================================================================
 email = Section('email', verbose_name=_("Notifications"))
 # ==============================================================================
