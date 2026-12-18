@@ -3,6 +3,7 @@ import logging
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -95,6 +96,7 @@ class BaseFeedbackForm(CustomQuestionsFormMixin, forms.Form):
         if self._ignored_option:
             self.fields['ignored'] = forms.BooleanField(label=_("Ignored"), required=False)
 
+    @transaction.atomic
     def save_adjudicatorfeedback(self, **kwargs):
         """Saves the question fields and returns the AdjudicatorFeedback.
         To be called by save() of child classes."""

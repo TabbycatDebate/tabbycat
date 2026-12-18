@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django import forms
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -192,25 +193,23 @@ class BaseResultForm(forms.Form):
 
         return cleaned_data
 
+    @transaction.atomic
     def save(self):
+        self.debate.result_status = Debate.objects.select_for_update(no_key=True).values_list(
+            'result_status', flat=True,
+        ).get(pk=self.debate.pk)
 
-        # 1. Unconfirm the other, if necessary
-        if self.cleaned_data['confirmed']:
-            if self.debate.confirmed_ballot != self.ballotsub and self.debate.confirmed_ballot is not None:
-                self.debate.confirmed_ballot.confirmed = False
-                self.debate.confirmed_ballot.save()
-
-        # 2. Save ballot submission so that we can create related objects
+        # Save new submissions before creating their related scores.
         new_ballotsub = self.ballotsub.id is None
         if new_ballotsub:
             self.ballotsub.save()
 
-        # 3. Save the specifics of the ballot
         self.save_ballot()
 
-        # 4. Save ballot and result status
         self.ballotsub.discarded = self.cleaned_data['discarded']
         self.ballotsub.confirmed = self.cleaned_data['confirmed']
+        if self.ballotsub.confirmed:
+            self.ballotsub.confirm_timestamp = timezone.now()
         self.ballotsub.save()
 
         new_status = self.cleaned_data['debate_result_status']
@@ -220,12 +219,7 @@ class BaseResultForm(forms.Form):
             self.debate.result_status = new_status
             self.debate.save()
 
-        # Need to provide a timestamp immediately for BallotStatusConsumer
-        # as it will broadcast before the view finishes assigning one
-        if self.ballotsub.confirmed:
-            self.ballotsub.confirm_timestamp = timezone.now()
-
-        broadcast_results(self.ballotsub, self.debate)
+        transaction.on_commit(lambda: broadcast_results(self.ballotsub, self.debate))
 
         return self.ballotsub
 
