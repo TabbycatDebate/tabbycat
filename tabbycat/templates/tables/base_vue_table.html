@@ -13,10 +13,13 @@
 
 {% block js %}
 
+  {% if tables_payload is not None %}
+    {{ tables_payload|json_script:"vue-tables-data" }}
+  {% endif %}
   <script>
-    // Set table data as a global from template variable
+    const vueTablesData = document.getElementById('vue-tables-data')
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %}
+      tablesData: vueTablesData ? JSON.parse(vueTablesData.textContent) : null
     }
   </script>
   {{ block.super }}

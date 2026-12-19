@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.utils.html import escape
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -73,7 +74,7 @@ class RandomisedUrlsView(RandomisedUrlsMixin, VueTableTemplateView):
                 return {'text': _("no URL"), 'class': 'text-warning'}
             path = reverse_tournament('privateurls-person-index', self.tournament,
                 kwargs={'url_key': person.url_key})
-            return {'text': request.build_absolute_uri(path), 'class': 'small mixed-text'}
+            return {'text': escape(request.build_absolute_uri(path)), 'class': 'small mixed-text'}
 
         def build_link(person):
             if not person.url_key:
@@ -179,7 +180,7 @@ class EmailRandomisedUrlsView(RoleColumnMixin, TournamentTemplateEmailCreateView
         data = []
         for p in self.get_queryset():
             cell = {
-                'text': p.url_key or _("no URL"),
+                'text': escape(p.url_key) or _("no URL"),
                 'class': 'small' if p.url_key else 'small text-warning',
             }
             if p.url_key:

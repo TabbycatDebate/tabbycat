@@ -1,4 +1,5 @@
 <script setup>
+import _ from 'lodash'
 import { ref, toRef } from 'vue'
 import CheckboxTablesContainer from '../../templates/tables/CheckboxTablesContainer.vue'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
@@ -25,7 +26,7 @@ const memberTooltip = (member) => {
   } else {
     label = member.identifier ? labels.missing : labels.noBarcode
   }
-  const values = { speaker: member.speaker, time: member.time, barcode: member.identifier }
+  const values = { speaker: member.speaker, time: member.time, barcode: _.escape(member.identifier) }
   return label.replace(/%\((\w+)\)s/g, (placeholder, key) => values[key] ?? placeholder)
 }
 

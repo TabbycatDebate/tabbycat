@@ -19,8 +19,9 @@
 {% endblock content %}
 
 {% block js %}
+  {{ bracket_data|json_script:"elimination-bracket-data" }}
   <script>
-    window.vueData = {{ bracket_data|safe }}
+    window.vueData = JSON.parse(document.getElementById('elimination-bracket-data').textContent)
   </script>
   {{ block.super }}
 {% endblock js %}

@@ -176,7 +176,6 @@ class AvailabilityIndexView(RoundMixin, AdministratorMixin, TemplateView):
 
 class AvailabilityTypeBase(RoundMixin, AdministratorMixin, VueTableTemplateView):
     template_name = "base_availability.html"
-    serialize_tables_data = False
 
     def get_context_data(self, **kwargs):
         kwargs['model'] = self.model._meta.label  # does not get translated
@@ -302,10 +301,10 @@ class AvailabilityTypeVenueView(AvailabilityTypeBase):
 
         table.add_column(
             {'key': 'display', 'title': _("Display Name (for the draw)")},
-            [v.display_name for v in venues],
+            [escape(v.display_name) for v in venues],
         )
-        table.add_column({'key': 'venue', 'title': _("Room")}, [v.name for v in venues])
-        table.add_column({'key': 'categories', 'title': _("Categories")}, [v.cats for v in venues])
+        table.add_column({'key': 'venue', 'title': _("Room")}, [escape(v.name) for v in venues])
+        table.add_column({'key': 'categories', 'title': _("Categories")}, [escape(v.cats) for v in venues])
         table.add_column({'key': 'priority', 'title': _("Priority")}, [v.priority for v in venues])
 
     @staticmethod

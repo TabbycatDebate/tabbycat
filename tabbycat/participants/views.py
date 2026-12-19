@@ -177,7 +177,7 @@ class InstitutionGenderDiversityView(AdministratorMixin, TournamentMixin, VueTab
 
         table.add_column(
             {'key': 'institution', 'title': _("Institution")},
-            [inst.name for inst in institutions],
+            [escape(inst.name) for inst in institutions],
         )
         for gender, label in gender_choices.items():
             table.add_column(
@@ -569,8 +569,7 @@ class EditSpeakerCategoryEligibilityView(AdministratorMixin, TournamentMixin, Vu
 
     def get_context_data(self, **kwargs):
         speaker_categories = self.tournament.speakercategory_set.all()
-        json_categories = SpeakerSerializer(speaker_categories, many=True).data
-        kwargs["speaker_categories"] = json.dumps(json_categories)
+        kwargs["speaker_categories"] = SpeakerSerializer(speaker_categories, many=True).data
         kwargs["speaker_categories_length"] = speaker_categories.count()
         kwargs["save"] = reverse_tournament('participants-speaker-update-eligibility', self.tournament)
         return super().get_context_data(**kwargs)
@@ -676,7 +675,7 @@ class InstitutionAdjRuleView(TournamentMixin, AdministratorMixin, VueTableTempla
 
         table.add_column(
             {'key': 'code_name', 'title': _("Institution")},
-            [inst.code for inst in institutions],
+            [escape(inst.code) for inst in institutions],
         )
 
         def create_inst_cell(round_id, inst, teams=0, adju=0):

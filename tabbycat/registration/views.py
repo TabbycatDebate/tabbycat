@@ -9,6 +9,7 @@ from django.db.models import Count, F, Prefetch, Sum
 from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from django.views.generic import TemplateView
@@ -769,7 +770,7 @@ def handle_question_columns(table: TabbycatTableBuilder, objects, questions=None
     for obj in objects:
         obj_answers = {answer.question: answer.answer for answer in obj.answers.all()} if obj is not None else {}
         for question, answers in question_columns.items():
-            answers.append(obj_answers.get(question, ''))
+            answers.append(escape(obj_answers.get(question, '')))
 
     for question, answers in question_columns.items():
         table.add_column({'key': f'cq-{question.pk}-{suffix}', 'title': question.name}, answers)
@@ -799,16 +800,16 @@ class InstitutionRegistrationTableView(TournamentMixin, AdministratorMixin, VueT
 
         table = TabbycatTableBuilder(view=self, title=_('Responses'), sort_key='name')
         table.add_column({'key': 'name', 'title': _("Name")}, [
-            {'text': t_inst.institution.name, 'link': reverse_tournament('reg-institution-edit', self.tournament, kwargs={'pk': t_inst.pk})}
+            {'text': escape(t_inst.institution.name), 'link': reverse_tournament('reg-institution-edit', self.tournament, kwargs={'pk': t_inst.pk})}
             for t_inst in t_institutions
         ])
-        table.add_column({'key': 'code', 'title': _("Code")}, [t_inst.institution.code for t_inst in t_institutions])
+        table.add_column({'key': 'code', 'title': _("Code")}, [escape(t_inst.institution.code) for t_inst in t_institutions])
         table.add_column({'key': 'coach', 'title': _("Coach")}, [{
-            'text': coach.name,
+            'text': escape(coach.name),
             'link': reverse_tournament('reg-inst-landing', self.tournament, kwargs={'url_key': coach.url_key}) if coach.url_key else None,
         } if coach else '' for coach in coaches])
         table.add_column({'key': 'email', 'title': _("Email")}, [{
-            'text': coach.email,
+            'text': escape(coach.email),
             'link': 'mailto:%s' % coach.email,
         } if coach and coach.email else '' for coach in coaches])
 
@@ -841,7 +842,7 @@ class InstitutionRegistrationTableView(TournamentMixin, AdministratorMixin, VueT
             table.add_column({'key': 'adjudicators_registered', 'title': _("Adjudicators Registered")}, [inst_adj_count[t_inst.id] for t_inst in t_institutions])
 
         if 'region' in self.tournament.pref('reg_institution_fields'):
-            table.add_column({'key': 'region', 'title': _("Region")}, [getattr(t_inst.institution.region, 'name', '') for t_inst in t_institutions])
+            table.add_column({'key': 'region', 'title': _("Region")}, [escape(getattr(t_inst.institution.region, 'name', '')) for t_inst in t_institutions])
 
         handle_question_columns(table, t_institutions)
 
@@ -957,7 +958,7 @@ class EmailInstitutionCoachesView(TournamentTemplateEmailCreateView):
         coaches = self.get_queryset()
 
         table.add_column({'key': 'institution', 'title': _("Institution")}, [
-            c.tournament_institution.institution.name for c in coaches
+            escape(c.tournament_institution.institution.name) for c in coaches
         ])
         table.add_column({'key': 'teams', 'title': _("Teams (req. / alloc.)")}, [
             '%d / %d' % (c.tournament_institution.teams_requested, c.tournament_institution.teams_allocated)
@@ -998,8 +999,8 @@ class TeamRegistrationTableView(TournamentMixin, AdministratorMixin, VueTableTem
         handle_question_columns(table, teams)
 
         for i in range(self.tournament.pref('speakers_in_team')):
-            table.add_column({'key': 'spk-%d' % i, 'title': _("Speaker %d") % (i+1,)}, [get_speaker(team, i).name for team in teams])
-            table.add_column({'key': 'email-%d' % i, 'title': _("Email")}, [get_speaker(team, i).email for team in teams])
+            table.add_column({'key': 'spk-%d' % i, 'title': _("Speaker %d") % (i+1,)}, [escape(get_speaker(team, i).name) for team in teams])
+            table.add_column({'key': 'email-%d' % i, 'title': _("Email")}, [escape(get_speaker(team, i).email) for team in teams])
 
             handle_question_columns(table, [get_speaker(team, i) for team in teams], questions=spk_questions, suffix=i)
 
@@ -1018,7 +1019,7 @@ class AdjudicatorRegistrationTableView(TournamentMixin, AdministratorMixin, VueT
 
         table = TabbycatTableBuilder(view=self, title=_('Responses'), sort_key='name')
         table.add_adjudicator_columns(adjudicators, show_metadata=False)
-        table.add_column({'key': 'email', 'title': _("Email")}, [adj.email for adj in adjudicators])
+        table.add_column({'key': 'email', 'title': _("Email")}, [escape(adj.email) for adj in adjudicators])
         add_confirm_button_column(table, adjudicators, 'reg-adjudicator-confirm', self.request)
 
         handle_question_columns(table, adjudicators)
@@ -1172,11 +1173,11 @@ class SlotTransferApprovalView(TournamentMixin, AdministratorMixin, VueTableTemp
 
         def receiving_inst_cell(transfer):
             if transfer.receiving_institution_id is None:
-                return {'text': transfer.receiving_institution_name, 'link': 'mailto:' + transfer.receiving_institution_email if transfer.receiving_institution_email else None}
-            return {'text': transfer.receiving_institution.institution.name}
+                return {'text': escape(transfer.receiving_institution_name), 'link': 'mailto:' + transfer.receiving_institution_email if transfer.receiving_institution_email else None}
+            return {'text': escape(transfer.receiving_institution.institution.name)}
 
         table = TabbycatTableBuilder(view=self, title=_('Slot transfer requests'))
-        table.add_column({'key': 'source_institution', 'title': _("From")}, [t.source_tournament_institution.institution.name for t in transfers])
+        table.add_column({'key': 'source_institution', 'title': _("From")}, [escape(t.source_tournament_institution.institution.name) for t in transfers])
         table.add_column({'key': 'receiving_institution', 'title': _("To")}, [receiving_inst_cell(t) for t in transfers])
         table.add_column({'key': 'teams_transferred', 'title': _("Teams")}, [t.teams_transferred for t in transfers])
         table.add_column({'key': 'adjudicators_transferred', 'title': _("Adjudicators")}, [t.adjudicators_transferred for t in transfers])
@@ -1269,7 +1270,7 @@ class SlotTransferSummaryView(TournamentMixin, AdministratorMixin, VueTableTempl
             net_new_adjs[sid] = net_new_adjs.get(sid, 0) - t['adjudicators_transferred']
 
         table = TabbycatTableBuilder(view=self, title=_('Slot transfer summary'))
-        table.add_column({'key': 'institution', 'title': _("Institution name")}, [ti.institution.name for ti in t_institutions])
+        table.add_column({'key': 'institution', 'title': _("Institution name")}, [escape(ti.institution.name) for ti in t_institutions])
         table.add_column({'key': 'teams_allocated', 'title': _("Teams allocated")}, [ti.teams_allocated for ti in t_institutions])
         table.add_column({'key': 'adjudicators_allocated', 'title': _("Adjudicators allocated")}, [ti.adjudicators_allocated for ti in t_institutions])
         table.add_column({'key': 'teams_net', 'title': _("Net new teams")}, [net_new_teams.get(ti.id, 0) for ti in t_institutions])

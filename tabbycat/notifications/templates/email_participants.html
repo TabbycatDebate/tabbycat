@@ -97,11 +97,13 @@
 
 {% block js %}
 
+  {{ tables_payload|json_script:"vue-tables-data" }}
+  {{ categories|json_script:"vue-table-categories" }}
   <script>
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %},
+      tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
       roundInfo: null,
-      categories: {% if categories %}{{ categories|safe }}{% else %}null{% endif %},
+      categories: JSON.parse(document.getElementById('vue-table-categories').textContent),
       hideAutoSave: true,
       translations: null,
       urls: null,

@@ -47,7 +47,7 @@ class TestAvailability(BaseMinimalTournamentTestCase):
 
         response = self.client.get(reverse_round('availability-teams', self.round))
         self.assertContains(response, '<availability-table-container')
-        data_script = '<script id="availability-tables-data" type="application/json">'
+        data_script = '<script id="vue-tables-data" type="application/json">'
         self.assertContains(response, data_script)
         payload = response.content.decode().split(data_script, 1)[1].split('</script>', 1)[0]
         table, = json.loads(payload)

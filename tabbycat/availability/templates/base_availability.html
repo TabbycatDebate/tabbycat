@@ -27,10 +27,10 @@
   {% translate "Not checked in; no barcode assigned" as no_barcode %}
   {% translate "%(speaker)s checked in at %(time)s." as speaker_checked_in %}
   {% translate "%(speaker)s is missing." as speaker_missing %}
-  {{ tables_data|json_script:"availability-tables-data" }}
+  {{ tables_payload|json_script:"vue-tables-data" }}
   <script>
     window.vueData = {
-      tablesData: JSON.parse(document.getElementById('availability-tables-data').textContent),
+      tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
       substantiveSpeakers: {{ substantive_speakers|default_if_none:"null" }},
       checkInLabels: {
         checkedIn: '{{ checked_in_at|escapejs }}',

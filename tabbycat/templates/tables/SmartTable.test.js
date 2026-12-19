@@ -289,7 +289,8 @@ test('live team check-ins update all three availability actions, including after
 
 test('individual check-ins follow creation and revocation in a first-round table', () => {
   const active = checkbox({ id: 1, checked_in: false })
-  const checkIn = { members: [{ identifier: '100001', time: null }] }
+  const barcode = '100&001'
+  const checkIn = { members: [{ identifier: barcode, time: null }] }
   let receive
   component('../../availability/templates/AvailabilityTableContainer.vue', {
     tablesData: [{ head: [{ key: 'active' }, { key: 'checked-in' }], data: [[active, checkIn]] }],
@@ -299,14 +300,15 @@ test('individual check-ins follow creation and revocation in a first-round table
     useWebSocket: options => { receive = options.handleSocketReceive },
   })
 
-  receive('checkins', { created: true, checkins: [{ identifier: '100001', time: '10:00' }] })
+  assert.equal(checkIn.tooltip, 'Missing 100&amp;001')
+  receive('checkins', { created: true, checkins: [{ identifier: barcode, time: '10:00' }] })
   assert.equal(active.checked_in, true)
   assert.equal(checkIn.sort, true)
   assert.equal(checkIn.icon, 'check')
   assert.equal(checkIn.tooltip, 'Checked in at 10:00')
-  receive('checkins', { created: false, checkins: [{ identifier: '100001' }] })
+  receive('checkins', { created: false, checkins: [{ identifier: barcode }] })
   assert.equal(active.checked_in, false)
   assert.equal(checkIn.sort, false)
   assert.equal(checkIn.icon, '')
-  assert.equal(checkIn.tooltip, 'Missing 100001')
+  assert.equal(checkIn.tooltip, 'Missing 100&amp;001')
 })
