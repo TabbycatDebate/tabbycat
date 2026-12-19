@@ -4,6 +4,9 @@ from typing import Optional, TYPE_CHECKING
 import munkres
 import networkx as nx
 
+from django.utils.translation import gettext as _
+
+from .common import DrawUserError
 from ..types import DebateSide
 
 if TYPE_CHECKING:
@@ -95,11 +98,9 @@ class GraphAllocatedSidesMixin(GraphGeneratorMixin):
     This is possible as assigning the sides creates a bipartite graph rather than
     a more complete graph."""
 
-    def assignment_cost(self, t1, t2, size):
-        penalty = super().assignment_cost(t1, t2, size)
-        if penalty is None:
-            return munkres.DISALLOWED
-        return penalty
+    def matrix_cost(self, t1, t2, size):
+        penalty = self.assignment_cost(t1, t2, size)
+        return munkres.DISALLOWED if penalty is None else penalty
 
     def generate_pairings(self, brackets):
         from .pairing import Pairing
@@ -108,9 +109,15 @@ class GraphAllocatedSidesMixin(GraphGeneratorMixin):
         for points, pool in brackets.items():
             pairings[points] = []
             n_teams = len(pool[DebateSide.AFF]) + len(pool[DebateSide.NEG])
-            matrix = [[self.assignment_cost(aff, neg, n_teams) for neg in pool[DebateSide.NEG]] for aff in pool[DebateSide.AFF]]
+            matrix = [[self.matrix_cost(aff, neg, n_teams) for neg in pool[DebateSide.NEG]] for aff in pool[DebateSide.AFF]]
 
-            for i_aff, i_neg in munkres.Munkres().compute(matrix):
+            try:
+                assignments = munkres.Munkres().compute(matrix)
+            except munkres.UnsolvableMatrix as e:
+                raise DrawUserError(_("No valid pairings are possible with the allocated sides. "
+                                      "Try changing the side allocations or allowing repeat matchups.")) from e
+
+            for i_aff, i_neg in assignments:
                 i += 1
                 pairings[points].append(Pairing(teams=[pool[DebateSide.AFF][i_aff], pool[DebateSide.NEG][i_neg]], bracket=points, room_rank=i))
 

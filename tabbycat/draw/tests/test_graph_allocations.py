@@ -1,7 +1,11 @@
 import unittest
 
 from .utils import TestTeam
-from ..generator.powerpair import GraphCostMixin, GraphPowerPairedDrawGenerator, SingleGraphPowerPairedDrawGenerator
+from ..generator.common import DrawUserError
+from ..generator.powerpair import (
+    GraphCostMixin, GraphPowerPairedDrawGenerator, GraphPowerPairedWithAllocatedSidesDrawGenerator,
+    SingleGraphPowerPairedDrawGenerator,
+)
 from ..types import DebateSide
 
 DUMMY_TEAMS = [TestTeam(1, 'A', allocated_side=DebateSide.AFF), TestTeam(2, 'B', allocated_side=DebateSide.NEG)]
@@ -235,3 +239,26 @@ class TestPowerPairedDrawGeneratorParts(unittest.TestCase):
             first, second = pairing.teams
             self.assertFalse(first.seen(second))
             self.assertNotEqual(first.points, second.points)
+
+
+class TestGraphPowerPairedWithAllocatedSides(unittest.TestCase):
+
+    def setUp(self):
+        self.teams = [
+            TestTeam(1, 'A', allocated_side=DebateSide.AFF, subrank=1, hist=[4]),
+            TestTeam(2, 'B', allocated_side=DebateSide.AFF, subrank=2),
+            TestTeam(3, 'C', allocated_side=DebateSide.NEG, subrank=3),
+            TestTeam(4, 'D', allocated_side=DebateSide.NEG, subrank=4, hist=[1]),
+        ]
+        self.generator = GraphPowerPairedWithAllocatedSidesDrawGenerator(
+            self.teams, side_allocations='preallocated', avoid_history=True, pairing_method='fold', pairing_penalty=0)
+
+    def test_avoid_rematch_with_zero_cost_alternatives(self):
+        a, b, c, d = self.teams
+        self.assertCountEqual([pairing.teams for pairing in self.generator.generate()], [[a, c], [b, d]])
+
+    def test_all_matchups_disallowed(self):
+        for team in self.teams[:2]:
+            team.hist = [3, 4]
+        with self.assertRaises(DrawUserError):
+            self.generator.generate()
