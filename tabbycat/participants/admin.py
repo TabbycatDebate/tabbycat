@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
+from actionlog.models import ActionLogEntry
 from adjallocation.models import (AdjudicatorAdjudicatorConflict, AdjudicatorInstitutionConflict,
                                   AdjudicatorTeamConflict, TeamInstitutionConflict)
 from adjfeedback.models import AdjudicatorBaseScoreHistory
@@ -126,6 +127,12 @@ class SpeakerAdmin(ModelAdmin):
     raw_id_fields = ('team', )
     inlines = (AnswerInline,)
 
+    action_log_type_created = ActionLogEntry.ActionType.SPEAKER_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.SPEAKER_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.SPEAKER_DELETE
+
+    tournament_field = 'team__tournament'
+
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('answers__question')
 
@@ -139,6 +146,10 @@ class SpeakerCategoryAdmin(ModelAdmin):
     list_display = ('name', 'slug', 'seq', 'tournament', 'limit', 'public')
     list_filter = ('tournament', )
     ordering = ('tournament', 'seq')
+
+    action_log_type_created = ActionLogEntry.ActionType.SPEAKER_CATEGORIES_EDIT
+    action_log_type_updated = ActionLogEntry.ActionType.SPEAKER_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.SPEAKER_CATEGORY_DELETE
 
 
 # ==============================================================================
@@ -261,6 +272,10 @@ class TeamAdmin(InstitutionConflictAdminMixin, ModelAdmin):
                RoundAvailabilityInline, AnswerInline)
     actions = ['delete_url_key', 'assign_emoji', 'assign_code_names']
 
+    action_log_type_created = ActionLogEntry.ActionType.TEAM_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.TEAM_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.TEAM_DELETE
+
     def get_queryset(self, request):
         # Show all teams including unconfirmed in admin
         return Team.objects.all_with_unconfirmed.select_related('tournament').prefetch_related('answers__question')
@@ -364,6 +379,10 @@ class AdjudicatorAdmin(InstitutionConflictAdminMixin, ModelAdmin):
                AdjudicatorAdjudicatorConflictInline, AdjudicatorBaseScoreHistoryInline,
                RoundAvailabilityInline, AnswerInline)
     actions = ['delete_url_key']
+
+    action_log_type_created = ActionLogEntry.ActionType.ADJUDICATOR_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.ADJUDICATOR_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.ADJUDICATOR_DELETE
 
     def get_queryset(self, request):
         # Show all adjudicators including unconfirmed in admin

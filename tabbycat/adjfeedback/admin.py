@@ -5,6 +5,7 @@ from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _, ngettext
 from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
 
+from actionlog.models import ActionLogEntry
 from draw.models import DebateTeam
 from registration.admin import AnswerInline
 from utils.admin import custom_titled_filter, ModelAdmin
@@ -53,6 +54,10 @@ class AdjudicatorFeedbackQuestionAdmin(DynamicArrayMixin, ModelAdmin):
                     'required', 'from_adj', 'from_team')
     list_filter  = ('tournament',)
     ordering     = ('tournament', 'seq')
+
+    action_log_type_created = ActionLogEntry.ActionType.FEEDBACK_QUESTION_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.FEEDBACK_QUESTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.FEEDBACK_QUESTION_DELETE
 
     def save_model(self, request, obj, form, change):
         obj.for_content_type = ContentType.objects.get(app_label="adjfeedback", model="adjudicatorfeedback")

@@ -5,6 +5,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from actionlog.models import ActionLogEntry
 from utils.admin import ModelAdmin
 
 from .models import Answer, Invitation, Question, SlotTransferRequest
@@ -20,6 +21,10 @@ class AnswerAdmin(ModelAdmin):
 class QuestionAdmin(ModelAdmin):
     list_display = ('name', 'tournament', 'for_content_type', 'answer_type')
     list_filter = ('tournament', 'for_content_type')
+
+    action_log_type_created = ActionLogEntry.ActionType.QUESTION_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.QUESTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.QUESTION_DELETE
 
 
 @admin.register(Invitation)

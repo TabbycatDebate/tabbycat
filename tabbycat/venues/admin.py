@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.contenttypes.admin import GenericTabularInline
 from gfklookupwidget.widgets import GfkLookupWidget
 
+from actionlog.models import ActionLogEntry
 from availability.admin import RoundAvailabilityInline
 from utils.admin import ModelAdmin
 
@@ -15,6 +16,10 @@ class VenueAdmin(ModelAdmin):
     list_filter = ('venuecategory', 'priority', 'tournament')
     search_fields = ('name',)
     inlines = (RoundAvailabilityInline,)
+
+    action_log_type_created = ActionLogEntry.ActionType.VENUE_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.VENUE_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.VENUE_DELETE
 
     def categories_list(self, obj):
         return ", ".join([c.name for c in obj.venuecategory_set.all()])
@@ -29,6 +34,10 @@ class VenueCategoryAdmin(ModelAdmin):
     list_display = ('name', 'description', 'display_in_venue_name',
             'display_in_public_tooltip', 'venues_list')
     ordering = ('name',)
+
+    action_log_type_created = ActionLogEntry.ActionType.VENUE_CATEGORY_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.VENUE_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.VENUE_CATEGORY_DELETE
 
     def venues_list(self, obj):
         return ", ".join([v.name for v in obj.venues.all()])
