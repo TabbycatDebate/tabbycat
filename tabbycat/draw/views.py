@@ -796,24 +796,23 @@ class ConfirmDrawRegenerationView(LogActionMixin, AdministratorMixin, RoundMixin
     def form_valid(self, form):
         # If selected, overwrite preformed panels from current debates before deletion
         if form.cleaned_data.get('overwrite_preformed_panels'):
-            with transaction.atomic():
-                self.round.preformedpanel_set.all().delete()
-                debates = Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator')
-                for debate in debates:
-                    panel = PreformedPanel.objects.create(
-                        round=self.round,
-                        importance=float(debate.importance),
-                        bracket_min=debate.bracket,
-                        bracket_max=debate.bracket,
-                        room_rank=debate.room_rank,
-                        liveness=0,
+            self.round.preformedpanel_set.all().delete()
+            debates = Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator')
+            for debate in debates:
+                panel = PreformedPanel.objects.create(
+                    round=self.round,
+                    importance=float(debate.importance),
+                    bracket_min=debate.bracket,
+                    bracket_max=debate.bracket,
+                    room_rank=debate.room_rank,
+                    liveness=0,
+                )
+                for da in debate.debateadjudicator_set.all():
+                    PreformedPanelAdjudicator.objects.create(
+                        panel=panel,
+                        adjudicator=da.adjudicator,
+                        type=da.type,
                     )
-                    for da in debate.debateadjudicator_set.all():
-                        PreformedPanelAdjudicator.objects.create(
-                            panel=panel,
-                            adjudicator=da.adjudicator,
-                            type=da.type,
-                        )
             messages.success(self.request, _("Overwrote preformed panels with current panels."))
 
         delete_round_draw(self.round)

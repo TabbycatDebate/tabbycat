@@ -6,7 +6,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.prefetch import GenericPrefetch
-from django.db import transaction
 from django.db.models import Avg, Count, Prefetch, Q
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -1687,9 +1686,8 @@ class SideAllocationsView(RoundAPIMixin, TournamentPublicAPIMixin, GenericAPIVie
         responses=serializers.TeamSideAllocationSerializer(many=True))
     def put(self, request, *args, **kwargs):
         allocations = self.get_validated_allocations()
-        with transaction.atomic():
-            self.get_queryset().delete()
-            self.create_allocations(allocations)
+        self.get_queryset().delete()
+        self.create_allocations(allocations)
         self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
         return self.get(request, *args, **kwargs)
 
@@ -1698,9 +1696,8 @@ class SideAllocationsView(RoundAPIMixin, TournamentPublicAPIMixin, GenericAPIVie
         responses=serializers.TeamSideAllocationSerializer(many=True))
     def patch(self, request, *args, **kwargs):
         allocations = self.get_validated_allocations()
-        with transaction.atomic():
-            self.get_queryset().filter(team__in=[allocation['team'] for allocation in allocations]).delete()
-            self.create_allocations(allocations)
+        self.get_queryset().filter(team__in=[allocation['team'] for allocation in allocations]).delete()
+        self.create_allocations(allocations)
         self.log_action(type=self.action_log_type_updated, agent=ActionLogEntry.Agent.API)
         return self.get(request, *args, **kwargs)
 
