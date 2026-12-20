@@ -1,7 +1,5 @@
 from typing import Sequence
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
@@ -32,6 +30,7 @@ from participants.models import (
 )
 from tournaments.mixins import PublicTournamentPageMixin, TournamentMixin
 from users.permissions import has_permission, Permission
+from utils.channels import send_on_commit
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin
 from utils.tables import TabbycatTableBuilder
@@ -155,7 +154,7 @@ class CreateInstitutionFormView(LogActionMixin, PublicTournamentPageMixin, Custo
             landing_url = self.request.build_absolute_uri(
                 reverse_tournament('reg-inst-landing', self.tournament, kwargs={'url_key': coach.url_key}),
             )
-            async_to_sync(get_channel_layer().send)("notifications", {
+            send_on_commit("notifications", {
                 "type": "email",
                 "message": BulkNotification.EventType.INSTITUTION_REG,
                 "extra": {"tournament_id": self.tournament.pk, "url": landing_url},
@@ -875,7 +874,7 @@ class InstitutionRegistrationTableView(TournamentMixin, AdministratorMixin, VueT
         subject = self.tournament.pref('slots_allocated_email_subject')
         body = self.tournament.pref('slots_allocated_email_body')
         if coach_ids and subject and body and self.tournament.pref('reg_institution_slots'):
-            async_to_sync(get_channel_layer().send)("notifications", {
+            send_on_commit("notifications", {
                 "type": "email",
                 "message": BulkNotification.EventType.SLOTS_ALLOCATED,
                 "extra": {

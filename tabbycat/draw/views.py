@@ -842,10 +842,7 @@ class DrawReleaseView(DrawStatusEdit):
         self.log_action()
 
         if settings.ENABLE_PUSH_NOTIFICATIONS:
-            try:
-                self.send_push_notifications()
-            except Exception:
-                logger.exception("Failed to send push notifications for round %s", self.round.pk)
+            transaction.on_commit(self.send_push_notifications, robust=True)
 
         messages.success(request, _("Released the draw."))
         return super().post(request, *args, **kwargs)

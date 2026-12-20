@@ -1,16 +1,31 @@
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
 from breakqual.models import BreakCategory
 from draw.models import Debate
+from motions.models import Motion, RoundMotion
 from tournaments.models import Round, Tournament
-from utils.misc import reverse_tournament
+from utils.misc import reverse_round, reverse_tournament
 from utils.tests import ConditionalTournamentViewSimpleLoadTestMixin
 
 
 class PublicMotionStatisticsViewTest(ConditionalTournamentViewSimpleLoadTestMixin, TestCase):
     view_name = 'motions-public-statistics'
     view_toggle_preference = 'tab_release__motion_tab_released'
+
+
+class CopyPreviousMotionsTests(TestCase):
+
+    def test_first_round_keeps_existing_motions(self):
+        tournament = Tournament.objects.create(slug='copy-motions')
+        first = Round.objects.create(tournament=tournament, seq=1)
+        motion = Motion.objects.create(tournament=tournament, text='Original')
+        RoundMotion.objects.create(round=first, motion=motion)
+        self.client.force_login(get_user_model().objects.create_superuser(username='admin'))
+        response = self.client.post(reverse_round('motions-previous', first))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(first.motion_set.filter(pk=motion.pk).exists())
 
 
 class PublicMotionsViewTest(TestCase):

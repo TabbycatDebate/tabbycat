@@ -2,8 +2,6 @@ from collections import defaultdict
 from copy import copy
 from itertools import groupby
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -47,6 +45,7 @@ from tournaments.mixins import TournamentFromUrlMixin
 from tournaments.models import Round, Tournament
 from users.permissions import get_permissions, Permission
 from users.permissions import has_permission as user_has_permission
+from utils.channels import group_send_on_commit
 from venues.models import Venue, VenueCategory, VenueConstraint
 
 from . import serializers
@@ -707,7 +706,7 @@ class BaseCheckinsView(AdministratorAPIMixin, TournamentAPIMixin, APIView):
             checkin_dict = {'identifier': obj.checkin_identifier.barcode}
 
         group_name = CheckInEventConsumer.group_prefix + "_" + self.tournament.slug
-        async_to_sync(get_channel_layer().group_send)(group_name, {
+        group_send_on_commit(group_name, {
             'type': 'send_json',
             'checkins': [checkin_dict],
             'created': check,

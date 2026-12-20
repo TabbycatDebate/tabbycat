@@ -25,17 +25,19 @@ class NotificationQueueConsumerTests(TestCase):
             email="invalid@example.com\u200f", url_key="invalid-recipient",
         )
 
-        NotificationQueueConsumer().email({
-            'type': 'email',
-            'message': BulkNotification.EventType.URL,
-            'extra': {
-                'tournament_id': self.tournament.id,
-                'url': 'https://example.com/private/',
-            },
-            'send_to': [valid_recipient.id, invalid_recipient.id],
-            'subject': 'Private URL for {{ USER }}',
-            'body': 'Your URL is {{ URL }}',
-        })
+        with self.captureOnCommitCallbacks(execute=True):
+            NotificationQueueConsumer().email({
+                'type': 'email',
+                'message': BulkNotification.EventType.URL,
+                'extra': {
+                    'tournament_id': self.tournament.id,
+                    'url': 'https://example.com/private/',
+                },
+                'send_to': [valid_recipient.id, invalid_recipient.id],
+                'subject': 'Private URL for {{ USER }}',
+                'body': 'Your URL is {{ URL }}',
+            })
+            self.assertEqual(mail.outbox, [])
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['Valid Recipient <valid@example.com>'])

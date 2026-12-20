@@ -2,6 +2,7 @@ import json
 
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -144,11 +145,11 @@ class CopyPreviousMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Po
     action_log_type = ActionLogEntry.ActionType.MOTION_EDIT
 
     def post(self, request, *args, **kwargs):
-        self.round.roundmotion_set.all().delete()
         if self.round.prev is None:
             messages.error(self.request, _("Motions cannot be copied to the first round."))
             return super().post(request, *args, **kwargs)
 
+        self.round.roundmotion_set.all().delete()
         motions = self.round.prev.roundmotion_set.select_related('motion')
         new_motions = []
 
@@ -175,20 +176,23 @@ class BaseReleaseMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Pos
         self.log_action()
 
         if self.motions_status == Round.MotionsStatus.MOTIONS_RELEASED and settings.ENABLE_PUSH_NOTIFICATIONS:
-            n_motions = self.round.motion_set.count()
-            notification_title = _("%(tournament)s - %(round)s") % {'tournament': self.tournament.short_name, 'round': self.round.name}
-            for device in ParticipantWebPushDevice.objects.filter(tournament=self.tournament):
-                with override(device.language or 'en'):
-                    device.send_message(
-                        message=json.dumps({
-                            "title": notification_title,
-                            "message": ngettext("The motion has been released.", "The motions have been released.", n_motions),
-                            "url": self.request.build_absolute_uri(reverse_tournament('motions-public', self.tournament)),
-                        }),
-                    )
+            transaction.on_commit(self.send_push_notifications, robust=True)
 
         messages.success(request, self.message_text)
         return super().post(request, *args, **kwargs)
+
+    def send_push_notifications(self):
+        n_motions = self.round.motion_set.count()
+        notification_title = _("%(tournament)s - %(round)s") % {'tournament': self.tournament.short_name, 'round': self.round.name}
+        for device in ParticipantWebPushDevice.objects.filter(tournament=self.tournament):
+            with override(device.language or 'en'):
+                device.send_message(
+                    message=json.dumps({
+                        "title": notification_title,
+                        "message": ngettext("The motion has been released.", "The motions have been released.", n_motions),
+                        "url": self.request.build_absolute_uri(reverse_tournament('motions-public', self.tournament)),
+                    }),
+                )
 
 
 class ReleaseMotionsView(BaseReleaseMotionsView):

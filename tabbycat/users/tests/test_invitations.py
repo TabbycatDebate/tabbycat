@@ -28,10 +28,11 @@ class TestInviteUser(InvitationTestMixin, TestCase):
         self.client.force_login(User.objects.create_superuser("admin", "admin@example.com", "password"))
 
     def invite(self, *emails):
-        return self.client.post(reverse_tournament('invite-user', self.tournament), {
-            'emails': "\n".join(emails),
-            'role': self.role.pk,
-        })
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse_tournament('invite-user', self.tournament), {
+                'emails': "\n".join(emails),
+                'role': self.role.pk,
+            })
 
     def assertInvited(self, email, username):  # noqa: N802
         user = User.objects.get(email=email)

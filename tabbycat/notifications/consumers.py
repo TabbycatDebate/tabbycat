@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Type, Union
 
 from channels.consumer import SyncConsumer
 from django.core import mail
+from django.db import transaction
 from django.template import Context, Template
 from html2text import html2text
 
@@ -39,6 +40,7 @@ class NotificationQueueConsumer(SyncConsumer):
         BulkNotification.EventType.CUSTOM: NotificationContextGenerator,
     }
 
+    @transaction.atomic
     def email(self, event: Dict[str, Union[str, BulkNotification.EventType, List[int], Dict[str, Any]]]) -> None:
         # Get database objects
         if 'debate_id' in event['extra']:

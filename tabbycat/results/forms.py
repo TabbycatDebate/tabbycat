@@ -3,8 +3,6 @@ from decimal import Decimal
 from itertools import product
 from typing import TYPE_CHECKING
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -17,6 +15,7 @@ from options.utils import use_team_code_names_data_entry
 from participants.models import Speaker, Team
 from participants.templatetags.team_name_for_data_entry import team_name_for_data_entry
 from tournaments.utils import get_side_name
+from utils.channels import group_send_on_commit
 from utils.fields import CachedModelChoiceField
 
 from .consumers import BallotResultConsumer, BallotStatusConsumer
@@ -110,7 +109,7 @@ def broadcast_results(ballotsub: 'BallotSubmission', debate: Debate):
     # 5. Notify the Latest Results consumer (for results/overview)
     if ballotsub.confirmed and debate.result_status == Debate.STATUS_CONFIRMED:
         group_name = BallotResultConsumer.group_prefix + "_" + t.slug
-        async_to_sync(get_channel_layer().group_send)(group_name, {
+        group_send_on_commit(group_name, {
             "type": "send_json",
             "data": ballotsub.serialize_like_actionlog,
         })
@@ -118,7 +117,7 @@ def broadcast_results(ballotsub: 'BallotSubmission', debate: Debate):
     # 6. Notify the Results Page/Ballots Status Graph
     group_name = BallotStatusConsumer.group_prefix + "_" + t.slug
     meta = get_status_meta(debate)
-    async_to_sync(get_channel_layer().group_send)(group_name, {
+    group_send_on_commit(group_name, {
         "type": "send_json",
         "data": {
             'status': debate.result_status,

@@ -7,6 +7,8 @@ Change Log
 
 *Release date: TBD*
 
+- Run views in database transactions and defer notifications until commit.
+
 
 2.12.2
 ------

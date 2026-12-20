@@ -4,7 +4,7 @@ from collections import OrderedDict
 
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Min
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
@@ -306,7 +306,8 @@ class BaseBulkActivationView(RoundMixin, AdministratorMixin, PostOnlyRedirectVie
 
     def post(self, request, *args, **kwargs):
         try:
-            self.activate_function()
+            with transaction.atomic():
+                self.activate_function()
             messages.success(self.request, self.activation_msg)
         except IntegrityError:
             messages.error(self.request, _("Failed to update some or all "
@@ -370,11 +371,13 @@ class BaseAvailabilityUpdateView(RoundMixin, AdministratorMixin, LogActionMixin,
             utils.set_availability_by_id(self.model, active_ids, self.round)
             self.log_action()
         except IntegrityError:
+            transaction.set_rollback(True)
             message = """ of an integrity error when issuing the availability
                 update — this typically means that the availability for an
                 adjudicator has already been set to be what was saved"""
             return JsonResponse({'status': 'false', 'message': message}, status=500)
         except Exception:
+            transaction.set_rollback(True)
             message = " an error handling availability updates"
             logger.exception(message)
             return JsonResponse({'status': 'false', 'message': message}, status=500)

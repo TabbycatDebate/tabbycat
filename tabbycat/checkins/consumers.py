@@ -1,10 +1,13 @@
-from asgiref.sync import async_to_sync
+from functools import partial
+
 from channels.generic.websocket import JsonWebsocketConsumer
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from options.utils import use_team_code_names_data_entry
 from tournaments.mixins import TournamentWebsocketMixin
 from users.permissions import has_permission, Permission
+from utils.channels import group_send_on_commit
 
 from .models import Event, Identifier
 from .utils import get_unexpired_checkins
@@ -23,7 +26,7 @@ class CheckInEventConsumer(TournamentWebsocketMixin, JsonWebsocketConsumer):
             return
 
         # Send message to room group about the new checkin
-        async_to_sync(self.channel_layer.group_send)(
+        group_send_on_commit(
             self.group_name(), {
                 'type': 'broadcast_checkin',
                 'content': content,
@@ -31,6 +34,7 @@ class CheckInEventConsumer(TournamentWebsocketMixin, JsonWebsocketConsumer):
         )
 
     # Issue the relevant checkins
+    @transaction.atomic
     def broadcast_checkin(self, event):
         content = event['content']
         barcode_ids = [b for b in content['barcodes'] if b is not None]
@@ -78,4 +82,4 @@ class CheckInEventConsumer(TournamentWebsocketMixin, JsonWebsocketConsumer):
             self.send_error(_("Checkins"), msg, content)
             return
 
-        self.send_json(return_content)
+        transaction.on_commit(partial(self.send_json, return_content))

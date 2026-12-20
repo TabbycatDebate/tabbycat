@@ -1,7 +1,5 @@
 import logging
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -33,6 +31,7 @@ from tournaments.mixins import (CurrentRoundMixin, PersonalizablePublicTournamen
                                 TournamentMixin)
 from tournaments.models import Round
 from users.permissions import Permission
+from utils.channels import group_send_on_commit, send_on_commit
 from utils.misc import get_ip_address, reverse_round, reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.tables import TabbycatTableBuilder
@@ -347,7 +346,7 @@ class BaseBallotSetView(LogActionMixin, TournamentMixin, FormView):
             self.ballotsub.save()
 
             if self.should_send_email_receipts():
-                async_to_sync(get_channel_layer().send)("notifications", {
+                send_on_commit("notifications", {
                     "type": "email",
                     "message": BulkNotification.EventType.BALLOTS_CONFIRMED,
                     "extra": {"debate_id": self.debate.id},
@@ -917,7 +916,7 @@ class PostponeDebateView(AdministratorMixin, RoundMixin, PostOnlyRedirectView):
         # Notify the Results Page
         group_name = BallotStatusConsumer.group_prefix + "_" + debate.round.tournament.slug
         meta = get_status_meta(debate)
-        async_to_sync(get_channel_layer().group_send)(group_name, {
+        group_send_on_commit(group_name, {
             "type": "send_json",
             "data": {
                 'status': debate.result_status,
