@@ -905,7 +905,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
             } for ranking in standing.iterrankings()])
         self.add_columns(headers, data)
 
-    def add_metric_columns(self, standings, integer_score_columns=[]):
+    def add_metric_columns(self, standings, integer_score_columns=()):
         """`integer_score_columns`, if given, indicates which metrics to cast to
         an int if the metric's value is an integer. For example, if the
         tournament preferences are such that the total speaker score should

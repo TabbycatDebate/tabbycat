@@ -26,7 +26,7 @@ def get_bp_coefficients(nrounds):
     return half_row + half_row[-2::-1]
 
 
-def liveness_twoteam(is_general, current_round, break_size, total_teams, total_rounds, team_scores=[]):
+def liveness_twoteam(is_general, current_round, break_size, total_teams, total_rounds, team_scores=()):
 
     if total_teams < break_size or (not is_general and len(team_scores) <= break_size):
         return 0, -1  # special case, everyone is safe
@@ -64,7 +64,7 @@ def liveness_twoteam(is_general, current_round, break_size, total_teams, total_r
     return safe, dead
 
 
-def liveness_bp(is_general, current_round, break_size, total_teams, total_rounds, team_scores=[]):
+def liveness_bp(is_general, current_round, break_size, total_teams, total_rounds, team_scores=()):
 
     if total_teams < break_size or (not is_general and len(team_scores) <= break_size):
         return -1, -1  # special case, everyone is safe
