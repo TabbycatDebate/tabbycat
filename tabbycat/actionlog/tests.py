@@ -1,5 +1,5 @@
 import json
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from django import forms
 from django.contrib import admin
@@ -76,6 +76,26 @@ class ActionLogTests(CompletedTournamentTestMixin, TestCase):
             response = self.client.patch(url, data, content_type='application/json')
             self.assertEqual(response.status_code, 200)
         self.assertEqual(self.entries.get().change_data, {'version': 1, 'changed_fields': ['url']})
+
+    def test_dashboard_and_broadcast_use_same_display_metadata(self):
+        category = VenueCategory.objects.create(tournament=self.tournament, name='Old </script> name')
+        entry = ActionLogEntry.objects.log(
+            type=ActionType.VENUE_CATEGORIES_EDIT, tournament=self.tournament, content_object=category,
+            user=self.user, change_data={'changed_fields': ['display_in_venue_name', 'custom_field']},
+        )
+        category.name = 'New'
+        category.save()
+        entry.refresh_from_db()
+        with patch('actionlog.models.get_channel_layer') as layer:
+            send = layer.return_value.group_send = AsyncMock()
+            entry.broadcast()
+        live = send.await_args.args[1]['data']
+        response = self.client.get(self.reverse_url('tournament-admin-home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.context['initialActions'])[0], live)
+        self.assertEqual(live['param'], 'Old </script> name')
+        self.assertEqual(live['fields'], ['display in room name', 'custom field'])
+        self.assertNotContains(response, 'Old </script> name')
 
     def test_dashboard_hides_decoded_names_when_codes_enabled(self):
         team = self.tournament.team_set.first()

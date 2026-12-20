@@ -34,7 +34,7 @@
     window.vueData = {
       tournamentSlug: '{{ tournament_slug }}',
       totalDebates: {{ total_debates }},
-      initialActions: {{ initialActions|safe }},
+      initialActions: JSON.parse('{{ initialActions|escapejs }}'),
       initialBallots: {{ initialBallots|safe }},
       initialGraphData: {{ initial_graph_data|safe }},
       permissions: {{ overview_permissions|safe }}

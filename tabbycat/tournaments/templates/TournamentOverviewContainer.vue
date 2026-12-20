@@ -2,6 +2,7 @@
 import _ from 'lodash'
 
 import { computed, defineAsyncComponent, ref, toRef } from 'vue'
+import ActionLogItem from './ActionLogItem.vue'
 import UpdatesList from '../../templates/graphs/UpdatesList.vue'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
 import { useDjangoI18n } from '../../templates/composables/useDjangoI18n.js'
@@ -112,10 +113,10 @@ useWebSocket({
             </h5>
           </div>
           <ul
-            v-if="permissions.actionlog"
+            v-if="permissions.actionlog && actionLogs.length"
             class="list-group list-group-flush"
           >
-            <updates-list
+            <action-log-item
               v-for="action in actionLogs"
               :key="action.id"
               :item="action"
