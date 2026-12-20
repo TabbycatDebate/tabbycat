@@ -225,17 +225,18 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
         help_text=_("Optional, useful to include if distributing private URLs, list in same order as speakers' names"))
     short_reference = forms.CharField(widget=forms.HiddenInput, required=False) # doesn't actually do anything, just placeholder to avoid validation failure
 
-    field_order = ['reference', 'use_institution_prefix', 'speakers', 'emails', 'seed']
+    field_order = ['reference', 'use_institution_prefix', 'speakers', 'emails', 'code_name', 'seed']
 
     class Meta:
         model = Team
-        fields = ('reference', 'short_reference', 'use_institution_prefix', 'institution', 'seed')
+        fields = ('reference', 'short_reference', 'use_institution_prefix', 'code_name', 'institution', 'seed')
         labels = {
             'reference': _("Name (excluding institution name)"),
             'use_institution_prefix': _("Prefix team name with institution name?"),
         }
         help_texts = {
             'reference': _("Do not include institution name (check the \"Prefix team name with institution name?\" field instead)"),
+            'code_name': _("Leave blank to use a code name based on the team's emoji"),
         }
 
     def __init__(self, tournament, *args, **kwargs):
@@ -268,6 +269,9 @@ class TeamDetailsForm(BaseInstitutionObjectDetailsForm):
             ), help_text=seed_help)
         else:
             self.fields.pop('seed')
+
+        if tournament.pref('team_code_names') == 'off':
+            self.fields.pop('code_name')
 
     @staticmethod
     def _split_lines(data):
@@ -409,16 +413,19 @@ class BaseNumberForEachInstitutionForm(forms.Form):
                     min_value=0, label=label, required=False,
                     widget=forms.NumberInput(attrs={'placeholder': 0}))
 
+    @property
+    def max_allowed(self):
+        return MAX_FORM_DATA_FIELDS // self.num_detail_fields
+
     def clean(self):
         super().clean()
 
         given = self.cleaned_data.get('number_unaffiliated') or 0  # data might be None
         for institution in self.institutions:
             given += self.cleaned_data.get('number_institution_%d' % institution.id) or 0  # data might be None
-        max_allowed = MAX_FORM_DATA_FIELDS // self.num_detail_fields
-        if given > max_allowed:
+        if given > self.max_allowed:
             raise ValidationError(self.too_many_error_message % {
-                'max_allowed': max_allowed, 'given': given})
+                'max_allowed': self.max_allowed, 'given': given})
 
 
 class ImportTeamsNumbersForm(BaseNumberForEachInstitutionForm):
