@@ -228,7 +228,7 @@ class UnreleaseMotionsView(BaseReleaseMotionsView):
 class ReleaseInfoSlidesView(BaseReleaseMotionsView):
     edit_permission = Permission.RELEASE_MOTION
 
-    action_log_type = ActionLogEntry.ActionType.MOTIONS_RELEASE
+    action_log_type = ActionLogEntry.ActionType.INFO_SLIDE_RELEASE
     motions_status = Round.MotionsStatus.INFO_SLIDES_RELEASED
 
     @property

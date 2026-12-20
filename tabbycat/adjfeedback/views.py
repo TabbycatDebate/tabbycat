@@ -801,7 +801,8 @@ class PublicFeedbackProgress(PublicTournamentPageMixin, BaseFeedbackProgressView
     public_page_preference = 'feedback_progress'
 
 
-class BaseFeedbackToggleView(AdministratorMixin, TournamentMixin, PostOnlyRedirectView):
+class BaseFeedbackToggleView(AdministratorMixin, LogActionMixin, TournamentMixin, PostOnlyRedirectView):
+    action_log_content_object_attr = 'feedback'
 
     def post(self, request, *args, **kwargs):
         feedback = AdjudicatorFeedback.objects.annotate(
@@ -812,6 +813,9 @@ class BaseFeedbackToggleView(AdministratorMixin, TournamentMixin, PostOnlyRedire
             feedback.refresh_from_db(using=using, fields=self.updated_fields)
             self.modify_feedback(feedback)
             feedback.save(using=using, update_fields=self.updated_fields)
+            self.feedback = feedback
+            self.round = feedback.round
+            self.log_action()
 
         # Make message
         if feedback.source_adjudicator:
@@ -838,6 +842,11 @@ class ConfirmFeedbackView(BaseFeedbackToggleView):
     def feedback_result(self, feedback):
         return _("confirmed") if feedback.confirmed else _("un-confirmed")
 
+    def get_action_log_type(self):
+        if self.feedback.confirmed:
+            return ActionLogEntry.ActionType.FEEDBACK_CONFIRM
+        return ActionLogEntry.ActionType.FEEDBACK_UNCONFIRM
+
     def modify_feedback(self, feedback):
         feedback.confirmed = not feedback.confirmed
         if feedback.confirmed:
@@ -851,6 +860,11 @@ class IgnoreFeedbackView(BaseFeedbackToggleView):
 
     def feedback_result(self, feedback):
         return _("ignored") if feedback.ignored else _("un-ignored")
+
+    def get_action_log_type(self):
+        if self.feedback.ignored:
+            return ActionLogEntry.ActionType.FEEDBACK_IGNORE
+        return ActionLogEntry.ActionType.FEEDBACK_UNIGNORE
 
     def modify_feedback(self, feedback):
         feedback.ignored = not feedback.ignored

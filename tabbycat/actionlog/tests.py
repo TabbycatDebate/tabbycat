@@ -5,6 +5,9 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
 
+from adjfeedback.models import AdjudicatorFeedback
+from draw.models import DebateTeam
+from participants.models import Adjudicator
 from utils.tests import CompletedTournamentTestMixin
 from venues.models import Venue, VenueCategory
 
@@ -108,6 +111,30 @@ class ActionLogTests(CompletedTournamentTestMixin, TestCase):
         venue = Venue.objects.create(name='Shared', priority=1)
         admin.site.get_model_admin(Venue).log_addition(request, venue, [{'added': {}}])
         self.assertFalse(ActionLogEntry.objects.filter(user=self.user).exists())
+
+    def test_feedback_toggles(self):
+        feedback = AdjudicatorFeedback.objects.create(
+            adjudicator=Adjudicator.objects.filter(tournament=self.tournament).first(),
+            source_team=DebateTeam.objects.filter(debate__round__tournament=self.tournament).first(),
+            score=3, submitter_type=AdjudicatorFeedback.Submitter.TABROOM,
+        )
+        for action, field, enabled, disabled in [
+            ('confirm', 'confirmed', ActionType.FEEDBACK_CONFIRM, ActionType.FEEDBACK_UNCONFIRM),
+            ('ignore', 'ignored', ActionType.FEEDBACK_IGNORE, ActionType.FEEDBACK_UNIGNORE),
+        ]:
+            url = self.reverse_url(f'adjfeedback-{action}-feedback', feedback_id=feedback.pk)
+            for _ in range(2):
+                self.assertEqual(self.client.post(url).status_code, 302)
+                feedback.refresh_from_db()
+                entry = self.entries.latest('pk')
+                self.assertEqual(entry.type, enabled if getattr(feedback, field) else disabled)
+                self.assertEqual(entry.round, feedback.round)
+                self.assertEqual(entry.content_object, feedback)
+
+    def test_info_slide_release(self):
+        url = self.reverse_url('motions-release-infoslides', round_seq=1)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertEqual(self.entries.get().type, ActionType.INFO_SLIDE_RELEASE)
 
     def test_form_changes(self):
         class NameForm(forms.Form):
