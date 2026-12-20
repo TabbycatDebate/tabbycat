@@ -1109,7 +1109,8 @@ class SpeakerRoundStandingsRoundsView(TournamentAPIMixin, TournamentPublicAPIMix
         params_serializer = SpeakerRoundStandingsRoundsParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
         params_serializer.is_valid(raise_exception=True)
 
-        speaker_scores = SpeakerScore.objects.select_related(
+        # We already have the speakers, so clear the manager's default speaker join.
+        speaker_scores = SpeakerScore.objects.select_related(None).select_related(
             'debate_team__debate__round__tournament', 'ballot_submission__debate__round__tournament',
         ).filter(
             ballot_submission__confirmed=True, speaker_id__in=data.keys(),

@@ -636,6 +636,8 @@ class SpeakerRoundStandingsViewsetTests(CompletedTournamentTestMixin, APITestCas
         score_queries = [q['sql'] for q in queries if 'FROM "results_speakerscore"' in q['sql']]
         self.assertEqual(len(score_queries), 1)
         self.assertIn('"results_speakerscore"."speaker_id" IN (%d)' % speaker_id, score_queries[0])
+        self.assertNotIn('JOIN "participants_speaker"', score_queries[0])
+        self.assertNotIn('JOIN "participants_person"', score_queries[0])
 
         response = self.client.get(url, {'limit': 1, 'offset': len(full_response.data)})
         self.assertEqual(response.status_code, 200)
