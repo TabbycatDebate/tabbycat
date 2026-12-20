@@ -97,7 +97,7 @@ const move = direction => props.editor.move(props.section, props.question.formIn
         <button
           v-if="!question.deleted"
           type="button"
-          class="btn btn-sm btn-light mr-2"
+          class="btn btn-sm btn-light me-2"
           :draggable="canEdit"
           :disabled="!canEdit"
           :aria-label="gettext('Drag to reorder question')"
@@ -111,7 +111,7 @@ const move = direction => props.editor.move(props.section, props.question.formIn
         <div>
           <strong>{{ question.values.text || gettext('New question') }}</strong>
           <div v-if="inactive && !question.deleted">
-            <span class="badge badge-warning">{{ gettext('Inactive · no audience') }}</span>
+            <span class="badge text-bg-warning">{{ gettext('Inactive · no audience') }}</span>
           </div>
         </div>
       </div>
@@ -264,6 +264,6 @@ const move = direction => props.editor.move(props.section, props.question.formIn
 
 <style scoped>
 .question-dragging { opacity: 0.5; }
-.question-drop-before { border-top: 3px solid var(--primary, #6610f2); }
-.question-drop-after { border-bottom: 3px solid var(--primary, #6610f2); }
+.question-drop-before { border-top: 3px solid var(--bs-primary); }
+.question-drop-after { border-bottom: 3px solid var(--bs-primary); }
 </style>

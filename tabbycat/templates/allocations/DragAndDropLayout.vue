@@ -23,7 +23,7 @@ defineProps(['unallocatedItems', 'unallocatedComponent', 'handleUnusedDrop', 'ha
     <section class="vc-header">
       <slot name="actions" /><!-- Actions -->
       <p
-        class="sr-only"
+        class="visually-hidden"
         role="status"
         aria-live="polite"
       >

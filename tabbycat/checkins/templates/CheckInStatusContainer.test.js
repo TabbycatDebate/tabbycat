@@ -91,17 +91,27 @@ test('copy lists absent individuals from partial teams and honours participant f
 
 test('hover refreshes Bootstrap cached tooltip text for the current participant', () => {
   const view = create()
-  const attributes = {}
+  let content = 'Old adjudicator tooltip'
   const actions = []
   const element = {}
   const tooltip = {
-    attr(name, value) { attributes[name] = value; return this },
-    tooltip(action) { actions.push(action); return this },
+    setContent(value) { content = value['.tooltip-inner'] },
+    show() { actions.push('show') },
+    hide() { actions.push('hide') },
   }
-  globalThis.window = { $: target => { assert.equal(target, element); return tooltip } }
-  attributes['data-original-title'] = 'Old adjudicator tooltip'
+  globalThis.window = { bootstrap: { Tooltip: {
+    getOrCreateInstance(target, options) {
+      assert.equal(target, element)
+      assert.equal(options.trigger, 'manual')
+      return tooltip
+    },
+    getInstance(target) {
+      assert.equal(target, element)
+      return tooltip
+    },
+  } } }
   view.showEntityTooltip({ currentTarget: element }, speaker(1))
-  assert.match(attributes['data-original-title'], /a speaker from University/)
+  assert.match(content, /a speaker from University/)
   assert.equal(actions.at(-1), 'show')
   view.hideEntityTooltip({ currentTarget: element })
   assert.equal(actions.at(-1), 'hide')

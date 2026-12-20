@@ -34,25 +34,25 @@
               onsubmit="return confirm('{{ bulk_confirm_message|escapejs }}')">
             {% csrf_token %}
 
-            <label class="mr-2" for="id_target_round_id">{% trans "Set pre-allocations for:" %}</label>
-            <select name="target_round_id" id="id_target_round_id" class="form-control mr-3">
+            <label class="me-2" for="id_target_round_id">{% trans "Set pre-allocations for:" %}</label>
+            <select name="target_round_id" id="id_target_round_id" class="form-select me-3">
               {% for round in target_round_choices %}
                 <option value="{{ round.id }}" {% if round.id == editable_round.id %}selected{% endif %}>{{ round.name }}</option>
               {% endfor %}
             </select>
 
-            <label class="mr-2" for="id_source_round_id">{% trans "Copy from:" %}</label>
-            <select name="source_round_id" id="id_source_round_id" class="form-control mr-3">
+            <label class="me-2" for="id_source_round_id">{% trans "Copy from:" %}</label>
+            <select name="source_round_id" id="id_source_round_id" class="form-select me-3">
               {% for round in source_round_choices %}
                 <option value="{{ round.id }}">{{ round.name }}</option>
               {% endfor %}
             </select>
 
-            <div class="form-check mr-3">
+            <div class="form-check me-3">
               <input class="form-check-input" type="radio" name="direction" id="id_direction_same" value="same" checked>
               <label class="form-check-label" for="id_direction_same">{% trans "Same side" %}</label>
             </div>
-            <div class="form-check mr-3">
+            <div class="form-check me-3">
               <input class="form-check-input" type="radio" name="direction" id="id_direction_opposite" value="opposite">
               <label class="form-check-label" for="id_direction_opposite">{% trans "Opposite side" %}</label>
             </div>

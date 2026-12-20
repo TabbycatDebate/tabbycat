@@ -22,7 +22,7 @@ const { allAdjudicators, panelIsDragging } = storeToRefs(store)
 const { gettext } = useDjangoI18n()
 const { showHoverConflicts, hideHoverConflicts } = useHoverConflicts()
 
-const isHovered = ref(false)
+const handleHovered = ref(false)
 
 const adjudicators = computed(() => props.debateOrPanel.adjudicators)
 const chairID = computed(() => adjudicators.value?.C?.[0] ?? null)
@@ -36,12 +36,12 @@ const getPanelDragPayload = () => {
 }
 
 const showPanelHoverConflicts = () => {
-  isHovered.value = true
+  handleHovered.value = true
   showHoverConflicts(props.debateOrPanel.id, 'panel')
 }
 
 const hidePanelHoverConflicts = () => {
-  isHovered.value = false
+  handleHovered.value = false
   hideHoverConflicts()
 }
 </script>
@@ -50,11 +50,12 @@ const hidePanelHoverConflicts = () => {
   <draggable-collection
     :drag-payload="getPanelDragPayload()"
     class="mx-1 d-flex flex-fill align-items-stretch align-items-center draggable-panel"
+    :class="{ 'panel-drag-active': panelIsDragging, 'panel-handle-hovered': handleHovered }"
   >
-    <div :class="['panel-stats small text-monospace text-center', panelIsDragging ? 'd-none' : '']">
+    <div :class="['panel-stats small font-monospace text-center', panelIsDragging ? 'd-none' : '']">
       <div
         class="py-1"
-        data-toggle="tooltip"
+        data-bs-toggle="tooltip"
         :title="gettext('Average score of panel (excluding trainees)')"
       >
         <span v-if="averageScore">{{ averageScore }}</span>
@@ -65,7 +66,7 @@ const hidePanelHoverConflicts = () => {
       </div>
       <div
         class="py-1"
-        data-toggle="tooltip"
+        data-bs-toggle="tooltip"
         :title="gettext('Average score of voting majority in panel')"
       >
         <span v-if="averageVotingScore">{{ averageVotingScore }}</span>
@@ -113,7 +114,7 @@ const hidePanelHoverConflicts = () => {
         </div>
         <draggable-adjudicator
           v-if="chairID"
-          :class="['flex-fill', isHovered ? 'vue-draggable-dragging' : '']"
+          class="flex-fill"
           :item="allAdjudicators[chairID]"
           :debate-or-panel-id="debateOrPanel.id"
           :drag-payload="getDragPayload(chairID, 'C')"
@@ -134,7 +135,6 @@ const hidePanelHoverConflicts = () => {
         <draggable-adjudicator
           v-for="adjID in adjudicators.P"
           :key="adjID"
-          :class="[isHovered ? 'vue-draggable-dragging' : '']"
           :item="allAdjudicators[adjID]"
           :debate-or-panel-id="debateOrPanel.id"
           :drag-payload="getDragPayload(adjID, 'P')"
@@ -158,7 +158,6 @@ const hidePanelHoverConflicts = () => {
         <draggable-adjudicator
           v-for="adjID in adjudicators.T"
           :key="adjID"
-          :class="[isHovered ? 'vue-draggable-dragging' : '']"
           :item="allAdjudicators[adjID]"
           :debate-or-panel-id="debateOrPanel.id"
           :drag-payload="getDragPayload(adjID, 'T')"
