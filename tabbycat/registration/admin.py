@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.contenttypes.admin import GenericTabularInline
+from django.contrib.contenttypes.forms import BaseGenericInlineFormSet
 from django.contrib.contenttypes.models import ContentType
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
 from utils.admin import ModelAdmin
@@ -40,12 +42,29 @@ class SlotTransferRequestAdmin(ModelAdmin):
         return obj.receiving_institution.institution.name if obj.receiving_institution else obj.receiving_institution_name
 
 
+class AnswerInlineFormSet(BaseGenericInlineFormSet):
+    @cached_property
+    def question_choices(self):
+        # Each answer uses the same question options, including the extra form.
+        field = self.form.base_fields['question']
+        return list(iter(field.choices))
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if 'question' in form.fields:
+            form.fields['question'].choices = self.question_choices
+
+
 class AnswerInline(GenericTabularInline):
     model = Answer
+    formset = AnswerInlineFormSet
     fields = ('question', 'answer')
     extra = 1
 
+    def get_question_queryset(self):
+        return Question.objects.filter(for_content_type=ContentType.objects.get_for_model(self.parent_model))
+
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "question":
-            kwargs["queryset"] = Question.objects.filter(for_content_type=ContentType.objects.get_for_model(self.parent_model))
+            kwargs["queryset"] = self.get_question_queryset()
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
