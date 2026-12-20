@@ -60,6 +60,8 @@ def DrawManager(round: Round, active_only: bool = True):  # noqa: N802 (factory 
             raise DrawUserError(_("The draw type %(type)s can't be used with two-team formats.") % {'type': round.get_draw_type_display()})
         elif teams_in_debate == 4:
             raise DrawUserError(_("The draw type %(type)s can't be used with British Parliamentary.") % {'type': round.get_draw_type_display()})
+        elif round.draw_type == Round.DrawType.ELIMINATION:
+            raise DrawUserError(_("Automatic elimination draws are only supported for two-team and British Parliamentary formats.")) from None
         else:
             raise DrawUserError(_("Unrecognised \"teams in debate\" option: %(option)s") % {'option': teams_in_debate})
     logger.debug("Using draw manager class: %s", klass.__name__)
@@ -474,5 +476,4 @@ DRAW_MANAGER_CLASSES = {
     (4, Round.DrawType.ELIMINATION): BPEliminationDrawManager,
     (None, Round.DrawType.RANDOM): RandomDrawManager,
     (None, Round.DrawType.MANUAL): ManualDrawManager,
-    (None, Round.DrawType.ELIMINATION): EliminationDrawManager,
 }

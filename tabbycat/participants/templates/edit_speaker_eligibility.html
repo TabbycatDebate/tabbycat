@@ -27,10 +27,12 @@
 
 {% block js %}
 
+  {{ tables_payload|json_script:"vue-tables-data" }}
+  {{ speaker_categories|json_script:"vue-table-categories" }}
   <script>
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %},
-      categories: {{ speaker_categories|safe }},
+      tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
+      categories: JSON.parse(document.getElementById('vue-table-categories').textContent),
       urls: { 'save': "{% tournamenturl 'participants-speaker-update-eligibility' %}" },
       hideAutoSave: false,
       navigation: [

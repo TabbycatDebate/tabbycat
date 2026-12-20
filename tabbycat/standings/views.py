@@ -161,7 +161,7 @@ class CategoryRankColumnsMixin:
                 {
                     'key': 'category-' + category.slug,
                     'title': category.name,
-                    'tooltip': _("%(category)s rank") % {'category': category.name},
+                    'tooltip': _("%(category)s rank") % {'category': escape(category.name)},
                 },
                 [
                     {

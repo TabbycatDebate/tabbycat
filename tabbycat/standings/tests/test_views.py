@@ -1,4 +1,3 @@
-import json
 import logging
 
 from django.contrib.auth import get_user_model
@@ -57,7 +56,7 @@ class PublicSpeakerCategoryTabViewTest(TestCase):
             response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
-        table = json.loads(response.context['tables_data'])[0]
+        table = response.context['tables_payload'][0]
         columns = {header['key']: index for index, header in enumerate(table['head'])}
         self.assertEqual(len(table['data']), 1)
         row, = table['data']
@@ -94,7 +93,7 @@ class CategoryRankStandingsViewTest(TestCase):
         with suppress_logs('standings.metrics', logging.INFO):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        return json.loads(response.context['tables_data'])[0]
+        return response.context['tables_payload'][0]
 
     def assert_single_category_member(self, table, column_key):
         column_index = next(i for i, header in enumerate(table['head']) if header['key'] == column_key)

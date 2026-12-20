@@ -29,10 +29,12 @@
 
 {% block js %}
 
+  {{ tables_payload|json_script:"vue-tables-data" }}
+  {{ break_categories|json_script:"vue-table-categories" }}
   <script>
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %},
-      categories: {{ break_categories|safe }},
+      tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
+      categories: JSON.parse(document.getElementById('vue-table-categories').textContent),
       urls: { 'save': "{% tournamenturl 'breakqual-update-eligibility' %}" },
       navigation: [
         { title: 'Overview', url: "{% tournamenturl 'breakqual-index' %}", back: true }

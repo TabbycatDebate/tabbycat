@@ -1380,7 +1380,7 @@ class ShowSplittingAdjudicators(BooleanPreference):
 
 @tournament_preferences_registry.register
 class TeamCodeNames(ChoicePreference):
-    help_text = _("Whether and how to use code names for teams")
+    help_text = _("Whether and how to use code names for teams. If enabled, code names can also be entered in the simple team importer")
     verbose_name = _("Team code names")
     section = ui_options
     name = 'team_code_names'

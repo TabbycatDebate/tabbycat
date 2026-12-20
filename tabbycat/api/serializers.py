@@ -1,5 +1,6 @@
 from collections import OrderedDict
 from collections.abc import Mapping
+from copy import deepcopy
 from datetime import date, datetime, time
 from functools import partial, partialmethod
 from typing import Optional
@@ -181,8 +182,14 @@ class TeamSideAllocationSerializer(serializers.ModelSerializer):
         return value
 
 
+class VenueConstraintCategoryField(fields.TournamentHyperlinkedRelatedField):
+    def lookup_kwargs(self):
+        # Global institution requests have no tournament context.
+        return super().lookup_kwargs() if 'tournament' in self.context else {}
+
+
 class VenueConstraintSerializer(serializers.ModelSerializer):
-    category = fields.TournamentHyperlinkedRelatedField(view_name='api-venuecategory-detail', queryset=VenueCategory.objects)
+    category = VenueConstraintCategoryField(view_name='api-venuecategory-detail', queryset=VenueCategory.objects.all())
 
     class Meta:
         model = VenueConstraint
@@ -686,7 +693,69 @@ class SpeakerSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
-class AdjudicatorSerializer(serializers.ModelSerializer):
+class ConflictSerializerMixin:
+    conflict_fields = ()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name in self.conflict_fields:
+            # Copy the existing field to preserve URL validation and queryset restrictions.
+            # Keep it independent so removal-only settings don't affect the original field.
+            field = deepcopy(fields[name])
+            field.required = False
+            field.default = serializers.empty
+            field.write_only = True
+            field.help_text = f"Remove these {name.removesuffix('_conflicts')} conflicts. Missing conflicts are ignored."
+            fields['remove_' + name] = field
+        return fields
+
+    def validate(self, data):
+        for name in self.conflict_fields:
+            removal = 'remove_' + name
+            if removal in data and not self.partial:
+                raise serializers.ValidationError({removal: 'Conflict removal lists are only supported with PATCH.'})
+            if set(data.get(name, [])) & set(data.get(removal, [])):
+                raise serializers.ValidationError({removal: 'Cannot add and remove the same conflict.'})
+        return super().validate(data)
+
+    def update(self, instance, validated_data):
+        if self.partial:
+            for name in self.conflict_fields:
+                relation = getattr(instance, name)
+                relation.add(*validated_data.pop(name, []))
+                relation.remove(*validated_data.pop('remove_' + name, []))
+        return super().update(instance, validated_data)
+
+
+class VenueConstraintSerializerMixin:
+    def get_fields(self):
+        fields = super().get_fields()
+        constraints = fields.get('venue_constraints')
+        if constraints is None or not constraints.read_only:
+            # Reuse category URL validation; removing a constraint doesn't require its priority.
+            fields['remove_venue_constraints'] = serializers.ManyRelatedField(
+                child_relation=VenueConstraintSerializer().get_fields()['category'],
+                required=False, write_only=True,
+                help_text='Remove constraints for these venue categories, regardless of priority. Missing constraints are ignored.',
+            )
+        return fields
+
+    def validate(self, data):
+        removal = 'remove_venue_constraints'
+        if removal in data and not self.partial:
+            raise serializers.ValidationError({removal: 'Constraint removal lists are only supported with PATCH.'})
+        if {constraint['category'] for constraint in data.get('venue_constraints', [])} & set(data.get(removal, [])):
+            raise serializers.ValidationError({removal: 'Cannot add and remove constraints for the same category.'})
+        return super().validate(data)
+
+    def update(self, instance, validated_data):
+        if self.partial:
+            instance.venue_constraints.filter(category__in=validated_data.pop('remove_venue_constraints', [])).delete()
+        return super().update(instance, validated_data)
+
+
+class AdjudicatorSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, serializers.ModelSerializer):
+    conflict_fields = ('institution_conflicts', 'adjudicator_conflicts', 'team_conflicts')
 
     class AdjudicatorLinksSerializer(serializers.Serializer):
         checkin = fields.TournamentHyperlinkedIdentityField(view_name='api-adjudicator-checkin')
@@ -732,12 +801,16 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
 
             if not with_permission(permission=Permission.VIEW_ADJ_INST_CONFLICTS):
                 fields.pop('institution_conflicts')
+                fields.pop('remove_institution_conflicts')
             if not with_permission(permission=Permission.VIEW_ADJ_TEAM_CONFLICTS):
                 fields.pop('team_conflicts')
+                fields.pop('remove_team_conflicts')
             if not with_permission(permission=Permission.VIEW_ADJ_ADJ_CONFLICTS):
                 fields.pop('adjudicator_conflicts')
+                fields.pop('remove_adjudicator_conflicts')
             if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
                 fields.pop('venue_constraints')
+                fields.pop('remove_venue_constraints')
 
             if not with_permission(permission=Permission.VIEW_PARTICIPANT_INST) and not t.pref('show_adjudicator_institutions'):
                 fields.pop('institution')
@@ -810,6 +883,7 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
 
         return adj
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         save_related(AnswerSerializer, validated_data.pop('answers', []), self.context, {'content_object': instance})
@@ -821,15 +895,12 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
             AdjudicatorBaseScoreHistory.objects.create(
                 adjudicator=instance, round=self.context['tournament'].current_round, score=validated_data['base_score'])
 
-        if self.partial:
-            # Avoid removing conflicts if merely PATCHing
-            for field in ['institution_conflicts', 'adjudicator_conflicts', 'team_conflicts']:
-                validated_data[field] = list(getattr(instance, field).all()) + validated_data.get(field, [])
-
         return super().update(instance, validated_data)
 
 
-class TeamSerializer(serializers.ModelSerializer):
+class TeamSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, serializers.ModelSerializer):
+    conflict_fields = ('institution_conflicts',)
+
     class TeamSpeakerSerializer(SpeakerSerializer):
         team = None
 
@@ -876,8 +947,10 @@ class TeamSerializer(serializers.ModelSerializer):
 
             if not with_permission(permission=Permission.VIEW_TEAM_INST_CONFLICTS):
                 fields.pop('institution_conflicts')
+                fields.pop('remove_institution_conflicts')
             if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
                 fields.pop('venue_constraints')
+                fields.pop('remove_venue_constraints')
 
             if not with_permission(permission=Permission.VIEW_CUSTOM_ANSWERS):
                 fields.pop('answers')
@@ -967,25 +1040,26 @@ class TeamSerializer(serializers.ModelSerializer):
 
         return team
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         save_related(SpeakerSerializer, validated_data.pop('speakers', []), self.context, {'team': instance})
         save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         save_related(AnswerSerializer, validated_data.pop('answers', []), self.context, {'content_object': instance})
 
-        if self.partial:
-            # Avoid removing conflicts if merely PATCHing
-            validated_data['institution_conflicts'] = list(instance.institution_conflicts.all()) + validated_data.get('institution_conflicts', [])
-
         return super().update(instance, validated_data)
 
 
-class InstitutionSerializer(serializers.ModelSerializer):
+class InstitutionSerializer(VenueConstraintSerializerMixin, serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(view_name='api-global-institution-detail')
     region = fields.CreatableSlugRelatedField(slug_field='name', queryset=Region.objects, required=False, allow_null=True)
 
     class Meta:
         model = Institution
         fields = '__all__'
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        return super().update(instance, validated_data)
 
 
 class PerTournamentInstitutionSerializer(InstitutionSerializer):

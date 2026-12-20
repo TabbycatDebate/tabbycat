@@ -43,8 +43,13 @@ class RootTests(APITestCase):
         })
 
     def test_get_schema(self):
-        response = self.client.get(reverse('api-schema'))
+        response = self.client.get(reverse('api-schema'), HTTP_ACCEPT='application/vnd.oai.openapi+json')
         self.assertEqual(response.status_code, 200)
+        schemas = response.json()['components']['schemas']
+        self.assertIn('motions', schemas['Round']['properties'])
+        for participant in ('Speaker', 'Adjudicator'):
+            for field in ('email', 'phone', 'url_key'):
+                self.assertIn(field, schemas[participant]['properties'])
 
     def test_get_v1_root(self):
         response = self.client.get(reverse('api-v1-root'))
@@ -263,6 +268,13 @@ class RoundViewsetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 10)
 
+    def test_redaction_for_unprivileged_user(self):
+        self.client.force_authenticate(get_user_model().objects.create_user('outsider'))
+        self.assertEqual(self.round.motions_status, Round.MotionsStatus.NOT_RELEASED)
+        response = self.client.get(self.reverse_url('api-round-detail'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('motions', response.data)
+
     def test_get_round_detail(self):
         response = self.client.get(self.reverse_url('api-round-detail'))
         self.assertEqual(response.status_code, 200)
@@ -458,6 +470,14 @@ class TeamViewsetTests(CompletedTournamentTestMixin, APITestCase):
         self.tournament.preferences['public_features__public_participants'] = True
         Speaker.objects.filter(team__tournament=self.tournament).update(email="speaker@example.com")
 
+    def test_redaction_for_unprivileged_user(self):
+        self.client.force_authenticate(get_user_model().objects.create_user('outsider'))
+        response = self.client.get(self.reverse_url('api-team-list'))
+        self.assertEqual(response.status_code, 200)
+        speaker = response.data[0]['speakers'][0]
+        for field in ('email', 'phone', 'url_key'):
+            self.assertNotIn(field, speaker)
+
     def test_exclude_speaker_private_fields_public(self):
         response = self.client.get(self.reverse_url('api-team-list'))
         self.assertEqual(response.status_code, 200)
@@ -616,6 +636,8 @@ class SpeakerRoundStandingsViewsetTests(CompletedTournamentTestMixin, APITestCas
         score_queries = [q['sql'] for q in queries if 'FROM "results_speakerscore"' in q['sql']]
         self.assertEqual(len(score_queries), 1)
         self.assertIn('"results_speakerscore"."speaker_id" IN (%d)' % speaker_id, score_queries[0])
+        self.assertNotIn('JOIN "participants_speaker"', score_queries[0])
+        self.assertNotIn('JOIN "participants_person"', score_queries[0])
 
         response = self.client.get(url, {'limit': 1, 'offset': len(full_response.data)})
         self.assertEqual(response.status_code, 200)
