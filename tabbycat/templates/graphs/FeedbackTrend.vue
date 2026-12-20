@@ -100,7 +100,8 @@ function initChart (vueContext) {
     .attr('cx', d => xScale(d.x))
     .attr('cy', d => yScale(d.y))
     .attr('r', 5) // Size of circle
-    .attr('class', d => `hoverable position-display d3-hover-black ${d.position_class}`)
+    .attr('class', d => `hoverable position-display d3-hover-black ${d.position_class || ''}`)
+    .attr('fill', d => d.position_class ? null : 'var(--bs-body-color)')
     // Ring the rounds where a tester sat on their panel
     .attr('stroke', d => (d.tested ? 'var(--bs-emphasis-color)' : null))
     .attr('stroke-width', d => (d.tested ? 2 : null))

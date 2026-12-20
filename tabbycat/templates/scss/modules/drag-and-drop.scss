@@ -27,6 +27,10 @@
   &.allocation-unavailable {
     background-color: $dark;
     color: $white;
+
+    .vue-draggable-muted {
+      color: rgba($white, 0.75);
+    }
   }
 
   &.vue-draggable-child {
