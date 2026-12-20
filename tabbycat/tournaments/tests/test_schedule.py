@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import formats, timezone
 
+from actionlog.models import ActionLogEntry
 from tournaments.models import ScheduleEvent, Tournament
 from users.models import UserPermission
 from users.permissions import Permission
@@ -95,6 +96,18 @@ class SetTournamentScheduleViewTest(TestCase):
 
         self.assertRedirects(response, self.url)
         self.assertFalse(ScheduleEvent.objects.filter(pk=deleted.pk).exists())
+        entries = ActionLogEntry.objects.filter(tournament=self.tournament, user=self.user)
+        self.assertEqual(entries.count(), 2)
+        edit = entries.get(type=ActionLogEntry.ActionType.SCHEDULE_EVENT_EDIT)
+        self.assertEqual(edit.change_data['items'][0]['operation'], 'updated')
+        self.assertEqual(edit.change_data['items'][0]['object_id'], updated.pk)
+        entry = entries.get(type=ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE)
+        self.assertEqual(entry.change_data['items'], [{
+            'operation': 'deleted', 'content_type': 'tournaments.scheduleevent',
+            'object_id': deleted.pk, 'object_repr': entry.object_repr,
+        }])
+        self.assertEqual(entry.object_id, deleted.pk)
+        self.assertIn(deleted.title, entry.serialize["param"])
         updated.refresh_from_db()
         self.assertEqual(updated.title, 'Opening briefing')
 

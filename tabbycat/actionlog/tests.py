@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from django import forms
 from django.contrib import admin
@@ -9,6 +10,7 @@ from adjfeedback.models import AdjudicatorFeedback
 from draw.models import DebateTeam
 from participants.models import Adjudicator
 from utils.tests import CompletedTournamentTestMixin
+from utils.views import ModelFormSetView
 from venues.models import Venue, VenueCategory
 
 from .mixins import LogActionMixin
@@ -143,3 +145,89 @@ class ActionLogTests(CompletedTournamentTestMixin, TestCase):
         mixin = LogActionMixin()
         self.assertEqual(mixin.get_change_data_from_form(NameForm({'name': 'Hall'})), {'changed_fields': ['name']})
         self.assertIsNone(mixin.get_change_data_from_form(NameForm({})))
+
+    def room_editor(self):
+        class RoomEditor(LogActionMixin, ModelFormSetView):
+            action_log_type = ActionType.VENUE_EDIT
+            success_url = '/'
+
+        request = RequestFactory().post('/')
+        request.user = self.user
+        view = RoomEditor()
+        view.setup(request)
+        view.tournament = self.tournament
+        return view
+
+    def test_formset_history_and_api(self):
+        updated, deleted, unchanged = [
+            Venue.objects.create(tournament=self.tournament, name=name, priority=1)
+            for name in ['Old', 'Removed', 'Unchanged']
+        ]
+        formset_class = forms.modelformset_factory(Venue, fields=['name', 'priority', 'tournament'], can_delete=True)
+        data = {'form-TOTAL_FORMS': '5', 'form-INITIAL_FORMS': '3'}
+        for i, (pk, name) in enumerate([
+            (updated.pk, 'Renamed'), (deleted.pk, 'Edited before removal'), (unchanged.pk, unchanged.name),
+            ('', 'Added'), ('', 'Discarded'),
+        ]):
+            data.update({f'form-{i}-id': pk, f'form-{i}-name': name, f'form-{i}-priority': '1',
+                         f'form-{i}-tournament': self.tournament.pk})
+        data.update({'form-1-DELETE': 'on', 'form-4-DELETE': 'on'})
+        formset = formset_class(data)
+        self.assertTrue(formset.is_valid(), formset.errors)
+        self.room_editor().formset_valid(formset)
+        created = Venue.objects.get(tournament=self.tournament, name='Added')
+        self.assertFalse(Venue.objects.filter(pk=deleted.pk).exists())
+        expected = {'version': 1, 'count': 3, 'changed_fields': ['name', 'priority', 'tournament'], 'items': [
+            {'operation': 'updated', 'content_type': 'venues.venue', 'object_id': updated.pk,
+             'object_repr': 'Renamed', 'changed_fields': ['name']},
+            {'operation': 'deleted', 'content_type': 'venues.venue', 'object_id': deleted.pk,
+             'object_repr': 'Removed'},
+            {'operation': 'created', 'content_type': 'venues.venue', 'object_id': created.pk,
+             'object_repr': 'Added', 'changed_fields': ['name', 'priority', 'tournament']},
+        ]}
+        entry = self.entries.get()
+        self.assertEqual(entry.change_data, expected)
+        self.assertEqual(entry.serialize['items'], [
+            {'operation': 'updated', 'name': 'Renamed', 'fields': ['name']},
+            {'operation': 'deleted', 'name': 'Removed', 'fields': []},
+            {'operation': 'created', 'name': 'Added', 'fields': ['name', 'priority', 'tournament']},
+        ])
+        detail = self.client.get(self.reverse_url('api-actionlogentry-detail', pk=entry.pk))
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data['change_data'], expected)
+        self.assertEqual(detail.data['object_repr'], self.tournament.name)
+        self.assertNotIn('ip_address', detail.data)
+        listing = self.client.get(self.reverse_url('api-actionlogentry-list'))
+        self.assertEqual(listing.data[0]['change_data'], expected)
+
+    def test_failed_formset_save_is_not_logged(self):
+        formset_class = forms.modelformset_factory(Venue, fields=['name', 'priority'])
+        formset = formset_class({'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '0',
+                                 'form-0-name': 'Hall', 'form-0-priority': '1'})
+        self.assertTrue(formset.is_valid())
+        with patch.object(formset, 'save', side_effect=ValueError), self.assertRaises(ValueError):
+            self.room_editor().formset_valid(formset)
+        self.assertFalse(self.entries.exists())
+
+    def test_unchanged_formset_is_not_logged(self):
+        formset_class = forms.modelformset_factory(Venue, fields=['name', 'priority'])
+        formset = formset_class({'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '0'})
+        self.assertTrue(formset.is_valid())
+        self.room_editor().formset_valid(formset)
+        self.assertFalse(self.entries.exists())
+
+    def test_room_category_add_more_logs_saved_relationships(self):
+        venue = Venue.objects.create(tournament=self.tournament, name='Hall', priority=1)
+        url = self.reverse_url('venues-categories')
+        response = self.client.post(url, {
+            'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '0', 'add_more': '1',
+            'form-0-name': 'Accessible', 'form-0-display_in_venue_name': '-',
+            'form-0-venues': [venue.pk],
+        })
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        category = venue.venuecategory_set.get(name='Accessible')
+        entry = self.entries.get(type=ActionType.VENUE_CATEGORIES_EDIT)
+        self.assertEqual(entry.change_data['items'], [{
+            'operation': 'created', 'content_type': 'venues.venuecategory', 'object_id': category.pk,
+            'object_repr': 'Accessible', 'changed_fields': ['name', 'venues'],
+        }])

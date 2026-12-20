@@ -38,7 +38,7 @@ from utils.misc import redirect_round, redirect_tournament, reverse_round, rever
 from utils.mixins import (AdministratorMixin, AssistantMixin, CacheMixin, TabbycatPageTitlesMixin,
                           WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin)
 from utils.tables import TabbycatTableBuilder
-from utils.views import ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
+from utils.views import FormSetMixin, ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
 from venues.models import Venue
 
 from .forms import (clear_all_round_caches, RoundRobinPrelimSetupForm, RoundWeightForm, ScheduleEventForm,
@@ -449,7 +449,7 @@ class StyleGuideView(TemplateView, TabbycatPageTitlesMixin):
     page_subtitle = 'Contextual sub title'
 
 
-class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSetView):
+class SetTournamentScheduleView(AdministratorMixin, LogActionMixin, TournamentMixin, ModelFormSetView):
     template_name = 'tournament_schedule_edit.html'
     formset_model = ScheduleEvent
     form_class = ScheduleEventForm
@@ -573,7 +573,17 @@ class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSe
         context['schedule_editor_data'] = self._serialize_schedule_editor(context['formset'], can_edit)
         return context
 
-    def formset_valid(self, formset):
+    def log_formset_changes(self, changes):
+        actions = {
+            'created': ActionLogEntry.ActionType.SCHEDULE_EVENT_CREATE,
+            'updated': ActionLogEntry.ActionType.SCHEDULE_EVENT_EDIT,
+            'deleted': ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE,
+        }
+        for event, item in changes:
+            self.log_action(type=actions[item['operation']], content_object=event,
+                            change_data={'items': [item]})
+
+    def save_formset(self, formset):
         instances = formset.save(commit=False)
         for ev in instances:
             ev.tournament = self.tournament
@@ -590,7 +600,7 @@ class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSe
             f"Saved {nsaved} event(s), deleted {ndeleted}.",
         )
 
-        return super().formset_valid(formset)
+        return FormSetMixin.formset_valid(self, formset)
 
     def get_success_url(self):
         return reverse_tournament('tournament-set-schedule', self.tournament)

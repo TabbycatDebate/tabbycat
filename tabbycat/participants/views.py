@@ -515,7 +515,7 @@ class EditSpeakerCategoriesView(LogActionMixin, AdministratorMixin, TournamentMi
     def prepare_related(self, cat):
         pass
 
-    def formset_valid(self, formset):
+    def save_formset(self, formset):
         cats = formset.save(commit=False)
 
         for cat, fields in formset.changed_objects:
