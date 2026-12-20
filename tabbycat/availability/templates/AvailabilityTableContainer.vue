@@ -2,29 +2,33 @@
 import _ from 'lodash'
 import { ref, toRef } from 'vue'
 import CheckboxTablesContainer from '../../templates/tables/CheckboxTablesContainer.vue'
+import { useDjangoI18n } from '../../templates/composables/useDjangoI18n.js'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
 
 const props = defineProps({
   tablesData: Array,
   tournamentSlug: String,
   substantiveSpeakers: Number,
-  checkInLabels: Object,
 })
 
+const { gettext } = useDjangoI18n()
 const tablesData = ref(props.tablesData)
 const table = tablesData.value[0]
 const checkInColumn = table.head.findIndex(header => header.key === 'checked-in')
 const isTeam = props.substantiveSpeakers != null
 
 const memberTooltip = (member) => {
-  const labels = props.checkInLabels
   let label
   if (isTeam) {
-    label = member.time ? labels.speakerCheckedIn : labels.speakerMissing
+    label = member.time
+      ? gettext('%(speaker)s checked in at %(time)s.')
+      : gettext('%(speaker)s is missing.')
   } else if (member.time) {
-    label = labels.checkedIn
+    label = gettext('checked in at %(time)s')
   } else {
-    label = member.identifier ? labels.missing : labels.noBarcode
+    label = member.identifier
+      ? gettext('Not checked in (barcode %(barcode)s)')
+      : gettext('Not checked in; no barcode assigned')
   }
   const values = { speaker: member.speaker, time: member.time, barcode: _.escape(member.identifier) }
   return label.replace(/%\((\w+)\)s/g, (placeholder, key) => values[key] ?? placeholder)

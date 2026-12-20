@@ -13,8 +13,7 @@
                                   :hide-auto-save=hideAutoSave
                                   orientation={{ tables_orientation|safe }}
                                   tournament-slug="{{ tournament_slug }}"
-                                  :substantive-speakers=substantiveSpeakers
-                                  :check-in-labels=checkInLabels >
+                                  :substantive-speakers=substantiveSpeakers >
     </availability-table-container>
   </div>
 
@@ -22,23 +21,11 @@
 
 {% block js %}
 
-  {% translate "checked in at %(time)s" as checked_in_at %}
-  {% translate "Not checked in (barcode %(barcode)s)" as not_checked_in %}
-  {% translate "Not checked in; no barcode assigned" as no_barcode %}
-  {% translate "%(speaker)s checked in at %(time)s." as speaker_checked_in %}
-  {% translate "%(speaker)s is missing." as speaker_missing %}
   {{ tables_payload|json_script:"vue-tables-data" }}
   <script>
     window.vueData = {
       tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
       substantiveSpeakers: {{ substantive_speakers|default_if_none:"null" }},
-      checkInLabels: {
-        checkedIn: '{{ checked_in_at|escapejs }}',
-        missing: '{{ not_checked_in|escapejs }}',
-        noBarcode: '{{ no_barcode|escapejs }}',
-        speakerCheckedIn: '{{ speaker_checked_in|escapejs }}',
-        speakerMissing: '{{ speaker_missing|escapejs }}',
-      },
       roundInfo: {
         'seq': {{ round.seq }},
         'break': '{{ round.is_break_round }}',

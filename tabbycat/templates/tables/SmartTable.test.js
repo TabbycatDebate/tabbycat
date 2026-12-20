@@ -244,7 +244,6 @@ test('live team check-ins update all three availability actions, including after
   let receive
   const availability = component('../../availability/templates/AvailabilityTableContainer.vue', {
     tablesData, substantiveSpeakers: 3, tournamentSlug: 'example',
-    checkInLabels: { speakerCheckedIn: '%(speaker)s checked in at %(time)s.', speakerMissing: '%(speaker)s is missing.' },
   }, {
     CheckboxTablesContainer: {},
     useWebSocket: options => { receive = options.handleSocketReceive },
@@ -294,21 +293,49 @@ test('individual check-ins follow creation and revocation in a first-round table
   let receive
   component('../../availability/templates/AvailabilityTableContainer.vue', {
     tablesData: [{ head: [{ key: 'active' }, { key: 'checked-in' }], data: [[active, checkIn]] }],
-    checkInLabels: { checkedIn: 'Checked in at %(time)s', missing: 'Missing %(barcode)s' },
   }, {
     CheckboxTablesContainer: {},
     useWebSocket: options => { receive = options.handleSocketReceive },
   })
 
-  assert.equal(checkIn.tooltip, 'Missing 100&amp;001')
+  assert.equal(checkIn.tooltip, 'Not checked in (barcode 100&amp;001)')
   receive('checkins', { created: true, checkins: [{ identifier: barcode, time: '10:00' }] })
   assert.equal(active.checked_in, true)
   assert.equal(checkIn.sort, true)
   assert.equal(checkIn.icon, 'check')
-  assert.equal(checkIn.tooltip, 'Checked in at 10:00')
+  assert.equal(checkIn.tooltip, 'checked in at 10:00')
   receive('checkins', { created: false, checkins: [{ identifier: barcode }] })
   assert.equal(active.checked_in, false)
   assert.equal(checkIn.sort, false)
   assert.equal(checkIn.icon, '')
-  assert.equal(checkIn.tooltip, 'Missing 100&amp;001')
+  assert.equal(checkIn.tooltip, 'Not checked in (barcode 100&amp;001)')
+})
+
+test('Checked-In sorting follows live changes and keeps availability with each row', () => {
+  const head = [{ key: 'active' }, { key: 'checked-in' }]
+  const data = ['a', 'b'].map((identifier, index) => [
+    checkbox({ id: identifier, checked: index === 0 }),
+    { sort: false, members: [{ identifier, time: null }] },
+  ])
+  let receive
+  const availability = component('../../availability/templates/AvailabilityTableContainer.vue', {
+    tablesData: [{ head, data }],
+  }, {
+    CheckboxTablesContainer: {},
+    useWebSocket: options => { receive = options.handleSocketReceive },
+  })
+  const table = component('./SmartTable.vue', {
+    tableHeaders: head, tableContent: availability.tablesData.value[0].data,
+  })
+  const order = () => table.dataFilteredByKey.value.map(([cell]) => cell.id)
+  table.updateSorting('checked-in')
+  assert.deepEqual(order(), ['a', 'b'])
+  receive('checkins', { created: true, checkins: [{ identifier: 'b', time: '10:00' }] })
+  assert.deepEqual(order(), ['b', 'a'])
+  assert.equal(table.dataFilteredByKey.value[1][0].checked, true)
+  table.updateSorting('checked-in')
+  assert.deepEqual(order(), ['a', 'b'])
+  receive('checkins', { created: true, checkins: [{ identifier: 'a', time: '10:01' }] })
+  receive('checkins', { created: false, checkins: [{ identifier: 'b' }] })
+  assert.deepEqual(order(), ['b', 'a'])
 })
