@@ -31,6 +31,9 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
 
     @transaction.atomic
     def receive_json(self, content):
+        self.apply_updates(content)
+
+    def apply_updates(self, content):
         """ Select the appropriate method given the indicated attribute in JSON
         i.e. from { "importance": { "73" : "1" }, "componentID": 2885 } """
         for key in content.keys():
@@ -139,8 +142,7 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
     teams_serializer = EditDebateTeamsDebateSerializer
     access_permission = Permission.EDIT_DEBATEADJUDICATORS
 
-    @transaction.atomic
-    def receive_json(self, content):
+    def apply_updates(self, content):
         for key in content.keys():
             if key == 'sides_confirmed':
                 self.receive_debate_change(content, key, 'sides_confirmed', 'sides_confirmed', self.sides_status_serializer)
@@ -149,7 +151,7 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
             elif key == 'teams':
                 self.receive_teams(content)
 
-        return super().receive_json(content)
+        super().apply_updates(content)
 
     @transaction.atomic
     def modify_debate_teams(self, debate, sent_teams):
