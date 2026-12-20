@@ -47,6 +47,9 @@ class RootTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         schemas = response.json()['components']['schemas']
         self.assertIn('motions', schemas['Round']['properties'])
+        change_data = schemas['ActionLogEntry']['properties']['change_data']
+        self.assertEqual(change_data['properties']['version']['enum'], [1])
+        self.assertIn('object_repr', change_data['properties']['items']['items']['required'])
         for participant in ('Speaker', 'Adjudicator'):
             for field in ('email', 'phone', 'url_key'):
                 self.assertIn(field, schemas[participant]['properties'])
@@ -1194,6 +1197,10 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
             'agent': 'a',
             'round': tournament_url + "/rounds/2",
             'object': tournament_url + "/rounds/2",
+            'content_type': 'tournaments.round',
+            'object_id': round.pk,
+            'object_repr': round.name,
+            'change_data': None,
         })
         self.assertIsNone(entries[1]['round'])
         self.assertIsNone(entries[1]['object'])
@@ -1256,6 +1263,7 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_object_null_if_deleted_or_without_endpoint(self):
         speaker = Speaker.objects.filter(team__tournament=self.tournament).first()
+        speaker_id, name = speaker.pk, str(speaker)
         deleted_entry = self.log(speaker, ActionLogEntry.ActionType.SPEAKER_DELETE)
         speaker.delete()
         breaking_team = BreakingTeam.objects.filter(break_category__tournament=self.tournament).first()
@@ -1265,6 +1273,9 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
         self.assertEqual(len(entries), 2)
         self.assertEqual(entries[0]['id'], deleted_entry.id)
+        self.assertEqual(entries[0]['content_type'], 'participants.speaker')
+        self.assertEqual(entries[0]['object_id'], speaker_id)
+        self.assertEqual(entries[0]['object_repr'], name)
         self.assertEqual([entry['object'] for entry in entries], [None, None])
 
     def test_excludes_entries_of_other_tournaments(self):
