@@ -1,8 +1,7 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
 
-from actionlog.consumers import ActionLogEntryConsumer
 from tournaments.models import Round, Tournament
-from utils.channels import group_send_on_commit
 from utils.misc import get_ip_address
 
 from .models import ActionLogEntry
@@ -88,31 +87,37 @@ class LogActionMixin:
 
         return kwargs
 
+    def get_change_data_from_form(self, form):
+        """Return compact change metadata from a bound form, if available."""
+        changed_data = getattr(form, 'changed_data', None)
+        if changed_data:
+            return {'changed_fields': list(changed_data)}
+        return None
+
     def log_action(self, **kwargs):
         """Logs the action. Subclasses can call this if the class doesn't
         have `FormMixin`. If keyword arguments are provided, they override the
         keyword arguments provided by `get_action_log_fields()`, except for
         `ip_address`, which cannot be overridden.
+
+        Callers may pass `object_repr` or `change_data` to override the values
+        that would otherwise be inferred.
         """
         ip_address = get_ip_address(self.request)
         action_log_fields = self.get_action_log_fields()
         action_log_fields.update(kwargs)
-        log = ActionLogEntry.objects.log(ip_address=ip_address, **action_log_fields)
-
-        # Notify the actionlog consumer to broadcast the event
-        if tournament := action_log_fields.get('tournament'):
-            print('Broadcasting notification of ActionLogEntryConsumer')
-            group_name = ActionLogEntryConsumer.group_prefix + "_" + tournament.slug
-            group_send_on_commit(group_name, {
-                "type": "send_json",
-                "data": log.serialize,
-            })
+        return ActionLogEntry.objects.log(ip_address=ip_address, **action_log_fields)
 
     # If these methods exist, add `self.log_action()` to them.
     # (If they don't, this should be harmless.)
 
+    @transaction.atomic
     def form_valid(self, form):
-        self.log_action()
+        log_kwargs = {}
+        change_data = self.get_change_data_from_form(form)
+        if change_data is not None:
+            log_kwargs['change_data'] = change_data
+        self.log_action(**log_kwargs)
         return super().form_valid(form)
 
     def formset_valid(self, formset):
