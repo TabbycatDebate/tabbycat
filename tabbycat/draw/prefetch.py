@@ -2,13 +2,27 @@
 
 import logging
 
-from django.db.models import OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.db.models.expressions import RawSQL
 
 from .models import Debate, DebateTeam
 from .types import DebateSide
 
 logger = logging.getLogger(__name__)
+
+
+def populate_team_pair_history(teams):
+    """Load the meeting counts used by Team.seen() during draw generation."""
+    teams_by_id = {team.pk: team for team in teams}
+    for team in teams:
+        team._pair_history = {}
+
+    meetings = DebateTeam.objects.filter(
+        team_id__in=teams_by_id,
+        debate__debateteam__team_id__in=teams_by_id,
+    ).order_by().values('team_id', 'debate__debateteam__team_id').annotate(count=Count('pk'))
+    for meeting in meetings:
+        teams_by_id[meeting['team_id']]._pair_history[meeting['debate__debateteam__team_id']] = meeting['count']
 
 
 def populate_opponents(debateteams, speakers=True):
