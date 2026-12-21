@@ -8,9 +8,70 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from actionlog.models import ActionLogEntry
+from adjfeedback.models import AdjudicatorBaseScoreHistory
+from draw.models import Debate
+from participants.models import Adjudicator
 from results.models import BallotSubmission
-from tournaments.models import Tournament
+from tournaments.models import Round, Tournament
 from utils.misc import reverse_tournament
+
+
+class DashboardQueryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_superuser('dashboard-admin')
+        cls.tournament = Tournament.objects.create(slug='dashboard')
+        cls.round = Round.objects.create(tournament=cls.tournament, seq=1, draw_status=Round.Status.CONFIRMED)
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.url = reverse_tournament('tournament-admin-home', self.tournament)
+
+    def test_feedback_score_log_queries_stay_flat(self):
+        def add_score(index):
+            adjudicator = Adjudicator.objects.create(tournament=self.tournament, name=f'Judge {index}')
+            score = AdjudicatorBaseScoreHistory.objects.create(adjudicator=adjudicator, round=self.round, score=3)
+            ActionLogEntry.objects.create(
+                tournament=self.tournament, user=self.user, content_object=score,
+                type=ActionLogEntry.ActionType.TEST_SCORE_EDIT,
+            )
+
+        add_score(0)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        with CaptureQueriesContext(connection) as small:
+            response = self.client.get(self.url)
+        self.assertEqual([action['param'] for action in json.loads(response.context['initialActions'])], ['Judge 0 (3.0)'])
+
+        for index in range(1, 8):
+            add_score(index)
+        with self.assertNumQueries(len(small)):
+            response = self.client.get(self.url)
+        self.assertCountEqual(
+            [action['param'] for action in json.loads(response.context['initialActions'])],
+            [f'Judge {index} (3.0)' for index in range(8)],
+        )
+
+    def test_results_graph_queries_stay_flat_for_participant_submissions(self):
+        def add_ballot(index):
+            submitter = Adjudicator.objects.create(tournament=self.tournament, name=f'Submitter {index}')
+            BallotSubmission.objects.create(
+                debate=Debate.objects.create(round=self.round), participant_submitter=submitter,
+                submitter_type=BallotSubmission.Submitter.PUBLIC,
+            )
+
+        add_ballot(0)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        with CaptureQueriesContext(connection) as small:
+            response = self.client.get(self.url)
+        self.assertEqual(len(json.loads(response.context['initial_graph_data'])), 1)
+
+        for index in range(1, 8):
+            add_ballot(index)
+        with self.assertNumQueries(len(small)):
+            response = self.client.get(self.url)
+        ballots = [row['ballot'] for row in json.loads(response.context['initial_graph_data'])]
+        self.assertCountEqual([ballot['submitter'] for ballot in ballots], [f'Submitter {index}' for index in range(8)])
+        self.assertTrue(all(ballot['private_url'] for ballot in ballots))
 
 
 class DashboardBallotTests(TestCase):
