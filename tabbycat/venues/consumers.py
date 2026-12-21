@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from actionlog.models import ActionLogEntry
@@ -10,6 +11,7 @@ from .serializers import SimpleDebateVenueSerializer
 
 class VenuesWorkerConsumer(EditDebateOrPanelWorkerMixin):
 
+    @transaction.atomic
     def allocate_debate_venues(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         group = event['extra']['group_name']

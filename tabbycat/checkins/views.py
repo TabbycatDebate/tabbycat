@@ -1,5 +1,3 @@
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.http.response import Http404
@@ -15,6 +13,7 @@ from participants.models import Person, Speaker
 from participants.serializers import InstitutionSerializer
 from tournaments.mixins import PublicTournamentPageMixin, TournamentMixin
 from users.permissions import has_permission, Permission
+from utils.channels import group_send_on_commit
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.views import PostOnlyRedirectView
@@ -335,7 +334,7 @@ class ParticipantCheckinView(PublicTournamentPageMixin, PostOnlyRedirectView):
 
         # Override permissions check - no user but authenticated through URL
         group_name = CheckInEventConsumer.group_prefix + "_" + t.slug
-        async_to_sync(get_channel_layer().group_send)(
+        group_send_on_commit(
             group_name, {
                 'type': 'send_json',
                 'checkins': [checkin_dict],

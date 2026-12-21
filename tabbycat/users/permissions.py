@@ -1,7 +1,9 @@
+from functools import partial
 from itertools import groupby
 from typing import List, TYPE_CHECKING, Union
 
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import TextChoices
 from django.utils.translation import gettext_lazy as _
 
@@ -198,7 +200,7 @@ def has_permission(user: 'settings.AUTH_USER_MODEL', permission: permission_type
     )
     if perm:
         user._permissions[tournament.slug].add(permission)
-        cache.set(PERM_CACHE_KEY % (user.pk, tournament.slug, str(permission)), perm)
+        transaction.on_commit(partial(cache.set, PERM_CACHE_KEY % (user.pk, tournament.slug, str(permission)), perm))
     return perm
 
 

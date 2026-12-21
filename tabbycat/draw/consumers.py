@@ -1,9 +1,7 @@
 import logging
 
-from asgiref.sync import async_to_sync
 from channels.consumer import SyncConsumer
 from channels.generic.websocket import JsonWebsocketConsumer
-from channels.layers import get_channel_layer
 from django.db import transaction
 from django.db.models import prefetch_related_objects
 
@@ -13,6 +11,7 @@ from adjallocation.serializers import SimpleDebateAllocationSerializer, SimpleDe
 from participants.models import Adjudicator, Team
 from tournaments.mixins import RoundWebsocketMixin
 from users.permissions import Permission
+from utils.channels import group_send_on_commit, send_on_commit
 from utils.mixins import SuperuserRequiredWebsocketMixin
 from venues.models import Venue
 from venues.serializers import SimpleDebateVenueSerializer
@@ -30,7 +29,11 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
     that can be updated directly and the original object returned. This avoids
     having to serialise/re-serialise objects that creates many more queries"""
 
+    @transaction.atomic
     def receive_json(self, content):
+        self.apply_updates(content)
+
+    def apply_updates(self, content):
         """ Select the appropriate method given the indicated attribute in JSON
         i.e. from { "importance": { "73" : "1" }, "componentID": 2885 } """
         for key in content.keys():
@@ -44,7 +47,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
     def receive_action(self, action_function, action_settings, user):
         # TODO: Make this selection mechanism more robust
         worker = "venues" if action_function == "allocate_debate_venues" else "adjallocation"
-        async_to_sync(get_channel_layer().send)(worker, {
+        send_on_commit(worker, {
             "type": action_function, # Corresponds to the function
             "extra": {'user_id': user.id, 'round_id': self.round.id,
                       'tournament_id': self.tournament.id,
@@ -118,7 +121,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
 
         for seq in round_seqs:
             group_name = f"{self.group_prefix}_{self.tournament.slug}_{seq}"
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 group_name, {
                     'type': 'broadcast_debates_or_panels',
                     'content': original_content,
@@ -139,7 +142,7 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
     teams_serializer = EditDebateTeamsDebateSerializer
     access_permission = Permission.EDIT_DEBATEADJUDICATORS
 
-    def receive_json(self, content):
+    def apply_updates(self, content):
         for key in content.keys():
             if key == 'sides_confirmed':
                 self.receive_debate_change(content, key, 'sides_confirmed', 'sides_confirmed', self.sides_status_serializer)
@@ -148,7 +151,7 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
             elif key == 'teams':
                 self.receive_teams(content)
 
-        return super().receive_json(content)
+        super().apply_updates(content)
 
     @transaction.atomic
     def modify_debate_teams(self, debate, sent_teams):
@@ -251,7 +254,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
         exceptions across each function; provide a manual handler instead. """
         logger.warning(error_text)
         content = {'message': {'text': error_text, 'type': 'danger'}}
-        async_to_sync(get_channel_layer().group_send)(
+        group_send_on_commit(
             group_name, {
                 'type': 'broadcast_debates_or_panels',
                 'content': content,
@@ -283,7 +286,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
 
         # Fallback to the original group only if no round_seq info is present
         if not round_seqs:
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 group_name, {
                     'type': 'broadcast_debates_or_panels',
                     'content': content,
@@ -293,7 +296,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
 
         for seq in round_seqs:
             target_group = f"{base_prefix}_{seq}"
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 target_group, {
                     'type': 'broadcast_debates_or_panels',
                     'content': content,

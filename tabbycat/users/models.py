@@ -1,6 +1,8 @@
+from functools import partial
+
 from django.conf import settings
 from django.core.cache import cache
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from utils.fields import ChoiceArrayField
@@ -24,11 +26,12 @@ class UserPermission(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        cache.set(PERM_CACHE_KEY % (self.user_id, self.tournament.slug, str(self.permission)), True)
+        transaction.on_commit(partial(cache.set, PERM_CACHE_KEY % (self.user_id, self.tournament.slug, str(self.permission)), True))
 
     def delete(self, *args, **kwargs):
-        cache.delete(PERM_CACHE_KEY % (self.user_id, self.tournament.slug, str(self.permission)))
-        return super().delete(*args, **kwargs)
+        result = super().delete(*args, **kwargs)
+        transaction.on_commit(partial(cache.delete, PERM_CACHE_KEY % (self.user_id, self.tournament.slug, str(self.permission))))
+        return result
 
 
 class Group(models.Model):
@@ -56,10 +59,14 @@ class Membership(models.Model):
         verbose_name = _("group membership")
         verbose_name_plural = _("group memberships")
 
+    def permission_cache_keys(self):
+        return [PERM_CACHE_KEY % (self.user_id, self.group.tournament.slug, str(perm)) for perm in self.group.permissions]
+
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        cache.set_many({PERM_CACHE_KEY % (self.user_id, self.group.tournament.slug, str(perm)): True for perm in self.group.permissions})
+        transaction.on_commit(partial(cache.set_many, dict.fromkeys(self.permission_cache_keys(), True)))
 
     def delete(self, *args, **kwargs):
-        cache.delete_many([PERM_CACHE_KEY % (self.user_id, self.group.tournament.slug, str(perm)) for perm in self.group.permissions])
-        return super().delete(*args, **kwargs)
+        result = super().delete(*args, **kwargs)
+        transaction.on_commit(partial(cache.delete_many, self.permission_cache_keys()))
+        return result

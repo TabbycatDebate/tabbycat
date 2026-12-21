@@ -613,11 +613,11 @@ class UpdateEligibilityEditView(LogActionMixin, AdministratorMixin, TournamentMi
                     'status': 'false', 'message': _("Participants and categories must belong to this tournament."),
                 }, status=400)
 
-            with transaction.atomic():
-                for participant_id, (category_id, checked) in updates.items():
-                    self.set_category_eligibility(participants[participant_id], category_id, checked)
-                self.log_action()
+            for participant_id, (category_id, checked) in updates.items():
+                self.set_category_eligibility(participants[participant_id], category_id, checked)
+            self.log_action()
         except Exception:
+            transaction.set_rollback(True)
             message = "Error handling eligibility updates"
             logger.exception(message)
             return JsonResponse({'status': 'false', 'message': message}, status=500)

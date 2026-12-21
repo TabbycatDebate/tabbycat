@@ -1,9 +1,11 @@
 from email.utils import formataddr
+from functools import partial
 from time import time
 from typing import List, Optional, Tuple
 
 from django.conf import settings
 from django.core import mail
+from django.db import transaction
 
 from tournaments.models import Tournament
 
@@ -23,9 +25,11 @@ def build_hook_id(bulk_notification_id: int, entity_id: int) -> str:
 
 def send_tracked_emails(messages: List[mail.EmailMultiAlternatives], records: List[SentMessage]) -> None:
     SentMessage.objects.bulk_create(records)
-    if not messages:
-        return
+    if messages:
+        transaction.on_commit(partial(_deliver_emails, messages, records))
 
+
+def _deliver_emails(messages, records):
     failed_events = []
 
     with mail.mailers['default'] as connection:

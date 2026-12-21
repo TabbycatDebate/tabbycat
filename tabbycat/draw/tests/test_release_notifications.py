@@ -3,14 +3,14 @@ from unittest.mock import Mock, patch
 
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.http import HttpResponseRedirect
-from django.test import override_settings, RequestFactory, SimpleTestCase
+from django.test import override_settings, RequestFactory, TestCase
 
 from draw.views import DrawReleaseView, DrawStatusEdit
 from tournaments.models import Round
 from utils.misc import reverse_tournament
 
 
-class DrawReleaseNotificationTests(SimpleTestCase):
+class DrawReleaseNotificationTests(TestCase):
 
     def setUp(self):
         self.request = RequestFactory().post('/draw/release/')
@@ -25,12 +25,14 @@ class DrawReleaseNotificationTests(SimpleTestCase):
     def test_notification_failure_does_not_fail_draw_release(self):
         error = RuntimeError('Push service unavailable')
         with (
-            patch.object(self.view, 'send_push_notifications', side_effect=error),
+            patch.object(self.view, 'send_push_notifications', side_effect=error) as send,
             patch.object(self.view, 'log_action'),
             patch.object(DrawStatusEdit, 'post', return_value=HttpResponseRedirect('/draw/')),
-            self.assertLogs('draw.views', level='ERROR') as logs,
+            self.assertLogs('django.test', level='ERROR') as logs,
+            self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.view.post(self.request)
+            send.assert_not_called()
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.view.round.draw_status, Round.Status.RELEASED)

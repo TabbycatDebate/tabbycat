@@ -2,6 +2,7 @@ import logging
 from itertools import groupby
 from operator import attrgetter
 
+from django.db import transaction
 from django.db.models import F, Prefetch
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _, ngettext
@@ -54,6 +55,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
             else:
                 t.preferences[key] = value
 
+    @transaction.atomic
     def allocate_debate_adjs(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         self._apply_allocation_settings(round, event['extra']['settings'])
@@ -130,6 +132,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
 
         self.return_response(content, event['extra']['group_name'], msg, level)
 
+    @transaction.atomic
     def allocate_panel_adjs(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         self._apply_allocation_settings(round, event['extra']['settings'])
@@ -189,6 +192,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 importance -= 1
                 boundary = round((nimportancelevels - 2 - importance) * len(instances) / nimportancelevels)
 
+    @transaction.atomic
     def prioritise_debates(self, event):
         # TODO: Debates and panels should really be unified in a single function
         round = Round.objects.get(pk=event['extra']['round_id'])
@@ -225,6 +229,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
         msg = _("Succesfully auto-prioritised debates.")
         self.return_response(content, event['extra']['group_name'], msg, 'success')
 
+    @transaction.atomic
     def prioritise_panels(self, event):
         rd = Round.objects.get(pk=event['extra']['round_id'])
         panels = rd.preformedpanel_set.all()
@@ -256,6 +261,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
         msg = _("Succesfully auto-prioritised preformed panels.")
         self.return_response(content, event['extra']['group_name'], msg, 'success')
 
+    @transaction.atomic
     def create_preformed_panels(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         refreshing = round.preformedpanel_set.exists()

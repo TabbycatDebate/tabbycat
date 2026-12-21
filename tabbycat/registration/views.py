@@ -1,10 +1,7 @@
 from typing import Sequence
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
-from django.db import transaction
 from django.db.models import Count, F, Prefetch, Sum
 from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
@@ -32,6 +29,7 @@ from participants.models import (
 )
 from tournaments.mixins import PublicTournamentPageMixin, TournamentMixin
 from users.permissions import has_permission, Permission
+from utils.channels import send_on_commit
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin
 from utils.tables import TabbycatTableBuilder
@@ -155,7 +153,7 @@ class CreateInstitutionFormView(LogActionMixin, PublicTournamentPageMixin, Custo
             landing_url = self.request.build_absolute_uri(
                 reverse_tournament('reg-inst-landing', self.tournament, kwargs={'url_key': coach.url_key}),
             )
-            async_to_sync(get_channel_layer().send)("notifications", {
+            send_on_commit("notifications", {
                 "type": "email",
                 "message": BulkNotification.EventType.INSTITUTION_REG,
                 "extra": {"tournament_id": self.tournament.pk, "url": landing_url},
@@ -875,7 +873,7 @@ class InstitutionRegistrationTableView(TournamentMixin, AdministratorMixin, VueT
         subject = self.tournament.pref('slots_allocated_email_subject')
         body = self.tournament.pref('slots_allocated_email_body')
         if coach_ids and subject and body and self.tournament.pref('reg_institution_slots'):
-            async_to_sync(get_channel_layer().send)("notifications", {
+            send_on_commit("notifications", {
                 "type": "email",
                 "message": BulkNotification.EventType.SLOTS_ALLOCATED,
                 "extra": {
@@ -1089,38 +1087,37 @@ class CustomQuestionFormsetView(TournamentMixin, AdministratorMixin, TemplateVie
         return context
 
     def post(self, request, *args, **kwargs):
-        with transaction.atomic():
-            # Bind after locking so a waiting editor sees earlier saves and deletions.
-            type(self.tournament).objects.select_for_update(no_key=True).get(pk=self.tournament.pk)
-            sections = self.get_sections(request.POST)
-            conflicts = [section['title'] for section in sections
-                         if request.POST.get(f"{section['prefix']}-revision") != section['revision']]
-            if conflicts:
-                return self.render_to_response(self.get_context_data(sections=sections, conflict_sections=conflicts), status=409)
-            valid = all([section['formset'].is_valid() and section['system_form'].is_valid() for section in sections])
-            if not valid:
-                return self.render_to_response(self.get_context_data(sections=sections))
-            for section in sections:
-                formset = section['formset']
-                queryset = formset.get_queryset()
-                # Move sequences above their maximum so swaps stay unique.
-                maximum = max((question.seq for question in queryset), default=0)
-                for index, question in enumerate(queryset, start=max(maximum, len(formset.forms)) + 1):
-                    Question.objects.filter(pk=question.pk).update(seq=index)
-                for form in formset.deleted_forms:
-                    if form.instance.pk:
-                        form.instance.delete()
-                for seq, form in enumerate(formset.ordered_forms):
-                    question = form.save(commit=False)
-                    question.tournament = self.tournament
-                    question.for_content_type = section['content_type']
-                    question.seq = seq
-                    question.save()
-            for section in sections:
-                if section['preference'] and section['system_form'].has_changed():
-                    self.tournament.preferences['registration__' + section['preference'].name] = [
-                        name for name, enabled in section['system_form'].cleaned_data.items() if enabled
-                    ]
+        # Bind after locking so a waiting editor sees earlier saves and deletions.
+        type(self.tournament).objects.select_for_update(no_key=True).get(pk=self.tournament.pk)
+        sections = self.get_sections(request.POST)
+        conflicts = [section['title'] for section in sections
+                     if request.POST.get(f"{section['prefix']}-revision") != section['revision']]
+        if conflicts:
+            return self.render_to_response(self.get_context_data(sections=sections, conflict_sections=conflicts), status=409)
+        valid = all([section['formset'].is_valid() and section['system_form'].is_valid() for section in sections])
+        if not valid:
+            return self.render_to_response(self.get_context_data(sections=sections))
+        for section in sections:
+            formset = section['formset']
+            queryset = formset.get_queryset()
+            # Move sequences above their maximum so swaps stay unique.
+            maximum = max((question.seq for question in queryset), default=0)
+            for index, question in enumerate(queryset, start=max(maximum, len(formset.forms)) + 1):
+                Question.objects.filter(pk=question.pk).update(seq=index)
+            for form in formset.deleted_forms:
+                if form.instance.pk:
+                    form.instance.delete()
+            for seq, form in enumerate(formset.ordered_forms):
+                question = form.save(commit=False)
+                question.tournament = self.tournament
+                question.for_content_type = section['content_type']
+                question.seq = seq
+                question.save()
+        for section in sections:
+            if section['preference'] and section['system_form'].has_changed():
+                self.tournament.preferences['registration__' + section['preference'].name] = [
+                    name for name, enabled in section['system_form'].cleaned_data.items() if enabled
+                ]
         messages.success(request, self.success_message)
         return HttpResponseRedirect(reverse_tournament(request.resolver_match.view_name, self.tournament))
 

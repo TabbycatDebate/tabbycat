@@ -35,6 +35,7 @@ from participants.models import Adjudicator, Coach, Institution, Person, Region,
 from participants.utils import populate_code_names
 from privateurls.utils import populate_url_keys
 from registration.models import Answer, Question
+from results.confirmation import lock_debate_for_confirmation, merge_and_confirm_individual_ballots
 from results.models import BallotSubmission, ScoreCriterion, SpeakerScore, Submission, TeamScore
 from results.result import DebateResult, ResultError
 from standings.speakers import SpeakerStandingsGenerator
@@ -1583,6 +1584,7 @@ class FeedbackSerializer(serializers.ModelSerializer):
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         answers = validated_data.pop('answers', [])
 
@@ -1739,10 +1741,11 @@ class BallotSerializer(serializers.ModelSerializer):
                 return value
 
             def save(self, **kwargs):
+                adjudicator = self.validated_data.get('adjudicator') if kwargs['result'].is_voting else None
                 for i, team in enumerate(self.validated_data.get('teams', [])):
                     save_related(self.TeamResultSerializer, team, self.context, {
                         'result': kwargs['result'],
-                        'adjudicator': self.validated_data.get('adjudicator'),
+                        'adjudicator': adjudicator,
                         'seq': i,
                     })
                 return kwargs['result']
@@ -1812,8 +1815,11 @@ class BallotSerializer(serializers.ModelSerializer):
 
         return fields
 
-    def clean_confirmed(self, value):
-        if value and self.context.get('participant_requester'):
+    def validate_confirmed(self, value):
+        user = self.context['request'].user
+        permission = Permission.ADD_BALLOTSUBMISSIONS if self.instance is None else Permission.EDIT_BALLOTSUBMISSIONS
+        if value and (self.context.get('participant_requester') or not user or
+                      not has_permission(user, permission, self.context['tournament'])):
             raise PermissionDenied("Public cannot confirm ballot")
         return value
 
@@ -1822,42 +1828,61 @@ class BallotSerializer(serializers.ModelSerializer):
         request = self.context['request']
         if participant is not None and not self.context['debate'].debateadjudicator_set.filter(adjudicator_id=participant.id).exists():
             raise PermissionDenied('Authenticated adjudicator is not in debate')
+        user = request.user if request.user and request.user.is_authenticated else None
+        tabroom = participant is None and user is not None and has_permission(
+            user, Permission.ADD_BALLOTSUBMISSIONS, self.context['tournament'],
+        )
         return {
             'participant_submitter': participant,
-            'submitter': request.user,
-            'submitter_type': Submission.Submitter.PUBLIC if participant else Submission.Submitter.TABROOM,
+            'submitter': user,
+            'submitter_type': Submission.Submitter.TABROOM if tabroom else Submission.Submitter.PUBLIC,
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         result_data = validated_data.pop('result').pop('get_result_info')
         veto_data = validated_data.pop('debateteammotionpreference_set', None)
+        tournament = self.context['tournament']
+        debate = self.context['debate']
+        individual_ballots = tournament.pref('individual_ballots')
+        auto_confirm = tournament.pref('disable_ballot_confirms')
 
         validated_data.update(self.get_submitter_fields())
-        if validated_data.get('confirmed', False):
-            validated_data['confirmer'] = self.context['request'].user
-            validated_data['confirm_timestamp'] = timezone.now()
+        participant = validated_data['participant_submitter']
+        sheets = result_data['sheets']
 
         stage = 'elim' if self.context['round'].stage == Round.Stage.ELIMINATION else 'prelim'
-        if self.context['tournament'].pref('ballots_per_debate_' + stage) == 'per-adj':
-            debateadj_count = self.context['debate'].debateadjudicator_set.exclude(type=DebateAdjudicator.TYPE_TRAINEE).count()
-            if debateadj_count > 1:
-                if len(result_data['sheets']) == 1:
-                    validated_data['participant_submitter'] = result_data['sheets'][0].get('adjudicator', validated_data['participant_submitter'])
-                    p_sub = validated_data['participant_submitter']
-                    if self.context['participant_requester'] is not None and p_sub is not None and p_sub != self.context['participant_requester']:
-                        raise PermissionDenied('Cannot submit single-adjudicator ballot for someone else')
+        if tournament.pref('ballots_per_debate_' + stage) == 'per-adj':
+            debateadj_count = debate.debateadjudicator_set.exclude(type=DebateAdjudicator.TYPE_TRAINEE).count()
+            if debateadj_count > 1 or (individual_ballots and participant is not None):
+                if len(sheets) == 1:
                     validated_data['single_adj'] = True
                 elif validated_data.get('single_adj', False):
                     raise serializers.ValidationError({'single_adj': 'Single-adjudicator ballots can only have one scoresheet'})
-                elif len(result_data['sheets']) != debateadj_count:
+                elif len(sheets) != debateadj_count:
                     raise serializers.ValidationError({
                         'result': 'Voting ballots must either have one scoresheet or ballots from all voting adjudicators',
                     })
         else:
-            if len(result_data['sheets']) > 1:
+            if len(sheets) > 1:
                 raise serializers.ValidationError({'result': 'Consensus ballots can only have one scoresheet'})
-            validated_data['single_adj'] = self.context['tournament'].pref('individual_ballots')
+            if not auto_confirm or validated_data['submitter_type'] == Submission.Submitter.PUBLIC:
+                validated_data['single_adj'] = individual_ballots
+
+        if validated_data.get('single_adj', False):
+            submitter = sheets[0].get('adjudicator') or participant
+            if participant is not None and submitter != participant:
+                raise PermissionDenied('Cannot submit single-adjudicator ballot for someone else')
+            validated_data['participant_submitter'] = submitter
+
+        if auto_confirm:
+            lock_debate_for_confirmation(debate)
+            validated_data['confirmed'] = not validated_data.get('single_adj', False) and not validated_data.get('discarded', False)
+
+        if validated_data.get('confirmed', False):
+            validated_data['confirmer'] = validated_data['submitter']
+            validated_data['confirm_timestamp'] = timezone.now()
 
         ballot = super().create(validated_data)
 
@@ -1865,6 +1890,16 @@ class BallotSerializer(serializers.ModelSerializer):
 
         if veto_data:
             save_related(self.VetoSerializer, veto_data, self.context, {'ballot_submission': ballot, 'preference': 3})
+
+        if auto_confirm and not ballot.discarded:
+            if ballot.confirmed:
+                debate.result_status = Debate.STATUS_CONFIRMED
+                debate.save(update_fields=['result_status'])
+            elif individual_ballots and ballot.single_adj:
+                if debate.result_status == Debate.STATUS_NONE:
+                    debate.result_status = Debate.STATUS_DRAFT
+                    debate.save(update_fields=['result_status'])
+                merge_and_confirm_individual_ballots(ballot, tournament)
 
         return ballot
 

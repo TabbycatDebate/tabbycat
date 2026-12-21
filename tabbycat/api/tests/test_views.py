@@ -65,9 +65,18 @@ class RootTests(APITestCase):
 
 class APIExceptionHandlerTests(CompletedTournamentTestMixin, APITestCase):
 
-    @patch('api.views.TournamentViewSet.list', side_effect=RuntimeError('deliberate failure'))
-    def test_unhandled_exception_returns_json(self, _mock):
-        response = self.client.get(reverse('api-tournament-list'))
+    def test_unhandled_exception_returns_json_and_rolls_back(self):
+        def fail_after_write(*args, **kwargs):
+            get_user_model().objects.create(username='rolled-back')
+            raise RuntimeError('deliberate failure')
+
+        with (
+            patch('api.views.TournamentViewSet.list', side_effect=fail_after_write),
+            self.assertLogs('django.request', level='ERROR'),
+            self.assertLogs('api.exceptions', level='ERROR'),
+        ):
+            response = self.client.get(reverse('api-tournament-list'))
+        self.assertFalse(get_user_model().objects.filter(username='rolled-back').exists())
         self.assertEqual(response.status_code, 500)
         self.assertIn('application/json', response['Content-Type'])
         payload = json.loads(response.content)
@@ -871,7 +880,7 @@ class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(len(response.data), expected_panels)
         self.assert_round_action_logged(ActionLogEntry.ActionType.PREFORMED_PANELS_CREATE)
 
-    @patch('api.views.get_channel_layer')
+    @patch('utils.channels.get_channel_layer')
     def test_debate_checkin_broadcasts_matchup(self, get_channel_layer):
         group_send = AsyncMock()
         get_channel_layer.return_value.group_send = group_send
@@ -880,7 +889,9 @@ class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
         response = self.client.post(url)
         self.assertEqual(response.status_code, 201)
 
-        response = self.client.put(url)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.put(url)
+            group_send.assert_not_awaited()
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data['checked'])

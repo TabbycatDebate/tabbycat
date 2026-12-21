@@ -1,7 +1,7 @@
 import os
 import logging
 
-from split_settings.tools import optional, include
+from split_settings.tools import include
 
 
 logger = logging.getLogger(__name__)
@@ -35,3 +35,5 @@ else:
         logger.info('SPLIT_SETTINGS: imported local.py')
 
 include(*base_settings)
+
+DATABASES["default"]["ATOMIC_REQUESTS"] = True  # noqa: F821 - populated by split_settings

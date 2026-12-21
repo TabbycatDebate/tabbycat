@@ -1,9 +1,8 @@
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.contrib.auth import get_user_model
 
 from actionlog.consumers import ActionLogEntryConsumer
 from tournaments.models import Round, Tournament
+from utils.channels import group_send_on_commit
 from utils.misc import get_ip_address
 
 from .models import ActionLogEntry
@@ -104,7 +103,7 @@ class LogActionMixin:
         if tournament := action_log_fields.get('tournament'):
             print('Broadcasting notification of ActionLogEntryConsumer')
             group_name = ActionLogEntryConsumer.group_prefix + "_" + tournament.slug
-            async_to_sync(get_channel_layer().group_send)(group_name, {
+            group_send_on_commit(group_name, {
                 "type": "send_json",
                 "data": log.serialize,
             })

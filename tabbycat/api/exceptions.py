@@ -3,7 +3,7 @@ import logging
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.views import exception_handler as drf_exception_handler
+from rest_framework.views import exception_handler as drf_exception_handler, set_rollback
 
 from utils.sentry import get_sentry_trace_id
 
@@ -19,6 +19,8 @@ def api_exception_handler(exc, context):
     if settings.DEBUG:
         return
 
+    # Match DRF’s rollback behavior when converting unexpected exceptions to JSON.
+    set_rollback()
     logger.exception("Unhandled exception in API request")
 
     data = {'detail': 'A server error occurred.'}
