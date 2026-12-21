@@ -91,6 +91,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
     view_permission = Permission.VIEW_EMAIL_STATUSES
 
     tables_orientation = 'rows'
+    MAX_NOTIFICATION_TABLES = 20
 
     NA_CELL = {'text': _("N/A"), 'class': 'text-muted'}
     UNKNOWN_RECIPIENT_CELL = {'text': _("Not known"), 'class': 'text-muted'}
@@ -129,7 +130,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
         # notifications.sentmessage_set.first().emailstatus_set.first().latest_statuses will be a list
         notifications = self.tournament.bulknotification_set.select_related(
             'round',
-        ).prefetch_related(Prefetch(
+        ).order_by('-timestamp').prefetch_related(Prefetch(
             'sentmessage_set',
             queryset=SentMessage.objects.select_related(
                 'recipient',
@@ -138,7 +139,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
                 queryset=EmailStatus.objects.order_by('-timestamp'),
                 to_attr='statuses',
             )),
-        ))
+        ))[:self.MAX_NOTIFICATION_TABLES]
 
         for notification in notifications:
 
