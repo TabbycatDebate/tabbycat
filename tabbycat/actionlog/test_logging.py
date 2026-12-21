@@ -7,12 +7,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import RequestFactory, TestCase
 
+from actionlog.mixins import LogActionMixin
+from actionlog.models import ActionLogEntry
 from draw.consumers import EditDebateOrPanelWorkerMixin
 from utils.tests import CompletedTournamentTestMixin
 from venues.models import Venue
-
-from .mixins import LogActionMixin
-from .models import ActionLogEntry
 
 ActionType = ActionLogEntry.ActionType
 

@@ -6,15 +6,14 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
 
+from actionlog.mixins import LogActionMixin
+from actionlog.models import ActionLogEntry
 from adjfeedback.models import AdjudicatorFeedback
 from draw.models import DebateTeam
 from participants.models import Adjudicator
 from utils.tests import CompletedTournamentTestMixin
 from utils.views import ModelFormSetView
 from venues.models import Venue, VenueCategory
-
-from .mixins import LogActionMixin
-from .models import ActionLogEntry
 
 ActionType = ActionLogEntry.ActionType
 
