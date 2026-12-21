@@ -243,7 +243,7 @@ test('live team check-ins update all three availability actions, including after
   }]
   let receive
   const availability = component('../../availability/templates/AvailabilityTableContainer.vue', {
-    tablesData, substantiveSpeakers: 3, tournamentSlug: 'example',
+    tablesData, substantiveSpeakers: 3, teamsPerDebate: 2, tournamentSlug: 'example',
   }, {
     CheckboxTablesContainer: {},
     useWebSocket: options => { receive = options.handleSocketReceive },
@@ -268,22 +268,44 @@ test('live team check-ins update all three availability actions, including after
   }
 
   checkInMembers(true, '100001', 'unrelated')
+  assert.equal(availability.checkedIn.value, 0)
   assert.equal(active.checked_in, false)
   checkInMembers(true, '100002', '100003')
   assert.equal(checkIn.icon, 'check')
   checkInMembers(false, '100003')
   assert.equal(checkIn.icon, 'shuffle')
+  assert.equal(availability.checkedIn.value, 1)
+  assert.equal(availability.selected.value, 1)
+  assert.equal(availability.deficit.value, 1)
   assert.match(checkIn.tooltip, /Third is missing/)
   assert.equal(active.checked, false)
   assert.equal(saves.length, 0)
   container.setFromCheckIns(true, false)
+  assert.equal(availability.selected.value, 2)
+  assert.equal(availability.rooms.value, 1)
+  assert.equal(availability.deficit.value, 0)
   assert.deepEqual(saves.at(-1), [true, true])
   container.setFromCheckIns(false, true)
   assert.deepEqual(saves.at(-1), [true, false])
   checkInMembers(false, '100002')
+  assert.equal(availability.checkedIn.value, 0)
   assert.equal(checkIn.icon, '')
   container.setFromCheckIns(true, true)
+  assert.equal(availability.selected.value, 0)
   assert.deepEqual(saves.at(-1), [false, false])
+})
+
+test('four-team rooms count complete debates and leftover teams after manual selection', () => {
+  const data = Array.from({ length: 7 }, () => [checkbox({ checked: true }), { members: [] }])
+  const view = component('../../availability/templates/AvailabilityTableContainer.vue', {
+    tablesData: [{ head: [{ key: 'active' }, { key: 'checked-in' }], data }],
+    substantiveSpeakers: 2, teamsPerDebate: 4,
+  }, { CheckboxTablesContainer: {}, useWebSocket() {} })
+  assert.equal(view.rooms.value, 1)
+  assert.equal(view.deficit.value, 3)
+  view.tablesData.value[0].data[0][0].checked = false
+  assert.equal(view.selected.value, 6)
+  assert.equal(view.deficit.value, 2)
 })
 
 test('individual check-ins follow creation and revocation in a first-round table', () => {

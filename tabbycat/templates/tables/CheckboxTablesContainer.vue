@@ -213,6 +213,7 @@ const massSelect = (state, type) => {
       </div>
     </div>
 
+    <slot name="summary" />
     <div class="row">
       <div class="col">
         <tables-container
