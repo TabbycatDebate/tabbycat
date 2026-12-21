@@ -1,5 +1,6 @@
 import json
 from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -45,6 +46,10 @@ class RootTests(APITestCase):
     def test_get_schema(self):
         response = self.client.get(reverse('api-schema'), HTTP_ACCEPT='application/vnd.oai.openapi+json')
         self.assertEqual(response.status_code, 200)
+        paths = response.json()['paths']
+        log_path = next(path for path in paths if path.endswith('/action-log'))
+        params = {param['name'] for param in paths[log_path]['get']['parameters']}
+        self.assertTrue({'type', 'agent', 'user', 'round', 'content_type', 'since', 'until', 'ordering', 'limit', 'offset'} <= params)
         schemas = response.json()['components']['schemas']
         self.assertIn('motions', schemas['Round']['properties'])
         change_data = schemas['ActionLogEntry']['properties']['change_data']
@@ -1205,6 +1210,66 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertIsNone(entries[1]['round'])
         self.assertIsNone(entries[1]['object'])
         self.assertEqual(entries[1]['ip_address'], '127.0.0.1')
+
+    def test_filters_and_tournament_scope(self):
+        round = self.tournament.round_set.get(seq=2)
+        first = self.log(round, ActionLogEntry.ActionType.DRAW_CREATE, round=round, agent=ActionLogEntry.Agent.API)
+        second = self.log(self.tournament, agent=ActionLogEntry.Agent.API)
+        other = get_user_model().objects.create_user('other-logger')
+        third = ActionLogEntry.objects.log(tournament=self.tournament, type=ActionLogEntry.ActionType.TOURNAMENT_EDIT, user=other)
+        self.log(tournament=Tournament.objects.create(slug='another', name='Another'), agent=ActionLogEntry.Agent.API)
+
+        for params, expected in [
+            ({'type': 'dr.crea'}, [first]),
+            ({'agent': 'a'}, [first, second]),
+            ({'user': self.user.pk}, [first, second]),
+            ({'round': round.seq}, [first]),
+            ({'content_type': 'tournaments.round'}, [first]),
+            ({'agent': 'a', 'type': third.type}, [second]),
+            ({'user': other.pk, 'agent': 'a'}, []),
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual([item['id'] for item in self.get_entries(params)], [entry.pk for entry in expected])
+
+    def test_half_open_time_range(self):
+        first, second, third = [self.log() for _ in range(3)]
+        for day, entry in enumerate((first, second, third), start=1):
+            ActionLogEntry.objects.filter(pk=entry.pk).update(timestamp=f'2026-01-0{day}T00:00:00Z')
+        entries = self.get_entries({'since': '2026-01-02T01:00:00+01:00', 'until': '2026-01-03T00:00:00Z'})
+        self.assertEqual([entry['id'] for entry in entries], [second.pk])
+
+    def test_ordering_and_filtered_pagination(self):
+        first, second = [self.log(agent=ActionLogEntry.Agent.API) for _ in range(2)]
+        ActionLogEntry.objects.filter(pk=second.pk).update(timestamp=first.timestamp)
+        self.log()
+        last = self.log(agent=ActionLogEntry.Agent.API)
+        self.assertEqual([row['id'] for row in self.get_entries({'agent': 'a'})], [first.pk, second.pk, last.pk])
+        url = self.reverse_url('api-actionlogentry-list')
+        response = self.client.get(url, {'ordering': '-timestamp', 'agent': 'a', 'limit': 2})
+        self.assertEqual([row['id'] for row in response.data], [last.pk, second.pk])
+        next_link = response.headers['Link'].split('>; rel="next"')[0].removeprefix('<')
+        self.assertEqual(parse_qs(urlsplit(next_link).query), {
+            'agent': ['a'], 'ordering': ['-timestamp'], 'limit': ['2'], 'offset': ['2'],
+        })
+        page = self.client.get(next_link)
+        self.assertEqual([row['id'] for row in page.data], [first.pk])
+        self.assertIn('rel="prev"', page.headers['Link'])
+        self.assertNotIn('rel="next"', page.headers['Link'])
+
+    def test_invalid_list_filters(self):
+        url = self.reverse_url('api-actionlogentry-list')
+        for params in [
+            {'type': 'unknown'}, {'agent': 'invalid'}, {'user': -1}, {'round': 999},
+            {'content_type': 'venue'}, {'ordering': 'user'}, {'since': 'yesterday'},
+            {'since': '2026-01-02T00:00:00Z', 'until': '2026-01-01T00:00:00Z'},
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual(self.client.get(url, params).status_code, 400)
+
+    def test_list_filters_do_not_affect_detail(self):
+        entry = self.log()
+        url = self.reverse_url('api-actionlogentry-detail', pk=entry.pk)
+        self.assertEqual(self.client.get(url, {'agent': 'a'}).status_code, 200)
 
     def test_get_entry_detail(self):
         entry = self.log(self.tournament)

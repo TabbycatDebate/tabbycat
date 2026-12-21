@@ -52,7 +52,7 @@ from .fields import ParticipantAvailabilityForeignKeyField
 from .mixins import AdministratorAPIMixin, APILogActionMixin, PublicAPIMixin, RoundAPIMixin, TournamentAPIMixin, TournamentPublicAPIMixin
 from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
 from .query_serializers import (
-    AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
+    ActionLogParamsSerializer, AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
     TeamStandingsParamsSerializer,
 )
@@ -657,7 +657,7 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
 
 @extend_schema(tags=['action-log'], parameters=[tournament_parameter])
 @extend_schema_view(
-    list=extend_schema(summary="List action log entries of the tournament"),
+    list=extend_schema(summary="List action log entries of the tournament", parameters=[ActionLogParamsSerializer]),
     retrieve=extend_schema(summary="Get action log entry", parameters=[id_parameter]),
 )
 class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyModelViewSet):
@@ -687,7 +687,25 @@ class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyM
                 Debate.objects.select_related('round'),
                 PreformedPanel.objects.select_related('round'),
             ]),
-        ).order_by('timestamp', 'id')
+        )
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        if self.action != 'list':
+            return queryset
+
+        params = ActionLogParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
+        params.is_valid(raise_exception=True)
+        data = params.validated_data
+        filters = {key: data[key] for key in ('type', 'agent', 'user', 'round') if key in data}
+        if 'content_type' in data:
+            filters['content_type__app_label'], filters['content_type__model'] = data['content_type'].split('.')
+        if 'since' in data:
+            filters['timestamp__gte'] = data['since']
+        if 'until' in data:
+            filters['timestamp__lt'] = data['until']
+        ordering = data['ordering']
+        return queryset.filter(**filters).order_by(ordering, '-id' if ordering == '-timestamp' else 'id')
 
 
 @extend_schema(tags=['checkins'], parameters=[tournament_parameter, id_parameter])
