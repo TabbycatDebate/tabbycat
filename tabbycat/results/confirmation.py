@@ -36,6 +36,13 @@ def merge_and_confirm_individual_ballots(ballot, tournament):
     if len(ballots) != len(expected):
         return None
 
+    # A concurrent submission may have merged this set while we waited for the debate lock.
+    if debate.ballotsubmission_set.filter(
+        submitter_type=BallotSubmission.Submitter.AUTOMATION,
+        version__gt=max(source.version for source in ballots),
+    ).exists():
+        return None
+
     populate_results(ballots, tournament)
     merged = BallotSubmission(
         debate=debate,
