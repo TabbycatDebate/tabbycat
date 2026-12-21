@@ -1,5 +1,3 @@
-import json
-
 from participants.models import Coach, Institution, Speaker, Team, TournamentInstitution
 from registration.views import BaseCreateTeamFormView
 from utils.misc import reverse_tournament
@@ -19,7 +17,7 @@ class InstitutionalLandingPageTests(BaseMinimalTournamentTestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
-        _, teams_table = json.loads(response.context['tables_data'])
+        _, teams_table = response.context['tables_payload']
         self.assertEqual(teams_table['sort_history'], [{'key': 'team', 'order': 'asc'}])
         self.assertIn('team', [column['key'] for column in teams_table['head']])
 
