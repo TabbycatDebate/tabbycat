@@ -11,7 +11,7 @@ from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.utils.functional import cached_property
-from django.utils.html import escape, strip_tags
+from django.utils.html import conditional_escape, escape, strip_tags
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.generic.base import TemplateView, View
@@ -183,10 +183,21 @@ class AvailabilityTypeBase(RoundMixin, AdministratorMixin, VueTableTemplateView)
     def get_context_data(self, **kwargs):
         kwargs['model'] = self.model._meta.label  # does not get translated
         kwargs['saveURL'] = reverse_round(self.update_view, self.round)
+        kwargs['substantive_speakers'] = self.tournament.pref('substantive_speakers') if self.model is Team else None
         return super().get_context_data(**kwargs)
 
     def get_queryset(self):
         return self.model.objects.filter(tournament=self.tournament)
+
+    @staticmethod
+    def checkin_member(instance):
+        return {
+            'identifier': instance.barcode,
+            'time': instance.time.strftime('%H:%M') if instance.checked_in else None,
+        }
+
+    def get_checkin_members(self, instance):
+        return [self.checkin_member(instance)]
 
     def get_table(self):
         table = TabbycatTableBuilder(view=self, sort_key=self.sort_key)
@@ -210,9 +221,9 @@ class AvailabilityTypeBase(RoundMixin, AdministratorMixin, VueTableTemplateView)
                 'icon': 'check' if inst.prev_available else '',
             } for inst in queryset])
 
-        checked_in_header = {'key': "tournament", 'title': _('Checked-In')}
+        checked_in_header = {'key': 'checked-in', 'title': _('Checked-In')}
         checked_in_data = [{
-            'sort': inst.checked_in, 'icon': inst.checked_icon, 'tooltip': inst.checked_tooltip,
+            'sort': inst.checked_in, 'icon': inst.checked_icon, 'members': self.get_checkin_members(inst),
         } for inst in queryset]
         table.add_column(checked_in_header, checked_in_data)
 
@@ -232,7 +243,7 @@ class AvailabilityTypeTeamView(AvailabilityTypeBase):
     update_view = 'availability-update-teams'
 
     def get_queryset(self):
-        return super().get_queryset().prefetch_related('speaker_set').prefetch_related('speaker_set__checkin_identifier')
+        return super().get_queryset().prefetch_related('speaker_set', 'speaker_set__checkin_identifier')
 
     @staticmethod
     def add_description_columns(table, teams):
@@ -241,6 +252,12 @@ class AvailabilityTypeTeamView(AvailabilityTypeBase):
     @staticmethod
     def annotate_checkins(queryset, t):
         return get_checkins(queryset, t, 'checkin_window_people')
+
+    def get_checkin_members(self, team):
+        return [
+            {**self.checkin_member(speaker), 'speaker': conditional_escape(speaker.get_public_name(self.tournament))}
+            for speaker in team.speaker_set.all()
+        ]
 
 
 class AvailabilityTypeAdjudicatorView(AvailabilityTypeBase):
