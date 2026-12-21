@@ -5,7 +5,6 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import ProgrammingError
 from django.db.models import Count, Max, Q, Window
 from django.db.models.functions import Coalesce, Rank
 from django.http import HttpResponseRedirect
@@ -43,7 +42,7 @@ from .consumers import BallotStatusConsumer
 from .forms import (broadcast_results, PerAdjudicatorBallotSetForm, PerAdjudicatorEliminationBallotSetForm,
                     SingleBallotSetForm, SingleEliminationBallotSetForm)
 from .models import BallotSubmission, ScoreCriterion, TeamScore
-from .prefetch import populate_confirmed_ballots, populate_results, populate_wins_for_debateteams
+from .prefetch import populate_confirmed_ballots, populate_results, populate_wins
 from .result import DebateResult, get_class_name
 from .tables import ResultsTableBuilder
 from .utils import get_status_meta, populate_identical_ballotsub_lists
@@ -165,18 +164,20 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
     default_view = 'team'
     cache_timeout = settings.PUBLIC_SLOW_CACHE_TIMEOUT
 
+    def get_view_type(self):
+        view_type = self.request.GET.get('view')
+        return view_type if view_type in ('team', 'debate') else self.default_view
+
     def get_table(self):
-        view_type = self.request.session.get('results_view', self.default_view)
-        if view_type == 'debate':
+        if self.get_view_type() == 'debate':
             return self.get_table_by_debate()
         else:
             return self.get_table_by_team()
 
     def get_table_by_debate(self):
-        debates = self.round.debate_set_with_prefetches(results=True,
-                wins=True, institutions=True, adjudicators=True)
+        debates = self.round.debate_set_with_prefetches(wins=True, institutions=True, adjudicators=True)
         populate_confirmed_ballots(debates, motions=True,
-                results=self.round.ballots_per_debate == 'per-adj')
+                results=self.round.ballots_per_debate == 'per-adj', tournament=self.tournament)
 
         table = TabbycatTableBuilder(view=self, sort_key="venue")
         table.add_debate_venue_columns(debates)
@@ -204,14 +205,20 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
             'ballot_submission',
             'debate_team__team__institution',
             'debate_team__debate__round')
+        # Each team score has a separate copy of its debate from select_related().
+        # Share the debate and its prefetched data across rows for the same debate.
+        debates_by_id = {}
+        for ts in teamscores:
+            debate_team = ts.debate_team
+            debate_team.debate = debates_by_id.setdefault(debate_team.debate_id, debate_team.debate)
         debates = [ts.debate_team.debate for ts in teamscores]
+        unique_debates = list(debates_by_id.values())
 
         if self.tournament.pref('teams_in_debate') == 2:
             populate_opponents([ts.debate_team for ts in teamscores])
-        populate_confirmed_ballots(debates, motions=True,
-            results=self.round.ballots_per_debate == 'per-adj')
-        populate_wins_for_debateteams(
-            [dt for ts in teamscores for dt in ts.debate_team.debate.debateteam_set.all()])
+        populate_confirmed_ballots(unique_debates, motions=True,
+            results=self.round.ballots_per_debate == 'per-adj', tournament=self.tournament)
+        populate_wins(unique_debates)
 
         table = TabbycatTableBuilder(view=self, sort_key="team")
         table.add_team_columns([ts.debate_team.team for ts in teamscores])
@@ -234,23 +241,10 @@ class PublicResultsForRoundView(RoundMixin, PublicTournamentPageMixin, VueTableT
             logger.warning("Refused results for %s: round not completed", self.round.name)
             return render(request, 'public_results_not_available.html', status=403)
 
-        # If there's a query string, store the session setting
-        if request.GET.get('view') in ['team', 'debate']:
-            request.session['results_view'] = request.GET['view']
-
-            # Test saving it explicitly, if it doesn't work then prevent middlware
-            # from saving it. This can happen if write permissions to the database
-            # are revoked because the database has reached its row limit.
-            try:
-                request.session.save()
-            except ProgrammingError as e:
-                logger.warning("Could not save session: " + str(e))
-                request.session.modified = False
-
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-        kwargs['view_type'] = self.request.session.get('results_view', self.default_view)
+        kwargs['view_type'] = self.get_view_type()
         return super().get_context_data(**kwargs)
 
 

@@ -89,7 +89,7 @@ def get_result_class(ballotsub, round=None, tournament=None, overwrite_forfeit=F
         tournament = round.tournament
 
     teams_in_debate = tournament.pref('teams_in_debate')
-    ballots_per_debate = round.ballots_per_debate
+    ballots_per_debate = tournament.ballots_per_debate(round.stage)
     scores_in_debate = tournament.pref('speakers_in_ballots')
 
     forfeit = ballotsub.forfeit and not overwrite_forfeit
@@ -130,12 +130,16 @@ def DebateResult(ballotsub, *args, **kwargs):  # noqa: N802 (factory function)
     of the returned instance. The caller can do so by checking the `.is_voting`
     attribute of the returned instance.
     """
-    r = kwargs.pop('round', ballotsub.debate.round)
-    tournament = kwargs.pop('tournament', r.tournament)
+    r = kwargs.pop('round', None)
+    if r is None:
+        r = ballotsub.debate.round
+    tournament = kwargs.pop('tournament', None)
+    if tournament is None:
+        tournament = r.tournament
     result_class = get_result_class(ballotsub, r, tournament)
     if result_class.uses_speakers and 'criteria' not in kwargs:
         kwargs['criteria'] = tournament.scorecriterion_set.all()
-    return result_class(ballotsub, *args, **kwargs)
+    return result_class(ballotsub, *args, tournament=tournament, **kwargs)
 
 
 class BaseDebateResult:
@@ -195,7 +199,7 @@ class BaseDebateResult:
 
         self.ballotsub = ballotsub
         self.debate = ballotsub.debate
-        self.tournament = self.debate.round.tournament
+        self.tournament = kwargs.get('tournament') or self.debate.round.tournament
 
         if 'sides' in kwargs:
             self.sides = kwargs['sides']

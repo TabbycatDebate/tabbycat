@@ -229,6 +229,20 @@ class TestTrivialStandings(TestCase):
     def test_pullup_debates(self):
         self._base_metric_test({'pullup_debates': [2, 2]})
 
+    def test_pullup_debates_with_only_debate_flags(self):
+        DebateTeam.objects.filter(team=self.team1).update(flags=[])
+        self._base_metric_test({'npullups': [0, 0], 'pullup_debates': [2, 2]})
+
+    def test_pullup_debates_with_only_team_flags(self):
+        Debate.objects.filter(round__tournament=self.tournament).update(flags=[])
+        self._base_metric_test({'npullups': [2, 0], 'pullup_debates': [2, 2]})
+
+    def test_pullup_debates_with_multiple_pullups(self):
+        Debate.objects.filter(round__tournament=self.tournament).update(flags=[])
+        DebateTeam.objects.filter(team=self.team2, debate__round__seq=1).update(flags=['pullup'])
+        DebateTeam.objects.filter(debate__round__seq=2, team=self.team1).update(flags=[])
+        self._base_metric_test({'npullups': [1, 1], 'pullup_debates': [1, 1]})
+
     def test_pullup_debates_with_points(self):
         self._base_metric_test({'points': [2, 0], 'npullups': [2, 0], 'pullup_debates': [2, 2]})
 

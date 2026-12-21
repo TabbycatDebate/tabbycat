@@ -6,12 +6,13 @@ from itertools import groupby
 from statistics import mean
 
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.db.models import Avg, Count, F, FilteredRelation, FloatField, PositiveIntegerField, Prefetch, Q, StdDev, Subquery, Sum, Value
+from django.db.models import (Avg, Count, Exists, F, FilteredRelation, FloatField, OuterRef, PositiveIntegerField,
+    Prefetch, Q, StdDev, Subquery, Sum, Value)
 from django.db.models.functions import Cast, NullIf, Round as RoundScore
 from django.db.models.lookups import Exact, In
 from django.utils.translation import gettext_lazy as _
 
-from draw.models import Debate
+from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
 from results.models import BallotSubmission, TeamScore
 from tournaments.models import Round
@@ -367,17 +368,21 @@ class TeamPullupsMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
 
 
 class PullupDebatesMetricAnnotator(TeamPullupsMetricAnnotator):
-    """Metric annotator for number of times the team has been in a pull-up room.
-
-    How many teams the team has faced a pulled up team (i.e., has a pullup
-    flag in an associated Debate object)."""
+    """Count each debate with a pull-up once for every team in the room."""
 
     key = "pullup_debates"
     name = _("number of times in pullup debates")
     abbr = _("SPu")
 
-    def get_where_field(self):
-        return 'debateteam__debate__flags__contains'
+    where_value = None
+
+    def get_annotation_filter(self, round=None):
+        # Generators flag the pulled-up team. Avoid joining other teams into
+        # the standings query, which would multiply counts for multi-team rooms.
+        pullups = DebateTeam.objects.filter(debate_id=OuterRef('debateteam__debate_id'), flags__contains=['pullup'])
+        return super().get_annotation_filter(round) & (
+            Q(debateteam__debate__flags__contains=['pullup']) | Exists(pullups)
+        )
 
 
 class NumberOfAdjudicatorsMetricAnnotator(TeamScoreQuerySetMetricAnnotator):
