@@ -1,13 +1,13 @@
 {% load debate_tags participant_link i18n %}
 
 {# Round start time #}
-{% if current_round.starts_at %}
+{% if debate.round.starts_at %}
   <div class="list-group-item">
-    {% blocktrans trimmed with start_time=current_round.starts_at|time:'H:i' %}
+    {% blocktrans trimmed with start_time=debate.round.starts_at|time:'H:i' %}
       The round begins at {{ start_time }}
     {% endblocktrans %}
   </div>
-{% endif %} {# current_round.starts_at #}
+{% endif %} {# debate.round.starts_at #}
 
 {# Teams (only in BP -- in two-team, it's displayed above) #}
 {% if pref.teams_in_debate == 4 %}
@@ -53,7 +53,7 @@
 {# Motions #}
 {% haspermission "view.roundmotion" as motions_perm %}
 {% if admin_page and motions_perm or pref.public_motions %}
-  <div class="list-group-item {% if not pref.public_motions or not current_round.motions_released %}list-group-item-dark{% endif %}">
+  <div class="list-group-item {% if not pref.public_motions or not debate.round.motions_released %}list-group-item-dark{% endif %}">
     {% if debate.round.motions_released or admin_page %}
       {% if not debate.round.motions_released %}
         <em>{% trans "Motions are not released to public." %}</em><br />
