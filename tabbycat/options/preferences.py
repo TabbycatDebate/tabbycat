@@ -1380,7 +1380,7 @@ class ShowSplittingAdjudicators(BooleanPreference):
 
 @tournament_preferences_registry.register
 class TeamCodeNames(ChoicePreference):
-    help_text = _("Whether and how to use code names for teams")
+    help_text = _("Whether and how to use code names for teams. If enabled, code names can also be entered in the simple team importer")
     verbose_name = _("Team code names")
     section = ui_options
     name = 'team_code_names'
@@ -1429,7 +1429,7 @@ class ShowTeamInstitutions(BooleanPreference):
 
 @tournament_preferences_registry.register
 class ShowAdjudicatorInstitutions(BooleanPreference):
-    help_text = _("Hide the institutions of adjudicators on public pages and on printed ballots")
+    help_text = _("Show the institutions of adjudicators on public pages and on printed ballots")
     verbose_name = _("Show adjudicator institutions")
     section = ui_options
     name = 'show_adjudicator_institutions'

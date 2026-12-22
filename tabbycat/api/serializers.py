@@ -1,5 +1,6 @@
 from collections import OrderedDict
 from collections.abc import Mapping
+from copy import deepcopy
 from datetime import date, datetime, time
 from functools import partial, partialmethod
 from typing import Optional
@@ -18,27 +19,30 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.fields import get_error_detail, SkipField
 from rest_framework.settings import api_settings
 
+from actionlog.models import ActionLogEntry
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from breakqual.models import BreakCategory, BreakingTeam
+from draw.generator import DrawUserError
 from draw.manager import DrawManager
 from draw.models import Debate, DebateTeam, TeamSideAllocation
 from motions.models import DebateTeamMotionPreference, Motion, RoundMotion
 from notifications.models import ParticipantWebPushDevice
 from options.preferences import (BPAssignmentMethod, BPPositionCost, BPPullupDistribution, DrawAvoidConflicts,
-    DrawOddBracket, DrawPairingMethod, DrawPullupRestriction, DrawSideAllocations)
+    DrawBracketPenalty, DrawOddBracket, DrawPairingMethod, DrawPullupRestriction, DrawSideAllocations)
 from participants.emoji import pick_unused_emoji
 from participants.models import Adjudicator, Coach, Institution, Person, Region, Speaker, SpeakerCategory, Team
 from participants.utils import populate_code_names
 from privateurls.utils import populate_url_keys
 from registration.models import Answer, Question
+from results.confirmation import lock_debate_for_confirmation, merge_and_confirm_individual_ballots
 from results.models import BallotSubmission, ScoreCriterion, SpeakerScore, Submission, TeamScore
 from results.result import DebateResult, ResultError
 from standings.speakers import SpeakerStandingsGenerator
 from standings.teams import TeamStandingsGenerator
 from tournaments.models import Round, ScheduleEvent, Tournament
 from users.models import Group, Membership, UserPermission
-from users.permissions import has_permission, Permission
+from users.permissions import get_permissions, has_permission, Permission
 from utils.misc import get_ip_address
 from venues.models import Venue, VenueCategory, VenueConstraint
 
@@ -179,8 +183,14 @@ class TeamSideAllocationSerializer(serializers.ModelSerializer):
         return value
 
 
+class VenueConstraintCategoryField(fields.TournamentHyperlinkedRelatedField):
+    def lookup_kwargs(self):
+        # Global institution requests have no tournament context.
+        return super().lookup_kwargs() if 'tournament' in self.context else {}
+
+
 class VenueConstraintSerializer(serializers.ModelSerializer):
-    category = fields.TournamentHyperlinkedRelatedField(view_name='api-venuecategory-detail', queryset=VenueCategory.objects)
+    category = VenueConstraintCategoryField(view_name='api-venuecategory-detail', queryset=VenueCategory.objects.all())
 
     class Meta:
         model = VenueConstraint
@@ -240,6 +250,9 @@ class TournamentSerializer(serializers.ModelSerializer):
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         schedule_events = serializers.HyperlinkedIdentityField(
             view_name='api-scheduleevent-list',
+            lookup_field='slug', lookup_url_kwarg='tournament_slug')
+        action_log = serializers.HyperlinkedIdentityField(
+            view_name='api-actionlogentry-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
 
     _links = TournamentLinksSerializer(source='*', read_only=True)
@@ -681,7 +694,69 @@ class SpeakerSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
-class AdjudicatorSerializer(serializers.ModelSerializer):
+class ConflictSerializerMixin:
+    conflict_fields = ()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name in self.conflict_fields:
+            # Copy the existing field to preserve URL validation and queryset restrictions.
+            # Keep it independent so removal-only settings don't affect the original field.
+            field = deepcopy(fields[name])
+            field.required = False
+            field.default = serializers.empty
+            field.write_only = True
+            field.help_text = f"Remove these {name.removesuffix('_conflicts')} conflicts. Missing conflicts are ignored."
+            fields['remove_' + name] = field
+        return fields
+
+    def validate(self, data):
+        for name in self.conflict_fields:
+            removal = 'remove_' + name
+            if removal in data and not self.partial:
+                raise serializers.ValidationError({removal: 'Conflict removal lists are only supported with PATCH.'})
+            if set(data.get(name, [])) & set(data.get(removal, [])):
+                raise serializers.ValidationError({removal: 'Cannot add and remove the same conflict.'})
+        return super().validate(data)
+
+    def update(self, instance, validated_data):
+        if self.partial:
+            for name in self.conflict_fields:
+                relation = getattr(instance, name)
+                relation.add(*validated_data.pop(name, []))
+                relation.remove(*validated_data.pop('remove_' + name, []))
+        return super().update(instance, validated_data)
+
+
+class VenueConstraintSerializerMixin:
+    def get_fields(self):
+        fields = super().get_fields()
+        constraints = fields.get('venue_constraints')
+        if constraints is None or not constraints.read_only:
+            # Reuse category URL validation; removing a constraint doesn't require its priority.
+            fields['remove_venue_constraints'] = serializers.ManyRelatedField(
+                child_relation=VenueConstraintSerializer().get_fields()['category'],
+                required=False, write_only=True,
+                help_text='Remove constraints for these venue categories, regardless of priority. Missing constraints are ignored.',
+            )
+        return fields
+
+    def validate(self, data):
+        removal = 'remove_venue_constraints'
+        if removal in data and not self.partial:
+            raise serializers.ValidationError({removal: 'Constraint removal lists are only supported with PATCH.'})
+        if {constraint['category'] for constraint in data.get('venue_constraints', [])} & set(data.get(removal, [])):
+            raise serializers.ValidationError({removal: 'Cannot add and remove constraints for the same category.'})
+        return super().validate(data)
+
+    def update(self, instance, validated_data):
+        if self.partial:
+            instance.venue_constraints.filter(category__in=validated_data.pop('remove_venue_constraints', [])).delete()
+        return super().update(instance, validated_data)
+
+
+class AdjudicatorSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, serializers.ModelSerializer):
+    conflict_fields = ('institution_conflicts', 'adjudicator_conflicts', 'team_conflicts')
 
     class AdjudicatorLinksSerializer(serializers.Serializer):
         checkin = fields.TournamentHyperlinkedIdentityField(view_name='api-adjudicator-checkin')
@@ -727,12 +802,16 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
 
             if not with_permission(permission=Permission.VIEW_ADJ_INST_CONFLICTS):
                 fields.pop('institution_conflicts')
+                fields.pop('remove_institution_conflicts')
             if not with_permission(permission=Permission.VIEW_ADJ_TEAM_CONFLICTS):
                 fields.pop('team_conflicts')
+                fields.pop('remove_team_conflicts')
             if not with_permission(permission=Permission.VIEW_ADJ_ADJ_CONFLICTS):
                 fields.pop('adjudicator_conflicts')
+                fields.pop('remove_adjudicator_conflicts')
             if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
                 fields.pop('venue_constraints')
+                fields.pop('remove_venue_constraints')
 
             if not with_permission(permission=Permission.VIEW_PARTICIPANT_INST) and not t.pref('show_adjudicator_institutions'):
                 fields.pop('institution')
@@ -805,6 +884,7 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
 
         return adj
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         save_related(AnswerSerializer, validated_data.pop('answers', []), self.context, {'content_object': instance})
@@ -816,15 +896,12 @@ class AdjudicatorSerializer(serializers.ModelSerializer):
             AdjudicatorBaseScoreHistory.objects.create(
                 adjudicator=instance, round=self.context['tournament'].current_round, score=validated_data['base_score'])
 
-        if self.partial:
-            # Avoid removing conflicts if merely PATCHing
-            for field in ['institution_conflicts', 'adjudicator_conflicts', 'team_conflicts']:
-                validated_data[field] = list(getattr(instance, field).all()) + validated_data.get(field, [])
-
         return super().update(instance, validated_data)
 
 
-class TeamSerializer(serializers.ModelSerializer):
+class TeamSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, serializers.ModelSerializer):
+    conflict_fields = ('institution_conflicts',)
+
     class TeamSpeakerSerializer(SpeakerSerializer):
         team = None
 
@@ -871,8 +948,10 @@ class TeamSerializer(serializers.ModelSerializer):
 
             if not with_permission(permission=Permission.VIEW_TEAM_INST_CONFLICTS):
                 fields.pop('institution_conflicts')
+                fields.pop('remove_institution_conflicts')
             if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
                 fields.pop('venue_constraints')
+                fields.pop('remove_venue_constraints')
 
             if not with_permission(permission=Permission.VIEW_CUSTOM_ANSWERS):
                 fields.pop('answers')
@@ -907,13 +986,17 @@ class TeamSerializer(serializers.ModelSerializer):
             if len(set(required_questions) - set(a['question'] for a in answers)) > 0:
                 raise serializers.ValidationError("Answer to required question is missing")
 
-        uniqueness_qs = Team.objects.filter(
-            tournament=self.context['tournament'],
-            reference=data.get('reference'),
-            institution=data.get('institution'),
-        ).exclude(id=getattr(self.instance, 'id', None))
-        if uniqueness_qs.exists() and not self.partial:
-            raise serializers.ValidationError("Team with same reference and institution exists in the tournament")
+        team = self.instance if self.instance is not None else Team()
+        institution = data.get('institution', team.institution)
+        # Full writes also check explicit references for unaffiliated teams.
+        if institution is not None or (not self.partial and 'reference' in data):
+            duplicates = Team.objects.all_with_unconfirmed.filter(
+                tournament=self.context['tournament'],
+                reference=data.get('reference', team.reference),
+                institution=institution,
+            ).exclude(pk=team.pk)
+            if duplicates.exists():
+                raise serializers.ValidationError("Team with same reference and institution exists in the tournament")
 
         return super().validate(data)
 
@@ -958,49 +1041,25 @@ class TeamSerializer(serializers.ModelSerializer):
 
         return team
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         save_related(SpeakerSerializer, validated_data.pop('speakers', []), self.context, {'team': instance})
         save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         save_related(AnswerSerializer, validated_data.pop('answers', []), self.context, {'content_object': instance})
 
-        if self.partial:
-            # Avoid removing conflicts if merely PATCHing
-            validated_data['institution_conflicts'] = list(instance.institution_conflicts.all()) + validated_data.get('institution_conflicts', [])
-
         return super().update(instance, validated_data)
 
 
-class InstitutionSerializer(serializers.ModelSerializer):
+class InstitutionSerializer(VenueConstraintSerializerMixin, serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(view_name='api-global-institution-detail')
     region = fields.CreatableSlugRelatedField(slug_field='name', queryset=Region.objects, required=False, allow_null=True)
-    venue_constraints = VenueConstraintSerializer(many=True, required=False)
 
     class Meta:
         model = Institution
         fields = '__all__'
 
-    def get_fields(self):
-        fields = super().get_fields()
-
-        # The global institutions endpoint has no tournament, and is closed to the public
-        if not is_staff(self.context) and 'tournament' in self.context:
-            with_permission = partial(has_permission, user=self.context['request'].user, tournament=self.context['tournament'])
-            if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
-                fields.pop('venue_constraints')
-
-        return fields
-
-    def create(self, validated_data):
-        venue_constraints = validated_data.pop('venue_constraints', [])
-
-        institution = super().create(validated_data)
-
-        save_related(VenueConstraintSerializer, venue_constraints, self.context, {'subject': institution})
-
-        return institution
-
+    @transaction.atomic
     def update(self, instance, validated_data):
-        save_related(VenueConstraintSerializer, validated_data.pop('venue_constraints', []), self.context, {'subject': instance})
         return super().update(instance, validated_data)
 
 
@@ -1054,6 +1113,7 @@ class PerTournamentInstitutionSerializer(InstitutionSerializer):
     teams_allocated = serializers.IntegerField(required=False, allow_null=True, source='tournament.teams_allocated')
     adjudicators_requested = serializers.IntegerField(required=False, allow_null=True, source='tournament.adjudicators_requested')
     adjudicators_allocated = serializers.IntegerField(required=False, allow_null=True, source='tournament.adjudicators_allocated')
+    venue_constraints = VenueConstraintSerializer(many=True, read_only=True)
 
     def get_fields(self):
         fields = super().get_fields()
@@ -1063,6 +1123,8 @@ class PerTournamentInstitutionSerializer(InstitutionSerializer):
             if not with_permission(permission=Permission.VIEW_PARTICIPANT_INST):
                 fields.pop('teams')
                 fields.pop('adjudicators')
+            if not with_permission(permission=Permission.VIEW_ROOMCONSTRAINTS):
+                fields.pop('venue_constraints')
 
         return fields
 
@@ -1131,6 +1193,26 @@ class ScheduleEventSerializer(serializers.ModelSerializer):
     class Meta:
         model = ScheduleEvent
         exclude = ('tournament',)
+
+
+class ActionLogEntrySerializer(serializers.ModelSerializer):
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api-actionlogentry-detail')
+    round = fields.TournamentHyperlinkedRelatedField(
+        view_name='api-round-detail', lookup_field='seq', lookup_url_kwarg='round_seq', read_only=True, allow_null=True)
+    object = fields.ActionLogContentObjectField(source='content_object')
+
+    class Meta:
+        model = ActionLogEntry
+        fields = ('id', 'url', 'type', 'timestamp', 'user', 'ip_address', 'agent', 'round', 'object')
+
+    def get_fields(self):
+        fields = super().get_fields()
+        # IP addresses are only shown to staff, as in the Edit Database area.
+        # The schema is generated without a view, so it keeps the field.
+        if 'view' in self.context and not self.context['request'].user.is_staff:
+            fields.pop('ip_address')
+
+        return fields
 
 
 def get_metrics_field_type(generator):
@@ -1359,6 +1441,7 @@ class DrawGenerationSerializer(serializers.Serializer):
         exponent = serializers.FloatField(required=False)
         max_times_on_one_side = serializers.IntegerField(min_value=0, required=False)
         pullup_penalty = serializers.IntegerField(min_value=0, required=False)
+        bracket_penalty = serializers.IntegerField(min_value=0, required=False, help_text=DrawBracketPenalty.help_text)
 
     draw_type = serializers.ChoiceField(choices=Round.DrawType.choices, required=False, help_text=Round._meta.get_field('draw_type').help_text)
     options = OptionsSerializer(required=False, help_text="Options for draw generation; defaults to tournament preferences")
@@ -1366,12 +1449,26 @@ class DrawGenerationSerializer(serializers.Serializer):
     def save(self, **kwargs):
         try:
             with transaction.atomic():
-                round = Round.objects.select_for_update(nowait=True).get(pk=self.context['round'].pk)
-            if round.draw_status != Round.Status.NONE:
-                raise serializers.ValidationError("There is already a draw", code=409)
-            return DrawManager(round, draw_type=self.validated_data.get('draw_type')).create(self.validated_data.get('options', {}))
-        except DatabaseError:
-            raise serializers.ValidationError("Draw is already getting generated", code=409)
+                try:
+                    round = Round.objects.select_for_update(nowait=True).get(pk=self.context['round'].pk)
+                except DatabaseError as e:
+                    raise serializers.ValidationError("Draw is already getting generated", code=409) from e
+                if round.draw_status != Round.Status.NONE:
+                    raise serializers.ValidationError("There is already a draw", code=409)
+
+                draw_type = self.validated_data.get('draw_type', round.draw_type)
+                if draw_type != round.draw_type:
+                    round.draw_type = draw_type
+                    try:
+                        round.clean()
+                    except DjangoValidationError as e:
+                        raise serializers.ValidationError(get_error_detail(e)) from e
+                    # Round-robin generation queries rounds by their saved draw type.
+                    round.save(update_fields=['draw_type'])
+
+                return DrawManager(round).create(self.validated_data.get('options', {}))
+        except DrawUserError as e:
+            raise serializers.ValidationError(str(e)) from e
 
 
 class FeedbackQuestionSerializer(serializers.ModelSerializer):
@@ -1487,6 +1584,7 @@ class FeedbackSerializer(serializers.ModelSerializer):
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         answers = validated_data.pop('answers', [])
 
@@ -1643,10 +1741,11 @@ class BallotSerializer(serializers.ModelSerializer):
                 return value
 
             def save(self, **kwargs):
+                adjudicator = self.validated_data.get('adjudicator') if kwargs['result'].is_voting else None
                 for i, team in enumerate(self.validated_data.get('teams', [])):
                     save_related(self.TeamResultSerializer, team, self.context, {
                         'result': kwargs['result'],
-                        'adjudicator': self.validated_data.get('adjudicator'),
+                        'adjudicator': adjudicator,
                         'seq': i,
                     })
                 return kwargs['result']
@@ -1716,8 +1815,11 @@ class BallotSerializer(serializers.ModelSerializer):
 
         return fields
 
-    def clean_confirmed(self, value):
-        if value and self.context.get('participant_requester'):
+    def validate_confirmed(self, value):
+        user = self.context['request'].user
+        permission = Permission.ADD_BALLOTSUBMISSIONS if self.instance is None else Permission.EDIT_BALLOTSUBMISSIONS
+        if value and (self.context.get('participant_requester') or not user or
+                      not has_permission(user, permission, self.context['tournament'])):
             raise PermissionDenied("Public cannot confirm ballot")
         return value
 
@@ -1726,42 +1828,61 @@ class BallotSerializer(serializers.ModelSerializer):
         request = self.context['request']
         if participant is not None and not self.context['debate'].debateadjudicator_set.filter(adjudicator_id=participant.id).exists():
             raise PermissionDenied('Authenticated adjudicator is not in debate')
+        user = request.user if request.user and request.user.is_authenticated else None
+        tabroom = participant is None and user is not None and has_permission(
+            user, Permission.ADD_BALLOTSUBMISSIONS, self.context['tournament'],
+        )
         return {
             'participant_submitter': participant,
-            'submitter': request.user,
-            'submitter_type': Submission.Submitter.PUBLIC if participant else Submission.Submitter.TABROOM,
+            'submitter': user,
+            'submitter_type': Submission.Submitter.TABROOM if tabroom else Submission.Submitter.PUBLIC,
             'ip_address': get_ip_address(request),
         }
 
+    @transaction.atomic
     def create(self, validated_data):
         result_data = validated_data.pop('result').pop('get_result_info')
         veto_data = validated_data.pop('debateteammotionpreference_set', None)
+        tournament = self.context['tournament']
+        debate = self.context['debate']
+        individual_ballots = tournament.pref('individual_ballots')
+        auto_confirm = tournament.pref('disable_ballot_confirms')
 
         validated_data.update(self.get_submitter_fields())
-        if validated_data.get('confirmed', False):
-            validated_data['confirmer'] = self.context['request'].user
-            validated_data['confirm_timestamp'] = timezone.now()
+        participant = validated_data['participant_submitter']
+        sheets = result_data['sheets']
 
         stage = 'elim' if self.context['round'].stage == Round.Stage.ELIMINATION else 'prelim'
-        if self.context['tournament'].pref('ballots_per_debate_' + stage) == 'per-adj':
-            debateadj_count = self.context['debate'].debateadjudicator_set.exclude(type=DebateAdjudicator.TYPE_TRAINEE).count()
-            if debateadj_count > 1:
-                if len(result_data['sheets']) == 1:
-                    validated_data['participant_submitter'] = result_data['sheets'][0].get('adjudicator', validated_data['participant_submitter'])
-                    p_sub = validated_data['participant_submitter']
-                    if self.context['participant_requester'] is not None and p_sub is not None and p_sub != self.context['participant_requester']:
-                        raise PermissionDenied('Cannot submit single-adjudicator ballot for someone else')
+        if tournament.pref('ballots_per_debate_' + stage) == 'per-adj':
+            debateadj_count = debate.debateadjudicator_set.exclude(type=DebateAdjudicator.TYPE_TRAINEE).count()
+            if debateadj_count > 1 or (individual_ballots and participant is not None):
+                if len(sheets) == 1:
                     validated_data['single_adj'] = True
                 elif validated_data.get('single_adj', False):
                     raise serializers.ValidationError({'single_adj': 'Single-adjudicator ballots can only have one scoresheet'})
-                elif len(result_data['sheets']) != debateadj_count:
+                elif len(sheets) != debateadj_count:
                     raise serializers.ValidationError({
                         'result': 'Voting ballots must either have one scoresheet or ballots from all voting adjudicators',
                     })
         else:
-            if len(result_data['sheets']) > 1:
+            if len(sheets) > 1:
                 raise serializers.ValidationError({'result': 'Consensus ballots can only have one scoresheet'})
-            validated_data['single_adj'] = self.context['tournament'].pref('individual_ballots')
+            if not auto_confirm or validated_data['submitter_type'] == Submission.Submitter.PUBLIC:
+                validated_data['single_adj'] = individual_ballots
+
+        if validated_data.get('single_adj', False):
+            submitter = sheets[0].get('adjudicator') or participant
+            if participant is not None and submitter != participant:
+                raise PermissionDenied('Cannot submit single-adjudicator ballot for someone else')
+            validated_data['participant_submitter'] = submitter
+
+        if auto_confirm:
+            lock_debate_for_confirmation(debate)
+            validated_data['confirmed'] = not validated_data.get('single_adj', False) and not validated_data.get('discarded', False)
+
+        if validated_data.get('confirmed', False):
+            validated_data['confirmer'] = validated_data['submitter']
+            validated_data['confirm_timestamp'] = timezone.now()
 
         ballot = super().create(validated_data)
 
@@ -1769,6 +1890,16 @@ class BallotSerializer(serializers.ModelSerializer):
 
         if veto_data:
             save_related(self.VetoSerializer, veto_data, self.context, {'ballot_submission': ballot, 'preference': 3})
+
+        if auto_confirm and not ballot.discarded:
+            if ballot.confirmed:
+                debate.result_status = Debate.STATUS_CONFIRMED
+                debate.save(update_fields=['result_status'])
+            elif individual_ballots and ballot.single_adj:
+                if debate.result_status == Debate.STATUS_NONE:
+                    debate.result_status = Debate.STATUS_DRAFT
+                    debate.save(update_fields=['result_status'])
+                merge_and_confirm_individual_ballots(ballot, tournament)
 
         return ballot
 
@@ -1885,9 +2016,30 @@ class TeamCurrentStandingsSerializer(TeamRoundScoresSerializer):
 class UserSerializer(serializers.ModelSerializer):
 
     class TournamentPermissionsSerializer(serializers.Serializer):
-        tournament = serializers.HyperlinkedIdentityField(view_name='api-tournament-detail', lookup_field='slug', lookup_url_kwarg='tournament_slug')
-        groups = fields.TournamentHyperlinkedRelatedField(many=True, view_name='api-group-detail', queryset=Group.objects, default=[])
+        class GroupLinkField(fields.TournamentHyperlinkedRelatedField):
+            def get_object(self, view_name, view_args, view_kwargs):
+                return self.queryset.select_related('tournament').get(
+                    pk=view_kwargs[self.lookup_url_kwarg], tournament__slug=view_kwargs['tournament_slug'],
+                )
+
+        tournament = serializers.HyperlinkedRelatedField(
+            view_name='api-tournament-detail', lookup_field='slug', lookup_url_kwarg='tournament_slug', queryset=Tournament.objects,
+        )
+        groups = GroupLinkField(many=True, view_name='api-group-detail', queryset=Group.objects, default=[])
         permissions = serializers.ListField(child=serializers.ChoiceField(choices=Permission.choices), required=False)
+
+        def to_representation(self, tournament):
+            return super().to_representation({
+                'tournament': tournament,
+                'groups': getattr(tournament, 'groups', []),
+                'permissions': tournament.permissions,
+            })
+
+        def validate(self, attrs):
+            tournament = attrs.get('tournament')
+            if tournament is not None and any(group.tournament_id != tournament.pk for group in attrs.get('groups', [])):
+                raise serializers.ValidationError({'groups': 'Group must be within the specified tournament'})
+            return attrs
 
     url = serializers.HyperlinkedIdentityField(view_name='api-user-detail')
     tournaments = TournamentPermissionsSerializer(many=True, required=False)
@@ -1900,24 +2052,25 @@ class UserSerializer(serializers.ModelSerializer):
             'password': {'write_only': True},
         }
 
+    def validate_tournaments(self, tournaments):
+        if self.instance is not None:
+            raise serializers.ValidationError('Tournament assignments can only be included when creating a user.')
+        return tournaments
+
+    @transaction.atomic
     def create(self, validated_data):
         tournaments = validated_data.pop('tournaments', [])
         user = self.Meta.model(**validated_data)
         user.set_password(validated_data['password'])
         user.save()
 
-        memberships = []
-        permissions = []
-        for tournament_permissions in tournaments:
-            for group in tournament_permissions['groups']:
-                if group.tournament != tournament_permissions['tournament']:
-                    raise serializers.ValidationError('Group must be within the specified tournament')
-                memberships.append(Membership(user=user, group=group))
-            permissions.extend([
-                UserPermission(user=user, permission=permission, tournament=tournament_permissions['tournament']) for permission in tournament_permissions['permissions']
-            ])
-        Membership.objects.bulk_create(memberships)
-        UserPermission.objects.bulk_create(permissions)
+        groups = {group for assignment in tournaments for group in assignment['groups']}
+        permissions = {(assignment['tournament'], permission) for assignment in tournaments for permission in assignment.get('permissions', [])}
+        Membership.objects.bulk_create([Membership(user=user, group=group) for group in groups])
+        UserPermission.objects.bulk_create([
+            UserPermission(user=user, permission=permission, tournament=tournament) for tournament, permission in permissions
+        ])
+        user.tournaments = get_permissions(user)
 
         return user
 

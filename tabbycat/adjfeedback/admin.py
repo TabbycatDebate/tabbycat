@@ -1,13 +1,12 @@
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.contenttypes.admin import GenericTabularInline
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _, ngettext
 from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
 
 from draw.models import DebateTeam
-from registration.models import Answer
+from registration.admin import AnswerInline
 from utils.admin import custom_titled_filter, ModelAdmin
 
 from .models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
@@ -65,15 +64,9 @@ class AdjudicatorFeedbackQuestionAdmin(DynamicArrayMixin, ModelAdmin):
 # ==============================================================================
 
 
-class AdjudicatorFeedbackAnswerInline(GenericTabularInline):
-    model = Answer
-    fields = ('question', 'answer')
-    extra = 1
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "question":
-            kwargs["queryset"] = AdjudicatorFeedbackQuestion.objects.all()
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+class AdjudicatorFeedbackAnswerInline(AnswerInline):
+    def get_question_queryset(self):
+        return AdjudicatorFeedbackQuestion.objects.all()
 
 
 class RoundListFilter(admin.SimpleListFilter):

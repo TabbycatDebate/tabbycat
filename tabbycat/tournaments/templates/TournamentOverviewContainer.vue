@@ -140,12 +140,12 @@ useWebSocket({
               :key="event.id"
               class="list-group-item text-info"
             >
-              <strong class="pr-1">
+              <strong class="pe-1">
                 {{ event.start }}<template v-if="event.end"> – {{ event.end }}</template>
               </strong>
               <span
                 v-if="event.round"
-                class="badge badge-secondary mr-1"
+                class="badge text-bg-secondary me-1"
                 :title="event.round.name"
               >{{ event.round.abbreviation }}</span>
               {{ event.title }}
@@ -163,7 +163,7 @@ useWebSocket({
               <span>
                 <svg-icon
                   name="clock"
-                  class="mr-1"
+                  class="me-1"
                 />
                 {{ permissions.editSchedule ? gettext('Edit Schedule') : gettext('View Schedule') }}
               </span>

@@ -1,15 +1,17 @@
 import logging
 
-from asgiref.sync import async_to_sync
 from channels.consumer import SyncConsumer
 from channels.generic.websocket import JsonWebsocketConsumer
-from channels.layers import get_channel_layer
+from django.db import transaction
+from django.db.models import prefetch_related_objects
 
 from actionlog.models import ActionLogEntry
+from adjallocation.allocation import save_adjudicator_allocations
 from adjallocation.serializers import SimpleDebateAllocationSerializer, SimpleDebateImportanceSerializer
 from participants.models import Adjudicator, Team
 from tournaments.mixins import RoundWebsocketMixin
 from users.permissions import Permission
+from utils.channels import group_send_on_commit, send_on_commit
 from utils.mixins import SuperuserRequiredWebsocketMixin
 from venues.models import Venue
 from venues.serializers import SimpleDebateVenueSerializer
@@ -27,7 +29,11 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
     that can be updated directly and the original object returned. This avoids
     having to serialise/re-serialise objects that creates many more queries"""
 
+    @transaction.atomic
     def receive_json(self, content):
+        self.apply_updates(content)
+
+    def apply_updates(self, content):
         """ Select the appropriate method given the indicated attribute in JSON
         i.e. from { "importance": { "73" : "1" }, "componentID": 2885 } """
         for key in content.keys():
@@ -41,7 +47,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
     def receive_action(self, action_function, action_settings, user):
         # TODO: Make this selection mechanism more robust
         worker = "venues" if action_function == "allocate_debate_venues" else "adjallocation"
-        async_to_sync(get_channel_layer().send)(worker, {
+        send_on_commit(worker, {
             "type": action_function, # Corresponds to the function
             "extra": {'user_id': user.id, 'round_id': self.round.id,
                       'tournament_id': self.tournament.id,
@@ -53,7 +59,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         """ Retrieve either the debates or panels from the JSON id keys """
         ids = [id for (id, d_or_p) in debates_or_panels.items()]
         debates_or_panels = list(self.model.objects.filter(
-            id__in=ids, round__tournament=self.tournament))
+            id__in=ids, round__tournament=self.tournament).select_related('round'))
         # TODO: error handling if return items fewer/more than expected
         return debates_or_panels
 
@@ -70,38 +76,25 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         del content_to_return['importance'] # Reserialise as debatesOrPanels
         self.return_attributes(content_to_return, serialized)
 
-    def delete_adjudicators(self, debate_or_panel, adj_ids):
-        return debate_or_panel.related_adjudicator_set.exclude(
-            adjudicator_id__in=adj_ids).delete()
-
-    def create_adjudicators(self, debate_or_panel, adj_id, adj_type):
-        return debate_or_panel.related_adjudicator_set.update_or_create(
-            adjudicator_id=adj_id, defaults={'type': adj_type})
-
     def receive_adjudicators(self, content):
         """ Update adjudicators on the django data then reserialize/return it """
-        changes = {int(c['id']): c for c in content['adjudicators']}
-        # TODO: prefetch the adjudicator allocation objects
+        changes = {
+            int(change['id']): {
+                int(adj_id): role for role, ids in change['adjudicators'].items() for adj_id in ids
+            }
+            for change in content['adjudicators']
+        }
         debates_or_panels = self.get_debates_or_panels(changes)
-        for d_or_p in debates_or_panels:
-            sent_allocation = changes[d_or_p.id]['adjudicators']
-            sent_allocation_ids = []
-            for (position, position_ids) in sent_allocation.items():
-                sent_allocation_ids.extend(adj_id for adj_id in position_ids)
-            if Adjudicator.objects.filter(id__in=sent_allocation_ids,
-                    tournament=self.tournament).count() != len(set(sent_allocation_ids)):
-                continue
+        adjudicator_ids = {adj_id for obj in debates_or_panels for adj_id in changes[obj.pk]}
+        valid_ids = set(Adjudicator.objects.filter(pk__in=adjudicator_ids, tournament=self.tournament)
+            .values_list('pk', flat=True))
+        save_adjudicator_allocations({
+            obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
+        })
 
-            # Delete adjudicators in the posted information
-            self.delete_adjudicators(d_or_p, sent_allocation_ids)
-            # Re-create positions of adjudicators in debate
-            for (position, position_ids) in sent_allocation.items():
-                for adjudicator_id in position_ids:
-                    self.create_adjudicators(d_or_p, adjudicator_id, position)
-
-        # Re-fetch the modified data
-        # TODO: is it necessary to re-fetch? Or should the objects be returned?
-        debates_or_panels = self.get_debates_or_panels(changes)
+        if debates_or_panels:
+            manager = debates_or_panels[0].related_adjudicator_set
+            prefetch_related_objects(debates_or_panels, manager.field.remote_field.get_accessor_name())
         serialized = self.adjudicators_serializer(debates_or_panels, many=True)
         content_to_return = content.copy()
         del content_to_return['adjudicators']
@@ -128,7 +121,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
 
         for seq in round_seqs:
             group_name = f"{self.group_prefix}_{self.tournament.slug}_{seq}"
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 group_name, {
                     'type': 'broadcast_debates_or_panels',
                     'content': original_content,
@@ -149,7 +142,7 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
     teams_serializer = EditDebateTeamsDebateSerializer
     access_permission = Permission.EDIT_DEBATEADJUDICATORS
 
-    def receive_json(self, content):
+    def apply_updates(self, content):
         for key in content.keys():
             if key == 'sides_confirmed':
                 self.receive_debate_change(content, key, 'sides_confirmed', 'sides_confirmed', self.sides_status_serializer)
@@ -158,13 +151,18 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
             elif key == 'teams':
                 self.receive_teams(content)
 
-        return super().receive_json(content)
+        super().apply_updates(content)
 
+    @transaction.atomic
     def modify_debate_teams(self, debate, sent_teams):
         sent_team_ids = [team_id for team_id in sent_teams if team_id is not None]
         if Team.objects.filter(id__in=sent_team_ids,
                 tournament=self.tournament).count() != len(set(sent_team_ids)):
             return
+
+        existing_teams = dict(debate.debateteam_set.values_list('side', 'team_id'))
+        new_teams = {side: team_id for side, team_id in enumerate(sent_teams) if team_id is not None}
+        matchup_changed = existing_teams != new_teams
 
         # Delete existing entries that won't be wanted (there shouldn't be any, but just in case)
         delete_count, deleted = debate.debateteam_set.exclude(side__in=self.tournament.sides).delete()
@@ -187,6 +185,13 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
                 logger.debug("%s debate team: %s in [%s] is now %s",
                              "Created" if created else "Updated",
                              side, debate.matchup, team_id)
+
+        if matchup_changed:
+            # Generated flags describe the original matchup and side assignments.
+            # In particular, a pullup must not be inherited by a replacement team.
+            debate.flags = []
+            debate.save(update_fields=['flags'])
+            debate.debateteam_set.update(flags=[])
 
         debate._populate_teams()
 
@@ -249,7 +254,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
         exceptions across each function; provide a manual handler instead. """
         logger.warning(error_text)
         content = {'message': {'text': error_text, 'type': 'danger'}}
-        async_to_sync(get_channel_layer().group_send)(
+        group_send_on_commit(
             group_name, {
                 'type': 'broadcast_debates_or_panels',
                 'content': content,
@@ -281,7 +286,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
 
         # Fallback to the original group only if no round_seq info is present
         if not round_seqs:
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 group_name, {
                     'type': 'broadcast_debates_or_panels',
                     'content': content,
@@ -291,7 +296,7 @@ class EditDebateOrPanelWorkerMixin(SyncConsumer):
 
         for seq in round_seqs:
             target_group = f"{base_prefix}_{seq}"
-            async_to_sync(get_channel_layer().group_send)(
+            group_send_on_commit(
                 target_group, {
                     'type': 'broadcast_debates_or_panels',
                     'content': content,

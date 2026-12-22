@@ -1,5 +1,7 @@
 from itertools import zip_longest
 
+from ..allocation import save_adjudicator_allocations
+
 from .anticipated import calculate_anticipated_draw
 from .base import registry
 # These imports add the allocator classes in those files to the registry.
@@ -17,13 +19,14 @@ def copy_panels_to_debates(debates, panels):
     debate are ignored. The iterable `debates` must not contain `None`
     (otherwise this function will stop copying there).
     """
+    allocations = {}
     for debate, panel in zip_longest(debates, panels, fillvalue=None):
         if debate is None:
             break
-        debate.debateadjudicator_set.all().delete()
-        if panel is not None:
-            for ppa in panel.preformedpaneladjudicator_set.all():
-                debate.debateadjudicator_set.create(adjudicator=ppa.adjudicator, type=ppa.type)
+        allocations[debate] = {} if panel is None else {
+            ppa.adjudicator_id: ppa.type for ppa in panel.preformedpaneladjudicator_set.all()
+        }
+    save_adjudicator_allocations(allocations, replace=True)
 
 
 def update_or_create_preformed_panels(round):

@@ -1,4 +1,3 @@
-import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -211,7 +210,7 @@ class SetTournamentScheduleViewTest(TestCase):
         response = self.client.get(reverse_tournament('tournament-public-schedule', self.tournament))
 
         self.assertEqual(response.status_code, 200)
-        tables = json.loads(response.context['tables_data'])
+        tables = response.context['tables_payload']
         self.assertEqual(len(tables), 2)
         self.assertEqual(tables[0]['title'], formats.date_format(
             timezone.localtime(first.start_time).date(), format='DATE_FORMAT', use_l10n=True,

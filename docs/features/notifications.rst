@@ -60,8 +60,9 @@ If you configure these config vars, Tabbycat will use them to send emails.
 - ``EMAIL_HOST``: Host server
 - ``EMAIL_HOST_USER``: Username for authentification to host
 - ``EMAIL_HOST_PASSWORD``: Password with username
-- ``EMAIL_PORT`` (default ``587``): Port for server
-- ``EMAIL_USE_TLS`` (default ``true``): Whether to use `Transport Layer Security <https://en.wikipedia.org/wiki/Transport_Layer_Security>`_ (``true`` or ``false``)
+- ``EMAIL_PORT`` (default ``587``, or ``465`` with implicit TLS): Port for server
+- ``EMAIL_USE_TLS``: Use STARTTLS (``true`` by default unless ``EMAIL_USE_SSL`` is enabled)
+- ``EMAIL_USE_SSL``: Use implicit TLS (``false`` by default)
 
 For local installations, configure Django's ``MAILERS`` setting in
 ``settings/local.py`` instead of the deprecated ``EMAIL_HOST`` and related

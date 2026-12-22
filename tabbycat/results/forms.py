@@ -3,9 +3,8 @@ from decimal import Decimal
 from itertools import product
 from typing import TYPE_CHECKING
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django import forms
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -17,6 +16,8 @@ from options.utils import use_team_code_names_data_entry
 from participants.models import Speaker, Team
 from participants.templatetags.team_name_for_data_entry import team_name_for_data_entry
 from tournaments.utils import get_side_name
+from utils.channels import group_send_on_commit
+from utils.fields import CachedModelChoiceField
 
 from .consumers import BallotResultConsumer, BallotStatusConsumer
 from .result import (ConsensusDebateResult, ConsensusDebateResultWithScores,
@@ -109,7 +110,7 @@ def broadcast_results(ballotsub: 'BallotSubmission', debate: Debate):
     # 5. Notify the Latest Results consumer (for results/overview)
     if ballotsub.confirmed and debate.result_status == Debate.STATUS_CONFIRMED:
         group_name = BallotResultConsumer.group_prefix + "_" + t.slug
-        async_to_sync(get_channel_layer().group_send)(group_name, {
+        group_send_on_commit(group_name, {
             "type": "send_json",
             "data": ballotsub.serialize_like_actionlog,
         })
@@ -117,7 +118,7 @@ def broadcast_results(ballotsub: 'BallotSubmission', debate: Debate):
     # 6. Notify the Results Page/Ballots Status Graph
     group_name = BallotStatusConsumer.group_prefix + "_" + t.slug
     meta = get_status_meta(debate)
-    async_to_sync(get_channel_layer().group_send)(group_name, {
+    group_send_on_commit(group_name, {
         "type": "send_json",
         "data": {
             'status': debate.result_status,
@@ -156,6 +157,7 @@ class BaseResultForm(forms.Form):
         self.has_tournament_password = password and self.tournament.pref('public_use_password')
         self.tabroom = tabroom
         self.use_codes = use_team_code_names_data_entry(self.tournament, tabroom)
+        self.bypassing_checks = self.tournament.pref('disable_ballot_confirms') and not ballotsub.single_adj
 
         status_choices = Debate.STATUS_CHOICES if self.tournament.pref('enable_postponements') else Debate.STATUS_CHOICES_RESTRICTED
         self.fields['debate_result_status'] = forms.ChoiceField(choices=status_choices)
@@ -176,6 +178,10 @@ class BaseResultForm(forms.Form):
     def clean(self):
         cleaned_data = super().clean()
 
+        if self.bypassing_checks and self.ballotsub.pk is None and not cleaned_data.get('discarded'):
+            cleaned_data['confirmed'] = True
+            cleaned_data['debate_result_status'] = Debate.STATUS_CONFIRMED
+
         if cleaned_data.get('discarded') and cleaned_data.get('confirmed'):
             for field in ('discarded', 'confirmed'):
                 self.add_error(field, forms.ValidationError(
@@ -192,25 +198,23 @@ class BaseResultForm(forms.Form):
 
         return cleaned_data
 
+    @transaction.atomic
     def save(self):
+        self.debate.result_status = Debate.objects.select_for_update(no_key=True).values_list(
+            'result_status', flat=True,
+        ).get(pk=self.debate.pk)
 
-        # 1. Unconfirm the other, if necessary
-        if self.cleaned_data['confirmed']:
-            if self.debate.confirmed_ballot != self.ballotsub and self.debate.confirmed_ballot is not None:
-                self.debate.confirmed_ballot.confirmed = False
-                self.debate.confirmed_ballot.save()
-
-        # 2. Save ballot submission so that we can create related objects
+        # Save new submissions before creating their related scores.
         new_ballotsub = self.ballotsub.id is None
         if new_ballotsub:
             self.ballotsub.save()
 
-        # 3. Save the specifics of the ballot
         self.save_ballot()
 
-        # 4. Save ballot and result status
         self.ballotsub.discarded = self.cleaned_data['discarded']
         self.ballotsub.confirmed = self.cleaned_data['confirmed']
+        if self.ballotsub.confirmed:
+            self.ballotsub.confirm_timestamp = timezone.now()
         self.ballotsub.save()
 
         new_status = self.cleaned_data['debate_result_status']
@@ -220,12 +224,7 @@ class BaseResultForm(forms.Form):
             self.debate.result_status = new_status
             self.debate.save()
 
-        # Need to provide a timestamp immediately for BallotStatusConsumer
-        # as it will broadcast before the view finishes assigning one
-        if self.ballotsub.confirmed:
-            self.ballotsub.confirm_timestamp = timezone.now()
-
-        broadcast_results(self.ballotsub, self.debate)
+        transaction.on_commit(lambda: broadcast_results(self.ballotsub, self.debate))
 
         return self.ballotsub
 
@@ -270,7 +269,6 @@ class BaseBallotSetForm(BaseResultForm):
         self.using_replies = self.tournament.pref('reply_scores_enabled')
         self.using_declared_winner = self.tournament.pref('winners_in_ballots') != 'none'
         self.declared_winner = self.tournament.pref('winners_in_ballots')
-        self.bypassing_checks = self.tournament.pref('disable_ballot_confirms') and not self.ballotsub.single_adj
         self.max_margin = self.tournament.pref('maximum_margin')
         self.choosing_sides = (self.tournament.pref('draw_side_allocations') == 'manual-ballot' and
                                self.tournament.pref('teams_in_debate') == 2)
@@ -334,7 +332,7 @@ class BaseBallotSetForm(BaseResultForm):
                 coerce=lambda x: tuple(Team.objects.get(id=int(v)) for v in x.split(",")),
             )
             for team in self.debate.teams:
-                self.fields['team_%d' % team.id] = forms.ModelChoiceField(queryset=team.speakers, required=False)
+                self.fields['team_%d' % team.id] = CachedModelChoiceField(team.speakers, required=False)
 
         # 2. Motion fields
         if self.using_motions:
@@ -516,16 +514,17 @@ class ScoresMixin:
             for side in self.sides:
                 self.fields[self._fieldname_forfeit(side)] = forms.BooleanField(required=False)
 
+        if self.choosing_sides:
+            speakers = Speaker.objects.filter(team__in=self.debate.teams)
+            speakers_by_side = dict.fromkeys(self.sides, speakers)
+        else:
+            speakers_by_side = {side: self.debate.get_team(side).speakers for side in self.sides}
+
         for side, pos in product(self.sides, self.positions):
 
             # 3(a). Speaker identity
-            if self.choosing_sides:
-                queryset = Speaker.objects.filter(team__in=self.debate.teams)
-            else:
-                queryset = self.debate.get_team(side).speakers
-
-            self.fields[self._fieldname_speaker(side, pos)] = forms.ModelChoiceField(
-                queryset=queryset, required=False)
+            queryset = speakers_by_side[side]
+            self.fields[self._fieldname_speaker(side, pos)] = CachedModelChoiceField(queryset, required=False)
             if len(queryset) == 1:
                 self.fields[self._fieldname_speaker(side, pos)].initial = queryset[0]
 

@@ -6,6 +6,7 @@ import string
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import conditional_escape, escape
 from django.utils.translation import gettext as _
 
 from .models import DebateIdentifier, Event, PersonIdentifier, VenueIdentifier
@@ -58,7 +59,7 @@ def single_checkin(instance, events):
     try:
         identifier = instance.checkin_identifier
         instance.barcode = identifier.barcode
-        instance.checked_tooltip = _("Not checked in (barcode %(barcode)s)") % {'barcode': identifier.barcode}
+        instance.checked_tooltip = _("Not checked in (barcode %(barcode)s)") % {'barcode': escape(identifier.barcode)}
     except ObjectDoesNotExist:
         identifier = None
         instance.barcode = None
@@ -80,10 +81,11 @@ def multi_checkin(team, events, t):
 
     for speaker in team.speaker_set.all():
         speaker = single_checkin(speaker, events)
+        name = conditional_escape(speaker.get_public_name(t))
         if speaker.checked_in:
-            tooltip = _("%(speaker)s checked in at %(time)s.") % {'speaker': speaker.get_public_name(t), 'time': speaker.time.strftime('%H:%M')}
+            tooltip = _("%(speaker)s checked in at %(time)s.") % {'speaker': name, 'time': speaker.time.strftime('%H:%M')}
         else:
-            tooltip = _("%(speaker)s is missing.") % {'speaker': speaker.get_public_name(t)}
+            tooltip = _("%(speaker)s is missing.") % {'speaker': name}
         tooltips.append(tooltip)
 
     team.checked_tooltip = " ".join(tooltips)

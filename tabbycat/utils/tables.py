@@ -56,7 +56,9 @@ class BaseTableBuilder:
       string, and may optionally contain entries under `"tooltip"`, `"icon"`,
       `"visible-sm"`, `"visible-md"` and `"visible-lg"`.
     - A *cell dict* is a dict that contains a value under `"text"` that is a
-      string, and may optionally contain entries under `"sort"`, `"icon"`,
+      string. Vue renders text, subtext and popover content as HTML, so
+      escape user input before combining it with formatting. Cells may also
+      contain entries under `"sort"`, `"icon"`,
       `"emoji"`, `"popover"` and `"link"`.
       `"export"` optionally overrides the value copied to CSV, including for
       icon-only cells. Boolean export values preserve both true and false.
@@ -341,7 +343,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
         }
 
         if highlight:
-            cell['class'] += ' font-weight-bold table-secondary'
+            cell['class'] += ' fw-bold table-secondary'
         if subtext:
             cell['subtext'] = subtext
 
@@ -583,7 +585,8 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 'key': "institution",
                 'icon': 'house',
                 'tooltip': _("Institution"),
-            }, [escape(adj.institution.code) if adj.institution else self.BLANK_TEXT for adj in adjudicators])
+            }, [escape(adj.institution.code) if adj.institution and not (adj.anonymous and not unredact)
+                else self.BLANK_TEXT for adj in adjudicators])
 
         if show_metadata:
             adjcore_header = {
@@ -611,6 +614,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
     def add_debate_adjudicators_column(self, debates, title="Adjudicators",
             show_splits=False, highlight_adj=None, for_admin=False):
         da_data = []
+        unredact = self.admin and has_permission(self.user, Permission.VIEW_ANONYMOUS, self.tournament)
 
         def construct_text(adjs_data):
             adjs_list = []
@@ -635,7 +639,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 if a['position'] != AdjudicatorAllocation.POSITION_ONLY:
                     descriptors.append(self.ADJ_POSITION_NAMES[a['position']])
                 if (for_admin or self.tournament.pref('show_adjudicator_institutions')) and \
-                        a['adj'].institution is not None:
+                        a['adj'].institution is not None and not (a['adj'].anonymous and not unredact):
                     descriptors.append(escape(a['adj'].institution.code))
                 if a.get('split', False):
                     if getattr(debate.confirmed_ballot, 'self_split', False):
@@ -646,14 +650,22 @@ class TabbycatTableBuilder(BaseTableBuilder):
 
                 descriptors = " (%s)" % (", ".join(descriptors)) if descriptors else ""
 
-                if self._show_record_links:
+                if self._show_record_links and not (a['adj'].anonymous and not unredact):
                     popover_data.append(self._adjudicator_record_link(a['adj'], suffix=descriptors))
                 else:
                     popover_data.append({'text': text + "" + descriptors})
 
             return popover_data
 
+        # `debates` can list the same debate more than once (e.g. once per team
+        # in results by team), so build each debate's cell only once.
+        cells_by_debate_id = {}
+
         for debate in debates:
+            if debate.id in cells_by_debate_id:
+                da_data.append(cells_by_debate_id[debate.id])
+                continue
+
             adjs_data = []
             # The purpose of the second condition is to short-circuit debate.confirmed_ballot
             if show_splits and self.tournament.ballots_per_debate(debate.round.stage) == 'per-adj' \
@@ -670,14 +682,16 @@ class TabbycatTableBuilder(BaseTableBuilder):
             if not debate.adjudicators.has_chair and debate.adjudicators.is_panel:
                 adjs_data[0]['type'] = 'O'
 
-            da_data.append({
+            cell = {
                 'class': 'adjudicator-name',
                 'text': construct_text(adjs_data),
                 'popover': {
                     'title': _("Debate Adjudicators"),
                     'content' : construct_popover(adjs_data),
                 },
-            })
+            }
+            cells_by_debate_id[debate.id] = cell
+            da_data.append(cell)
 
         self.add_column({'key': 'adjudicators', 'title': _(title)}, da_data)
 
@@ -686,10 +700,12 @@ class TabbycatTableBuilder(BaseTableBuilder):
         The mechanism depends on whether the 'enable_motions' preferences is enabled:
         if it is, then the motion is attached to the debate's confirmed ballot; if
         not, then it's just attached to the round."""
+        motions_enabled = self.tournament.pref('enable_motions')
+        all_results_released = self.tournament.pref('all_results_released')
         motions = []
         for debate in debates:
-            released = debate.round.motions_status == debate.round.MotionsStatus.MOTIONS_RELEASED or debate.round.tournament.pref('all_results_released')
-            if self.tournament.pref('enable_motions') or released:
+            released = debate.round.motions_status == debate.round.MotionsStatus.MOTIONS_RELEASED or all_results_released
+            if motions_enabled or released:
                 motions.append(getattr(debate.confirmed_ballot, 'motion', None))
             else:
                 motions.append(None)
@@ -844,7 +860,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
         conflicts_by_debate = []
         for debate in debates:
             # conflicts is a list of (level, message) tuples
-            conflicts = [("secondary", _draw_flags_dict.get(flag, flag)) for flag in debate.flags]
+            conflicts = [("secondary", _draw_flags_dict.get(flag, escape(flag))) for flag in debate.flags]
             if not debate.is_bye:
                 for dt in debate.debateteams:
                     for flag in dt.flags:
@@ -852,7 +868,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
                             prev_pullups = standings.get_standing(dt.team).metrics['npullups']
                             flag_text = _("Pull-up team (%(ordinal)s pull-up)") % {'ordinal': ordinal(prev_pullups + 1)}
                         else:
-                            flag_text = _draw_flags_dict.get(flag, flag)
+                            flag_text = _draw_flags_dict.get(flag, escape(flag))
                         conflicts.append(("secondary", "%(team)s: %(flag)s" % {
                             'team': self._team_short_name(dt.team),
                             'flag': flag_text,
@@ -903,7 +919,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
             } for ranking in standing.iterrankings()])
         self.add_columns(headers, data)
 
-    def add_metric_columns(self, standings, integer_score_columns=[]):
+    def add_metric_columns(self, standings, integer_score_columns=()):
         """`integer_score_columns`, if given, indicates which metrics to cast to
         an int if the metric's value is an integer. For example, if the
         tournament preferences are such that the total speaker score should

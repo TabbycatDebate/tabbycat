@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import AutoSaveCounter from '../../templates/allocations/AutoSaveCounter.vue'
 import TablesContainer from './TablesContainer.vue'
 import { useAjax } from '../composables/useAjax.js'
+import { useCheckboxAutosave } from '../composables/useCheckboxAutosave.js'
 import { useCookie } from '../composables/useCookie.js'
 import { useDjangoI18n } from '../composables/useDjangoI18n.js'
 
@@ -27,6 +28,7 @@ const onSaveSuccess = (time) => {
 }
 
 const { ajaxSave } = useAjax(onSaveSuccess)
+const queueSave = useCheckboxAutosave(ajaxSave)
 
 const tablesData = ref(props.tablesData)
 
@@ -51,7 +53,7 @@ const csrftoken = computed(() => getCookie('csrftoken'))
 const saveChecks = (type) => {
   const payload = checked.value[type]
   const message = `Checks for ${payload?.id} as ${payload?.checked}`
-  ajaxSave(props.urls.save, payload, message, null, null, null, null)
+  queueSave(type, props.urls.save, payload, message)
 }
 
 const toggleChecked = (cd) => {
@@ -164,7 +166,7 @@ const massSelect = (state, type) => {
               v-if="roundInfo.prev"
               class="btn btn-primary"
               type="button"
-              data-toggle="tooltip"
+              data-bs-toggle="tooltip"
               :title="gettext(`Set all the availabilities to exactly match
                                      what they were in the previous round.`)"
               @click="copyFromPrevious"
@@ -174,7 +176,7 @@ const massSelect = (state, type) => {
             <button
               class="btn btn-primary"
               type="button"
-              data-toggle="tooltip"
+              data-bs-toggle="tooltip"
               :title="gettext('Set all availabilities to exactly match check-ins.')"
               @click="setFromCheckIns(true, true)"
             >
@@ -183,7 +185,7 @@ const massSelect = (state, type) => {
             <button
               class="btn btn-primary"
               type="button"
-              data-toggle="tooltip"
+              data-bs-toggle="tooltip"
               :title="gettext(`Set people who are checked in as available
                                      (leave people not checked in unchanged)`)"
               @click="setFromCheckIns(true, false)"
@@ -193,7 +195,7 @@ const massSelect = (state, type) => {
             <button
               class="btn btn-primary"
               type="button"
-              data-toggle="tooltip"
+              data-bs-toggle="tooltip"
               :title="gettext(`Set people who are not checked in as unavailable
                                      (leave people who are checked in unchanged)`)"
               @click="setFromCheckIns(false, true)"
@@ -211,6 +213,7 @@ const massSelect = (state, type) => {
       </div>
     </div>
 
+    <slot name="summary" />
     <div class="row">
       <div class="col">
         <tables-container

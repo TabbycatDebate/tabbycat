@@ -6,7 +6,8 @@ from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
+from django.contrib.contenttypes.prefetch import GenericPrefetch
+from django.db.models import Count, Prefetch, prefetch_related_objects, Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
 from django.utils import formats, timezone
@@ -21,10 +22,13 @@ from formtools.wizard.views import SessionWizardView
 
 from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
+from adjallocation.models import PreformedPanel
+from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback
 from breakqual.models import BreakCategory
 from breakqual.utils import auto_make_break_rounds
-from draw.models import Debate
+from draw.models import Debate, DebateTeam
 from notifications.models import BulkNotification
+from participants.models import SpeakerCategory, Team, TournamentInstitution
 from results.models import BallotSubmission
 from tournaments.models import Round
 from users.permissions import has_permission, Permission
@@ -34,6 +38,7 @@ from utils.mixins import (AdministratorMixin, AssistantMixin, CacheMixin, Tabbyc
                           WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin)
 from utils.tables import TabbycatTableBuilder
 from utils.views import ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
+from venues.models import Venue
 
 from .forms import (clear_all_round_caches, RoundRobinPrelimSetupForm, RoundWeightForm, ScheduleEventForm,
                     SetCurrentRoundMultipleBreakCategoriesForm, SetCurrentRoundSingleBreakCategoryForm,
@@ -94,8 +99,28 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
 
         action_perm = has_permission(self.request.user, 'view.actionlogentry', self.tournament)
         if action_perm:
-            actions = ActionLogEntry.objects.filter(tournament=t).prefetch_related(
-                        'content_object', 'user').order_by('-timestamp')[:updates]
+            logged_ballots = BallotSubmission.objects.select_related('debate__round__tournament').prefetch_related(
+                Prefetch('debate__debateteam_set', queryset=DebateTeam.objects.select_related('team')),
+            )
+            actions = list(ActionLogEntry.objects.filter(tournament=t).select_related(
+                'content_type', 'tournament', 'user',
+            ).order_by('-timestamp')[:updates])
+            # GenericPrefetch resolves the content type of every supplied queryset.
+            logged_models = {action.content_type.model_class() for action in actions if action.content_type_id}
+            content_querysets = [
+                logged_ballots,
+                AdjudicatorBaseScoreHistory.objects.select_related('adjudicator'),
+                AdjudicatorFeedback.objects.select_related('adjudicator'),
+                PreformedPanel.objects.select_related('round'),
+                ScheduleEvent.objects.select_related('tournament', 'round'),
+                SpeakerCategory.objects.select_related('tournament'),
+                Team.objects.select_related('tournament'),
+                TournamentInstitution.objects.select_related('tournament', 'institution'),
+                Venue.objects.prefetch_related('venuecategory_set'),
+            ]
+            prefetch_related_objects(actions, GenericPrefetch(
+                'content_object', [queryset for queryset in content_querysets if queryset.model in logged_models],
+            ))
             kwargs["initialActions"] = json.dumps([a.serialize for a in actions])
         else:
             kwargs["initialActions"] = json.dumps([])
@@ -111,7 +136,7 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         if (status == Round.Status.CONFIRMED or status == Round.Status.RELEASED) and graph_perm:
             ballots = BallotSubmission.objects.filter(
                 debate__round=t.current_round, discarded=False).select_related(
-                'submitter', 'debate')
+                'submitter', 'participant_submitter', 'debate')
             stats = [{'ballot': bs.serialize(t)} for bs in ballots]
             kwargs["initial_graph_data"] = json.dumps(stats)
         else:

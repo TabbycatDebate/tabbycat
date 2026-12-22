@@ -1,10 +1,11 @@
-from asgiref.sync import async_to_sync
 from channels.generic.websocket import JsonWebsocketConsumer
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from options.utils import use_team_code_names_data_entry
 from tournaments.mixins import TournamentWebsocketMixin
 from users.permissions import has_permission, Permission
+from utils.channels import group_send_on_commit
 
 from .models import Event, Identifier
 from .utils import get_unexpired_checkins
@@ -16,23 +17,14 @@ class CheckInEventConsumer(TournamentWebsocketMixin, JsonWebsocketConsumer):
 
     edit_permission = Permission.EDIT_PARTICIPANT_CHECKIN
 
+    @transaction.atomic
     def receive_json(self, content):
         # Because the public can receive but not send checkins we need to
         # re-authenticate here:
         if not has_permission(self.scope["user"], self.edit_permission, self.tournament):
             return
 
-        # Send message to room group about the new checkin
-        async_to_sync(self.channel_layer.group_send)(
-            self.group_name(), {
-                'type': 'broadcast_checkin',
-                'content': content,
-            },
-        )
-
-    # Issue the relevant checkins
-    def broadcast_checkin(self, event):
-        content = event['content']
+        # Apply the changes once before notifying every listener.
         barcode_ids = [b for b in content['barcodes'] if b is not None]
         return_content = {'created': content['status'], 'checkins': [],
                           'component_id': content['component_id']}
@@ -78,4 +70,12 @@ class CheckInEventConsumer(TournamentWebsocketMixin, JsonWebsocketConsumer):
             self.send_error(_("Checkins"), msg, content)
             return
 
-        self.send_json(return_content)
+        group_send_on_commit(
+            self.group_name(), {
+                'type': 'checkins_changed',
+                'content': return_content,
+            },
+        )
+
+    def checkins_changed(self, event):
+        self.send_json(event['content'])

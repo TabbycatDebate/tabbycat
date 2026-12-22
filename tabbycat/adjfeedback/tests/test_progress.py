@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from adjallocation.models import DebateAdjudicator
 from adjfeedback.models import AdjudicatorFeedback
+from draw.manager import BaseDrawManager
 from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
 from participants.models import Adjudicator, Institution, Speaker, Team
@@ -65,7 +66,7 @@ class TestFeedbackProgress(TestCase):
         return Round.objects.create(tournament=self.tournament, seq=2, schedule_group=1,
                 abbreviation="EF", stage=Round.Stage.ELIMINATION)
 
-    def _create_debate(self, teams, adjs, votes, trainees=[], venue=None, rd=None):
+    def _create_debate(self, teams, adjs, votes, trainees=(), venue=None, rd=None):
         """Enters a debate into the database, using the teams and adjudicators specified.
         `votes` should be a string (or iterable of characters) indicating "a" for affirmative or
             "n" for negative, e.g. "ann" if the chair was rolled in a decision for the negative.
@@ -138,7 +139,9 @@ class TestFeedbackProgress(TestCase):
     # From team
     # ==========================================================================
 
-    def assertExpectedFromTeamTracker(self, debate, t, expected, fulfilled, count, submissions, targets, tracker_kwargs={}): # noqa
+    def assertExpectedFromTeamTracker(self, debate, t, expected, fulfilled, count, submissions, targets, tracker_kwargs=None): # noqa
+        if tracker_kwargs is None:
+            tracker_kwargs = {}
         tracker = FeedbackExpectedSubmissionFromTeamTracker(self._dt(debate, t), **tracker_kwargs)
         self.assertIs(tracker.expected, expected)
         self.assertIs(tracker.fulfilled, fulfilled)
@@ -336,6 +339,30 @@ class TestFeedbackProgress(TestCase):
         self.assertEqual(progress.num_unsubmitted(), unsubmitted)
         self.assertAlmostEqual(progress.coverage(), coverage)
         return progress
+
+    def test_team_owes_no_feedback_for_bye_with_automatic_ballot(self):
+        self.tournament.preferences['draw_rules__bye_team_results'] = 'points'
+        team = self._team(0)
+        debate, = BaseDrawManager(self.rd)._make_bye_debates([team], room_rank=0)
+        self.assertTrue(debate.ballotsubmission_set.filter(
+            confirmed=True, submitter_type=BallotSubmission.Submitter.AUTOMATION).exists())
+        self.assertTeamProgress('orallist', False, 0, 0, 0, 0, 0, 1.0)
+
+    def test_teams_owe_no_feedback_for_confirmed_forfeit(self):
+        debate = self._create_debate((0, 1), (0,), "a")
+        debate.ballotsubmission_set.update(forfeit=True)
+        for team in (0, 1):
+            self.assertTeamProgress('all-adjs', False, team, 0, 0, 0, 0, 1.0)
+
+    def test_orallist_progress_with_incomplete_saved_votes(self):
+        debate = self._create_debate((0, 1), (0, 1, 2), "ann")
+        self._create_feedback(self._dt(debate, 0), 1)
+        self._create_feedback(self._dt(debate, 1), 0)
+        # Remove one vote from the winning team's summary on a rolled-chair ballot.
+        debate.confirmed_ballot.teamscorebyadj_set.filter(
+            debate_team__side=DebateSide.NEG, debate_adjudicator=self._da(debate, 1)).delete()
+        self.assertTeamProgress('orallist', True, 0, 1, 1, 1, 0, 1.0)
+        self.assertTeamProgress('orallist', True, 1, 1, 1, 0, 1, 0.0)
 
     def test_team_progress_all_good_orallist(self):
         self.tournament.preferences['feedback__feedback_from_teams'] = 'all-adjs'

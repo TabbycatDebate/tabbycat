@@ -14,6 +14,7 @@ from tournaments.models import Round
 from .generator import BPEliminationResultPairing, DrawGenerator, DrawUserError, ResultPairing
 from .generator.utils import ispow2
 from .models import Debate, DebateTeam
+from .prefetch import populate_team_pair_history
 from .types import DebateSide
 
 if TYPE_CHECKING:
@@ -48,9 +49,8 @@ OPTIONS_TO_CONFIG_MAPPING = {
 }
 
 
-def DrawManager(round: Round, active_only: bool = True, draw_type: Round.DrawType | str | None = None):  # noqa: N802 (factory function)
+def DrawManager(round: Round, active_only: bool = True):  # noqa: N802 (factory function)
     teams_in_debate = round.tournament.pref('teams_in_debate')
-    draw_type = draw_type or round.draw_type
     try:
         if teams_in_debate in [2, 4]:
             klass = DRAW_MANAGER_CLASSES[(teams_in_debate, round.draw_type)]
@@ -61,6 +61,8 @@ def DrawManager(round: Round, active_only: bool = True, draw_type: Round.DrawTyp
             raise DrawUserError(_("The draw type %(type)s can't be used with two-team formats.") % {'type': round.get_draw_type_display()})
         elif teams_in_debate == 4:
             raise DrawUserError(_("The draw type %(type)s can't be used with British Parliamentary.") % {'type': round.get_draw_type_display()})
+        elif round.draw_type == Round.DrawType.ELIMINATION:
+            raise DrawUserError(_("Automatic elimination draws are only supported for two-team and British Parliamentary formats.")) from None
         else:
             raise DrawUserError(_("Unrecognised \"teams in debate\" option: %(option)s") % {'option': teams_in_debate})
     logger.debug("Using draw manager class: %s", klass.__name__)
@@ -205,6 +207,8 @@ class BaseDrawManager:
         rrseq = self.get_rrseq()
 
         self._populate_side_history(teams)
+        if options.get('avoid_history') and options.get('avoid_conflicts') != 'off':
+            populate_team_pair_history(teams)
         if options.get("side_allocations") == "preallocated":
             self._populate_team_side_allocations(teams)
 
@@ -475,5 +479,4 @@ DRAW_MANAGER_CLASSES = {
     (4, Round.DrawType.ELIMINATION): BPEliminationDrawManager,
     (None, Round.DrawType.RANDOM): RandomDrawManager,
     (None, Round.DrawType.MANUAL): ManualDrawManager,
-    (None, Round.DrawType.ELIMINATION): EliminationDrawManager,
 }

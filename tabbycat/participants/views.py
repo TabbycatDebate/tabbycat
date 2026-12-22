@@ -6,6 +6,7 @@ from operator import itemgetter
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.db.models import Count, Max, Prefetch, Q
 from django.db.models.functions import Coalesce
 from django.forms import HiddenInput
@@ -28,7 +29,7 @@ from registration.forms import AdminSpeakerForm
 from tournaments.mixins import (PublicTournamentPageMixin,
                                 SingleObjectFromTournamentMixin, TournamentMixin)
 from tournaments.models import Round
-from users.permissions import Permission
+from users.permissions import has_permission, Permission
 from utils.misc import redirect_tournament, reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.tables import TabbycatTableBuilder
@@ -98,15 +99,17 @@ class BaseInstitutionsListView(TournamentMixin, VueTableTemplateView):
     page_emoji = '🏫'
 
     def get_table(self):
+        adj_filter = Q(adjudicator__tournament=self.tournament)
+        if not (self.admin and has_permission(self.request.user, Permission.VIEW_ANONYMOUS, self.tournament)):
+            adj_filter &= Q(adjudicator__anonymous=False)
+
         institutions = Institution.objects.select_related('region').filter(
-            Q(team__tournament=self.tournament) | Q(adjudicator__tournament=self.tournament),
+            Q(team__tournament=self.tournament) | adj_filter,
         ).annotate(
             nteams=Count('team', distinct=True, filter=Q(
                 team__tournament=self.tournament)),
-            nadjs=Count('adjudicator', filter=Q(
-                adjudicator__tournament=self.tournament, adjudicator__independent=False), distinct=True),
-            nias=Count('adjudicator', filter=Q(
-                adjudicator__tournament=self.tournament, adjudicator__independent=True), distinct=True),
+            nadjs=Count('adjudicator', filter=adj_filter & Q(adjudicator__independent=False), distinct=True),
+            nias=Count('adjudicator', filter=adj_filter & Q(adjudicator__independent=True), distinct=True),
         ).distinct()
 
         table = TabbycatTableBuilder(view=self, sort_key='code')
@@ -176,7 +179,7 @@ class InstitutionGenderDiversityView(AdministratorMixin, TournamentMixin, VueTab
 
         table.add_column(
             {'key': 'institution', 'title': _("Institution")},
-            [inst.name for inst in institutions],
+            [escape(inst.name) for inst in institutions],
         )
         for gender, label in gender_choices.items():
             table.add_column(
@@ -568,8 +571,7 @@ class EditSpeakerCategoryEligibilityView(AdministratorMixin, TournamentMixin, Vu
 
     def get_context_data(self, **kwargs):
         speaker_categories = self.tournament.speakercategory_set.all()
-        json_categories = SpeakerSerializer(speaker_categories, many=True).data
-        kwargs["speaker_categories"] = json.dumps(json_categories)
+        kwargs["speaker_categories"] = SpeakerSerializer(speaker_categories, many=True).data
         kwargs["speaker_categories_length"] = speaker_categories.count()
         kwargs["save"] = reverse_tournament('participants-speaker-update-eligibility', self.tournament)
         return super().get_context_data(**kwargs)
@@ -578,29 +580,44 @@ class EditSpeakerCategoryEligibilityView(AdministratorMixin, TournamentMixin, Vu
 class UpdateEligibilityEditView(LogActionMixin, AdministratorMixin, TournamentMixin, View):
     action_log_type = ActionLogEntry.ActionType.SPEAKER_ELIGIBILITY_EDIT
     participant_model = Speaker
+    participant_tournament_field = 'team__tournament'
+    category_model = SpeakerCategory
     many_to_many_field = 'categories'
     edit_permission = Permission.EDIT_SPEAKER_ELIGIBILITY
 
-    def set_category_eligibility(self, participant, sent_status):
-        category_id = sent_status['type']
+    def set_category_eligibility(self, participant, category_id, checked):
         many_to_many_model = getattr(participant, self.many_to_many_field)
         marked_eligible = category_id in {c.id for c in many_to_many_model.all()}
-        if sent_status['checked'] and not marked_eligible:
+        if checked and not marked_eligible:
             many_to_many_model.add(category_id)
-        elif not sent_status['checked'] and marked_eligible:
+        elif not checked and marked_eligible:
             many_to_many_model.remove(category_id)
 
     def post(self, request, *args, **kwargs):
-        body = self.request.body.decode('utf-8')
-        posted_info = json.loads(body)
+        try:
+            updates = {
+                int(participant_id): (int(status['type']), status['checked'])
+                for participant_id, status in json.loads(request.body).items()
+            }
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+            return JsonResponse({'status': 'false', 'message': _("Invalid eligibility update.")}, status=400)
 
         try:
-            participant_ids = [int(key) for key in posted_info.keys()]
-            participants = self.participant_model.objects.prefetch_related(self.many_to_many_field).in_bulk(participant_ids)
-            for participant_id, participant in participants.items():
-                self.set_category_eligibility(participant, posted_info[str(participant_id)])
+            participants = self.participant_model.objects.filter(
+                **{self.participant_tournament_field: self.tournament},
+            ).prefetch_related(self.many_to_many_field).in_bulk(updates)
+            category_ids = {category_id for category_id, _checked in updates.values()}
+            categories = self.category_model.objects.filter(tournament=self.tournament, pk__in=category_ids)
+            if participants.keys() != updates.keys() or categories.count() != len(category_ids):
+                return JsonResponse({
+                    'status': 'false', 'message': _("Participants and categories must belong to this tournament."),
+                }, status=400)
+
+            for participant_id, (category_id, checked) in updates.items():
+                self.set_category_eligibility(participants[participant_id], category_id, checked)
             self.log_action()
         except Exception:
+            transaction.set_rollback(True)
             message = "Error handling eligibility updates"
             logger.exception(message)
             return JsonResponse({'status': 'false', 'message': message}, status=500)
@@ -660,7 +677,7 @@ class InstitutionAdjRuleView(TournamentMixin, AdministratorMixin, VueTableTempla
 
         table.add_column(
             {'key': 'code_name', 'title': _("Institution")},
-            [inst.code for inst in institutions],
+            [escape(inst.code) for inst in institutions],
         )
 
         def create_inst_cell(round_id, inst, teams=0, adju=0):

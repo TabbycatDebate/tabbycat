@@ -1,5 +1,4 @@
 from django.contrib.contenttypes.models import ContentType
-from django.core.cache import cache
 from django.forms import CharField, ChoiceField, DateTimeInput, Form, ModelChoiceField, ModelForm
 from django.forms.fields import IntegerField, NumberInput
 from django.forms.models import ModelChoiceIterator
@@ -17,7 +16,7 @@ from users.groups import all_groups
 from users.models import Group
 
 from .models import Round, ScheduleEvent, Tournament
-from .signals import update_tournament_cache
+from .signals import invalidate_cache_keys, update_tournament_cache
 from .utils import auto_make_rounds, DRAW_FORMAT_POWER_PAIRED, DRAW_FORMAT_RANDOM, DRAW_FORMAT_ROUND_ROBIN
 
 
@@ -211,7 +210,7 @@ class RoundWithCompleteOptionField(RoundField):
 
 
 def clear_all_round_caches(tournament):
-    cache.delete_many(["%s_%s_%s" % (tournament.slug, r.seq, 'object') for r in tournament.round_set.all()])
+    invalidate_cache_keys([f"{tournament.slug}_{r.seq}_object" for r in tournament.round_set.all()])
     update_tournament_cache(Tournament, tournament)
 
 

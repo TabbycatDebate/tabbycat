@@ -2,6 +2,7 @@ import json
 
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -34,10 +35,13 @@ class PublicMotionsView(PublicTournamentPageMixin, TemplateView):
     def get_context_data(self, **kwargs):
         order_by = 'seq' if self.tournament.pref('public_motions_order') == 'forward' else '-seq'
 
-        # Include rounds whether *either* motions are released *or* it's this
-        # round or a previous round. The template checks motion_released again
-        # and displays a "not released" message if motions are not released.
-        filter_q = Q(motions_status=Round.MotionsStatus.MOTIONS_RELEASED) | Q(seq__lte=self.tournament.current_round_seq_limit)
+        # Sequence numbers span independent breaks, so each category needs
+        # its own current-round cutoff.
+        filter_q = Q(motions_status=Round.MotionsStatus.MOTIONS_RELEASED) | Q(completed=True)
+        filter_q |= Q(stage=Round.Stage.PRELIMINARY, seq__lte=self.tournament.current_round_seq_limit)
+        for round in self.tournament.current_rounds:
+            if round.is_break_round:
+                filter_q |= Q(stage=Round.Stage.ELIMINATION, break_category_id=round.break_category_id, seq__lte=round.seq)
 
         kwargs['rounds'] = self.tournament.round_set.filter(filter_q).order_by(
                 order_by).prefetch_related(Prefetch('roundmotion_set',
@@ -141,11 +145,11 @@ class CopyPreviousMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Po
     action_log_type = ActionLogEntry.ActionType.MOTION_EDIT
 
     def post(self, request, *args, **kwargs):
-        self.round.roundmotion_set.all().delete()
         if self.round.prev is None:
             messages.error(self.request, _("Motions cannot be copied to the first round."))
             return super().post(request, *args, **kwargs)
 
+        self.round.roundmotion_set.all().delete()
         motions = self.round.prev.roundmotion_set.select_related('motion')
         new_motions = []
 
@@ -172,20 +176,23 @@ class BaseReleaseMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, Pos
         self.log_action()
 
         if self.motions_status == Round.MotionsStatus.MOTIONS_RELEASED and settings.ENABLE_PUSH_NOTIFICATIONS:
-            n_motions = self.round.motion_set.count()
-            notification_title = _("%(tournament)s - %(round)s") % {'tournament': self.tournament.short_name, 'round': self.round.name}
-            for device in ParticipantWebPushDevice.objects.filter(tournament=self.tournament):
-                with override(device.language or 'en'):
-                    device.send_message(
-                        message=json.dumps({
-                            "title": notification_title,
-                            "message": ngettext("The motion has been released.", "The motions have been released.", n_motions),
-                            "url": self.request.build_absolute_uri(reverse_tournament('motions-public', self.tournament)),
-                        }),
-                    )
+            transaction.on_commit(self.send_push_notifications, robust=True)
 
         messages.success(request, self.message_text)
         return super().post(request, *args, **kwargs)
+
+    def send_push_notifications(self):
+        n_motions = self.round.motion_set.count()
+        notification_title = _("%(tournament)s - %(round)s") % {'tournament': self.tournament.short_name, 'round': self.round.name}
+        for device in ParticipantWebPushDevice.objects.filter(tournament=self.tournament):
+            with override(device.language or 'en'):
+                device.send_message(
+                    message=json.dumps({
+                        "title": notification_title,
+                        "message": ngettext("The motion has been released.", "The motions have been released.", n_motions),
+                        "url": self.request.build_absolute_uri(reverse_tournament('motions-public', self.tournament)),
+                    }),
+                )
 
 
 class ReleaseMotionsView(BaseReleaseMotionsView):

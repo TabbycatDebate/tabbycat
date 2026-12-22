@@ -183,8 +183,9 @@ Tabbycat does not come with an email provider. Before Tabbycat will send emails,
 - ``EMAIL_HOST``: Host server
 - ``EMAIL_HOST_USER``: Username for authentification to host
 - ``EMAIL_HOST_PASSWORD``: Password with username
-- ``EMAIL_PORT`` (default 587): Port for server
-- ``EMAIL_USE_TLS`` (default True): Whether to use `Transport Layer Security <https://en.wikipedia.org/wiki/Transport_Layer_Security>`_ (True/False)
+- ``EMAIL_PORT`` (default ``587``, or ``465`` with implicit TLS): Port for server
+- ``EMAIL_USE_TLS``: Use STARTTLS (``true`` by default unless ``EMAIL_USE_SSL`` is enabled)
+- ``EMAIL_USE_SSL``: Use implicit TLS (``false`` by default)
 
 See :ref:`configuring-email-provider` for more information, including a few options for email service providers.
 

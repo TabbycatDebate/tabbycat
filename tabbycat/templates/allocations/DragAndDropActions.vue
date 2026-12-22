@@ -40,13 +40,21 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
         <a
           :href="extra.backUrl"
           class="btn btn-outline-primary"
-          data-toggle="tooltip"
-          data-placement="bottom"
+          data-bs-toggle="tooltip"
+          data-bs-placement="bottom"
           :title="extra.backLabel"
         >
           <svg-icon name="chevron-left" />
         </a>
         <auto-save-counter :last-saved="lastSaved" />
+        <button
+          v-if="store.selectedAllocationItem || store.selectedAllocationTarget"
+          class="btn btn-outline-primary"
+          :title="gettext('Cancel selection (Escape)')"
+          @click="store.clearAllocationSelection()"
+        >
+          {{ gettext('Cancel selection') }}
+        </button>
         <slot name="extra-actions" />
         <button
           v-if="prioritise"
@@ -74,8 +82,8 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
       <div class="dropdown">
         <button
           id="dropdownMenuOffset"
-          class="btn btn-sm ml-2 btn-outline-primary dropdown-toggle"
-          data-toggle="dropdown"
+          class="btn btn-sm ms-2 btn-outline-primary dropdown-toggle"
+          data-bs-toggle="dropdown"
           title="Sort the draw"
         >
           <svg-icon name="list" />
@@ -122,7 +130,7 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
     <div class="btn-group btn-group-sm">
       <button
         class="btn btn-outline-secondary disabled d-xl-inline d-none"
-        data-toggle="tooltip"
+        data-bs-toggle="tooltip"
         :title="('Key for the color highlights.')"
       >
         <svg-icon name="circle-question-mark" />
@@ -130,8 +138,8 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
       <template v-if="!currentHighlightKey">
         <slot name="default-highlights" />
         <button
-          class="btn btn-dark"
-          data-toggle="tooltip"
+          class="btn btn-dark allocation-unavailable"
+          data-bs-toggle="tooltip"
           :title="('Has not been marked as available for this round or has been allocated twice.')"
         >
           {{ gettext('Unavailable') }}
@@ -154,7 +162,7 @@ const shardingEnabled = computed(() => sharding.value.index !== null)
         @click="store.toggleHighlight(highlightKey)"
       >
         <span><svg-icon :name="highlight.active ? 'eye-off' : 'eye'" /></span>
-        <span class="pl-1">{{ gettext(titleCase(highlightKey)) }}</span>
+        <span class="ps-1">{{ gettext(titleCase(highlightKey)) }}</span>
       </button>
     </div>
   </nav>

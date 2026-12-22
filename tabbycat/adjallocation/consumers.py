@@ -2,17 +2,20 @@ import logging
 from itertools import groupby
 from operator import attrgetter
 
-from django.db.models import F
+from django.db import transaction
+from django.db.models import F, Prefetch
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _, ngettext
 
 from actionlog.models import ActionLogEntry
 from breakqual.utils import calculate_live_thresholds
 from draw.consumers import BaseAdjudicatorContainerConsumer, EditDebateOrPanelWorkerMixin
+from draw.models import DebateTeam
 from participants.prefetch import populate_win_counts
 from tournaments.models import Round
 from users.permissions import Permission
 
+from .allocation import save_adjudicator_allocations
 from .allocators.base import AdjudicatorAllocationError
 from .allocators.hungarian import ConsensusHungarianAllocator, VotingHungarianAllocator
 from .models import PreformedPanel
@@ -52,6 +55,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
             else:
                 t.preferences[key] = value
 
+    @transaction.atomic
     def allocate_debate_adjs(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         self._apply_allocation_settings(round, event['extra']['settings'])
@@ -65,6 +69,9 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 _("Draw is not confirmed, confirm draw to run auto-allocations."))
             return
 
+        debates = round.debate_set.prefetch_related(
+            Prefetch('debateteam_set', queryset=DebateTeam.objects.select_related('team')),
+        )
         if event['extra']['settings']['usePreformedPanels']:
             if not round.preformedpanel_set.exists():
                 self.return_error(event['extra']['group_name'],
@@ -73,7 +80,6 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
 
             logger.info("Preformed panels exist, allocating panels to debates")
 
-            debates = round.debate_set.all()
             panels = round.preformedpanel_set.all()
             if event['extra']['settings']['allocationMethod'] == 'hungarian':
                 allocator = HungarianPreformedPanelAllocator(debates, panels, round)
@@ -91,7 +97,6 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
         else:
             logger.info("Allocating debate adjudicators using traditional allocator")
 
-            debates = round.debate_set.all()
             adjs = round.active_adjudicators.all()
 
             try:
@@ -104,8 +109,10 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 self.return_error(event['extra']['group_name'], str(e))
                 return
 
-            for alloc in allocation:
-                alloc.save()
+            save_adjudicator_allocations({
+                alloc.container: {adj.pk: role for adj, role in alloc.with_debateadj_types() if adj is not None}
+                for alloc in allocation
+            })
 
             self.log_action(event['extra'], round, ActionLogEntry.ActionType.ADJUDICATORS_AUTO)
 
@@ -120,11 +127,12 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 msg = _("Successfully auto-allocated adjudicators to debates.")
                 level = 'success'
 
-        # TODO: return debates directly from allocator function?
-        content = self.reserialize_debates(SimpleDebateAllocationSerializer, round)
+        content = self.reserialize_debates(SimpleDebateAllocationSerializer, round,
+            round.debate_set.prefetch_related('debateadjudicator_set'))
 
         self.return_response(content, event['extra']['group_name'], msg, level)
 
+    @transaction.atomic
     def allocate_panel_adjs(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         self._apply_allocation_settings(round, event['extra']['settings'])
@@ -184,6 +192,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 importance -= 1
                 boundary = round((nimportancelevels - 2 - importance) * len(instances) / nimportancelevels)
 
+    @transaction.atomic
     def prioritise_debates(self, event):
         # TODO: Debates and panels should really be unified in a single function
         round = Round.objects.get(pk=event['extra']['round_id'])
@@ -220,6 +229,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
         msg = _("Succesfully auto-prioritised debates.")
         self.return_response(content, event['extra']['group_name'], msg, 'success')
 
+    @transaction.atomic
     def prioritise_panels(self, event):
         rd = Round.objects.get(pk=event['extra']['round_id'])
         panels = rd.preformedpanel_set.all()
@@ -251,6 +261,7 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
         msg = _("Succesfully auto-prioritised preformed panels.")
         self.return_response(content, event['extra']['group_name'], msg, 'success')
 
+    @transaction.atomic
     def create_preformed_panels(self, event):
         round = Round.objects.get(pk=event['extra']['round_id'])
         refreshing = round.preformedpanel_set.exists()

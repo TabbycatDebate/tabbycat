@@ -296,7 +296,7 @@ class SideAllocationsEditingTest(CompletedTournamentTestMixin, TestCase):
     def test_table_shows_editable_cell_for_undrawn_round(self):
         response = self.client.get(self.reverse_url('draw-side-allocations'))
         self.assertEqual(response.status_code, 200)
-        tables = json.loads(response.context['tables_data'])
+        tables = response.context['tables_payload']
         table = tables[0]
 
         headers = [h['key'] for h in table['head']]

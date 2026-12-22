@@ -42,8 +42,8 @@ class TemplateEmailCreateViewTests(TestCase):
         self.assertIn(self.invalid_recipient.name, str(message))
         self.assertIn("not queued", str(message))
 
-    @patch('notifications.views.get_channel_layer')
-    @patch('notifications.views.async_to_sync')
+    @patch('utils.channels.get_channel_layer')
+    @patch('utils.channels.async_to_sync')
     def test_form_only_queues_valid_email_recipients(self, mock_async_to_sync, mock_get_channel_layer):
         self.request.POST = self.request.POST.copy()
         self.request.POST.update({
@@ -62,7 +62,9 @@ class TemplateEmailCreateViewTests(TestCase):
         self.view.get_extra = Mock(return_value={'tournament_id': self.tournament.id})
         self.view.get_success_url = Mock(return_value='/')
 
-        self.view.form_valid(form)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.view.form_valid(form)
+            sender.assert_not_called()
 
         mock_async_to_sync.assert_called_once_with(mock_get_channel_layer.return_value.send)
         sender.assert_called_once()

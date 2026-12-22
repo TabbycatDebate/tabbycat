@@ -5,8 +5,6 @@ from email.utils import formataddr
 from smtplib import SMTPException, SMTPResponseException
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -24,6 +22,7 @@ from django.views.generic.edit import FormView
 from participants.models import Person
 from tournaments.mixins import RoundMixin, TournamentMixin
 from users.permissions import Permission
+from utils.channels import send_on_commit
 from utils.mixins import AdministratorMixin, WarnAboutLegacySendgridConfigVarsMixin
 from utils.tables import TabbycatTableBuilder
 from utils.views import VueTableTemplateView
@@ -92,6 +91,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
     view_permission = Permission.VIEW_EMAIL_STATUSES
 
     tables_orientation = 'rows'
+    MAX_NOTIFICATION_TABLES = 20
 
     NA_CELL = {'text': _("N/A"), 'class': 'text-muted'}
     UNKNOWN_RECIPIENT_CELL = {'text': _("Not known"), 'class': 'text-muted'}
@@ -130,7 +130,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
         # notifications.sentmessage_set.first().emailstatus_set.first().latest_statuses will be a list
         notifications = self.tournament.bulknotification_set.select_related(
             'round',
-        ).prefetch_related(Prefetch(
+        ).order_by('-timestamp').prefetch_related(Prefetch(
             'sentmessage_set',
             queryset=SentMessage.objects.select_related(
                 'recipient',
@@ -139,7 +139,7 @@ class EmailStatusView(AdministratorMixin, TournamentMixin, VueTableTemplateView)
                 queryset=EmailStatus.objects.order_by('-timestamp'),
                 to_attr='statuses',
             )),
-        ))
+        ))[:self.MAX_NOTIFICATION_TABLES]
 
         for notification in notifications:
 
@@ -368,7 +368,7 @@ class TemplateEmailCreateView(BaseSelectPeopleEmailView):
         email_recipients = self.get_valid_email_recipient_ids(selected_ids)
 
         if email_recipients:
-            async_to_sync(get_channel_layer().send)("notifications", {
+            send_on_commit("notifications", {
                 "type": "email",
                 "message": self.event,
                 "extra": self.get_extra(),

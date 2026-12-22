@@ -1,7 +1,3 @@
-import json
-
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.http.response import Http404
@@ -17,6 +13,7 @@ from participants.models import Person, Speaker
 from participants.serializers import InstitutionSerializer
 from tournaments.mixins import PublicTournamentPageMixin, TournamentMixin
 from users.permissions import has_permission, Permission
+from utils.channels import group_send_on_commit
 from utils.misc import reverse_tournament
 from utils.mixins import AdministratorMixin, AssistantMixin
 from utils.views import PostOnlyRedirectView
@@ -51,14 +48,23 @@ class BaseCheckInStatusView(TournamentMixin, TemplateView):
     scan_view = False
     for_admin = True
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, *, adjudicators=None, speakers=None, venues=None,
+            team_codes=False, prelims_completed=False, **kwargs):
         events = get_unexpired_checkins(self.tournament, self.window_preference)
-        kwargs["events"] = json.dumps([e.serialize() for e in events])
+        kwargs["checkin_data"] = {
+            'events': [e.serialize() for e in events],
+            'tournamentSlug': self.tournament.slug,
+            'adjudicators': adjudicators,
+            'speakers': speakers,
+            'venues': venues,
+            'teamCodes': team_codes,
+            'showAdjudicatorInstitutions': self.tournament.pref('show_adjudicator_institutions'),
+            'forAdmin': self.for_admin,
+            'teamSize': self.tournament.pref('substantive_speakers'),
+            'prelimsCompleted': prelims_completed,
+        }
         if self.scan_view:
             kwargs["scan_url"] = self.tournament.slug + '/checkins/'
-        kwargs["for_admin"] = self.for_admin
-        kwargs["team_size"] = self.tournament.pref('substantive_speakers')
-        kwargs.setdefault("prelims_completed", False)
         return super().get_context_data(**kwargs)
 
 
@@ -73,10 +79,8 @@ class CheckInPeopleStatusView(BaseCheckInStatusView):
 
         code_names_pref = self.tournament.pref('team_code_names')
         team_codes = use_team_code_names(self.tournament, admin=self.for_admin, user=self.request.user)
-        kwargs["team_codes"] = json.dumps(team_codes)
 
         prelims_completed = not self.tournament.prelim_rounds().filter(completed=False).exists()
-        kwargs["prelims_completed"] = prelims_completed
 
         include_team_break = self.for_admin or self.tournament.pref('public_breaking_teams')
         include_adj_break = self.for_admin or self.tournament.pref('public_breaking_adjs')
@@ -109,7 +113,6 @@ class CheckInPeopleStatusView(BaseCheckInStatusView):
             if include_adj_break:
                 adjudicator_data['breaking'] = adj.breaking
             adjudicators.append(adjudicator_data)
-        kwargs["adjudicators"] = json.dumps(adjudicators)
 
         speakers = []
         for speaker in Speaker.objects.filter(team__tournament=self.tournament).select_related('team', 'team__institution', 'checkin_identifier'):
@@ -131,9 +134,8 @@ class CheckInPeopleStatusView(BaseCheckInStatusView):
             if include_real_name_field:
                 speaker_data['team_real_name'] = speaker.team.short_name
             speakers.append(speaker_data)
-        kwargs["speakers"] = json.dumps(speakers)
-
-        return super().get_context_data(**kwargs)
+        return super().get_context_data(adjudicators=adjudicators, speakers=speakers,
+            team_codes=team_codes, prelims_completed=prelims_completed, **kwargs)
 
 
 class AdminCheckInPeopleStatusView(AdministratorMixin, CheckInPeopleStatusView):
@@ -166,10 +168,7 @@ class CheckInVenuesStatusView(BaseCheckInStatusView):
             except ObjectDoesNotExist:
                 item['identifier'] = [None]
             venues.append(item)
-        kwargs["venues"] = json.dumps(venues)
-        kwargs["team_codes"] = json.dumps(False)
-
-        return super().get_context_data(**kwargs)
+        return super().get_context_data(venues=venues, **kwargs)
 
 
 class AdminCheckInVenuesStatusView(AdministratorMixin, CheckInVenuesStatusView):
@@ -335,7 +334,7 @@ class ParticipantCheckinView(PublicTournamentPageMixin, PostOnlyRedirectView):
 
         # Override permissions check - no user but authenticated through URL
         group_name = CheckInEventConsumer.group_prefix + "_" + t.slug
-        async_to_sync(get_channel_layer().group_send)(
+        group_send_on_commit(
             group_name, {
                 'type': 'send_json',
                 'checkins': [checkin_dict],

@@ -24,9 +24,9 @@
     Specify the number of new adjudicators to add per institution.
     In the next step you can specify their names and ratings.
   {% endblocktrans %}
-  {% blocktrans trimmed asvar p2 %}
-    You can add up to 198 adjudicators at a time. If you have more than 198
-    adjudicators, split them into chunks. (Please don't try to add more than 198
+  {% blocktrans trimmed asvar p2 with max_allowed=wizard.form.max_allowed %}
+    You can add up to {{ max_allowed }} adjudicators at a time. If you have more than {{ max_allowed }}
+    adjudicators, split them into chunks. (Please don't try to add more than {{ max_allowed }}
     in one go; the system will crash, and you will lose data.)
   {% endblocktrans %}
   {% include "components/explainer-card.html" with type="info" %}

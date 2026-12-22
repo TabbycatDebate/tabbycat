@@ -1,5 +1,5 @@
 import sentry_sdk
-from django.test import Client, override_settings, SimpleTestCase
+from django.test import Client, override_settings, TestCase
 from django.urls import get_resolver, path
 from django.views.i18n import set_language
 from rest_framework.views import APIView
@@ -45,8 +45,10 @@ class EventTransport(Transport):
     MIDDLEWARE=[],
     STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}},
 )
-class ServerErrorTests(SimpleTestCase):
+class ServerErrorTests(TestCase):
     def setUp(self):
+        self.enterContext(self.assertLogs('api.exceptions', level='ERROR'))
+        self.enterContext(self.assertLogs('django.request', level='ERROR'))
         scope = sentry_sdk.get_global_scope()
         self.addCleanup(scope.set_client, scope.client)
         scope.set_client(None)

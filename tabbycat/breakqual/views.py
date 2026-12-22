@@ -1,4 +1,3 @@
-import json
 import logging
 
 from django.conf import settings
@@ -165,7 +164,7 @@ class BreakingTeamsFormView(GenerateBreakMixin, LogActionMixin, AdministratorMix
         table = super().get_table()  # as for public view, but add some more columns
         table.add_column(
             {'key': 'eligible-for', 'title': _("Eligible for")},
-            [", ".join(bc.name for bc in tsi.team.break_categories.all()) for tsi in self.standings],
+            [", ".join(escape(bc.name) for bc in tsi.team.break_categories.all()) for tsi in self.standings],
         )
         table.add_column(
             {'key': 'edit-remark', 'title': _("Edit Remark")},
@@ -356,8 +355,7 @@ class EditTeamEligibilityView(AdministratorMixin, TournamentMixin, VueTableTempl
 
     def get_context_data(self, **kwargs):
         break_categories = self.tournament.breakcategory_set.all()
-        json_categories = BreakCategorySerializer(break_categories, many=True).data
-        kwargs["break_categories"] = json.dumps(json_categories)
+        kwargs["break_categories"] = BreakCategorySerializer(break_categories, many=True).data
         kwargs["break_categories_length"] = break_categories.count()
         return super().get_context_data(**kwargs)
 
@@ -365,6 +363,8 @@ class EditTeamEligibilityView(AdministratorMixin, TournamentMixin, VueTableTempl
 class UpdateEligibilityEditView(BaseUpdateEligibilityEditView):
     action_log_type = ActionLogEntry.ActionType.BREAK_ELIGIBILITY_EDIT
     participant_model = Team
+    participant_tournament_field = 'tournament'
+    category_model = BreakCategory
     many_to_many_field = 'break_categories'
     edit_permission = Permission.EDIT_BREAK_ELIGIBILITY
 
@@ -468,7 +468,7 @@ class PublicEliminationBracketView(PublicTournamentPageMixin, SingleObjectFromTo
 
             rounds_data.append(round_info)
 
-        kwargs['bracket_data'] = json.dumps({
+        kwargs['bracket_data'] = {
             'breakCategory': {
                 'name': category.name,
                 'slug': category.slug,
@@ -478,7 +478,7 @@ class PublicEliminationBracketView(PublicTournamentPageMixin, SingleObjectFromTo
             'breakingTeams': breaking_teams_data,
             'rounds': rounds_data,
             'sideNames': {side: get_side_name(tournament, side, 'abbr') for side in tournament.sides},
-        })
+        }
         kwargs['category'] = category
 
         return super().get_context_data(**kwargs)

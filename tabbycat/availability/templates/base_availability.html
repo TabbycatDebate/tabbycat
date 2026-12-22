@@ -4,25 +4,30 @@
 {% block content %}
 
   <div id="vueMount">
-    <checkbox-tables-container  :tables-data=tablesData
-                                :categories=categories
-                                :round-info=roundInfo
-                                :translations=translations
-                                :urls=urls
-                                :navigation=navigation
-                                :hide-auto-save=hideAutoSave
-                                orientation={{ tables_orientation|safe }} >
-    </checkbox-tables-container>
+    <availability-table-container :tables-data=tablesData
+                                  :categories=categories
+                                  :round-info=roundInfo
+                                  :translations=translations
+                                  :urls=urls
+                                  :navigation=navigation
+                                  :hide-auto-save=hideAutoSave
+                                  orientation={{ tables_orientation|safe }}
+                                  tournament-slug="{{ tournament_slug }}"
+                                  :substantive-speakers=substantiveSpeakers
+                                  :teams-per-debate="{{ pref.teams_in_debate }}" >
+    </availability-table-container>
   </div>
 
 {% endblock content %}
 
 {% block js %}
 
+  {{ tables_payload|json_script:"vue-tables-data" }}
   <script>
     window.vueData = {
-      tablesData: {% if tables_data %}{{ tables_data|safe }}{% else %}null{% endif %},
-       roundInfo: {
+      tablesData: JSON.parse(document.getElementById('vue-tables-data').textContent),
+      substantiveSpeakers: {{ substantive_speakers|default_if_none:"null" }},
+      roundInfo: {
         'seq': {{ round.seq }},
         'break': '{{ round.is_break_round }}',
         'model': '{{ model }}',

@@ -53,6 +53,7 @@ from venues.utils import venue_conflicts_display
 from .dbutils import delete_round_draw
 from .forms import ConfirmDrawDeletionForm
 from .generator import DrawFatalError, DrawUserError
+from .generator.common import DrawOptionError
 from .manager import DrawManager
 from .models import Debate, DebateTeam, TeamSideAllocation
 from .prefetch import populate_history
@@ -98,7 +99,7 @@ class BaseDisplayDrawTableView(TournamentMixin, VueTableTemplateView):
         else:
             return ""
 
-    def populate_table(self, debates, table, highlight=[], round=None):
+    def populate_table(self, debates, table, highlight=(), round=None):
         table.add_debate_venue_columns(debates)
         table.add_debate_scheduled_at_column_if_needed(debates)
         table.add_debate_team_columns(debates, highlight)
@@ -192,7 +193,7 @@ class PublicDrawMixin(PublicTournamentPageMixin):
             return Debate.objects.none()
         return super().get_debates_for_round(round)
 
-    def populate_table(self, debates, table, highlight=[], round=None):
+    def populate_table(self, debates, table, highlight=(), round=None):
         table.add_debate_venue_columns(debates)
         table.add_debate_scheduled_at_column_if_needed(debates)
         table.add_debate_team_columns(debates, highlight)
@@ -708,11 +709,19 @@ class CreateDrawView(DrawStatusEdit):
                 manager.create()
 
         except DrawUserError as e:
-            messages.error(request, mark_safe(_(
+            message = mark_safe(_(
                 "<p>The draw could not be created, for the following reason: "
-                "<em>%(message)s</em></p>\n"
-                "<p>Please fix this issue before attempting to create the draw.</p>",
-            ) % {'message': str(e)}))
+                "<em>%(message)s</em></p>",
+            ) % {'message': escape(str(e))})
+            if isinstance(e, DrawOptionError):
+                draw_options_url = reverse_tournament('options-tournament-section', self.tournament, kwargs={'section': 'draw_rules'})
+                message += format_html(
+                    _('<p>Review the <a href="{}">draw rules</a> before trying again.</p>'),
+                    draw_options_url,
+                )
+            else:
+                message += mark_safe(_("<p>Please fix this issue before attempting to create the draw.</p>"))
+            messages.error(request, message)
             logger.warning("User error creating draw: " + str(e), exc_info=True)
             return HttpResponseRedirect(reverse_round('availability-index', self.round))
         except DrawFatalError as e:
@@ -787,24 +796,23 @@ class ConfirmDrawRegenerationView(LogActionMixin, AdministratorMixin, RoundMixin
     def form_valid(self, form):
         # If selected, overwrite preformed panels from current debates before deletion
         if form.cleaned_data.get('overwrite_preformed_panels'):
-            with transaction.atomic():
-                self.round.preformedpanel_set.all().delete()
-                debates = Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator')
-                for debate in debates:
-                    panel = PreformedPanel.objects.create(
-                        round=self.round,
-                        importance=float(debate.importance),
-                        bracket_min=debate.bracket,
-                        bracket_max=debate.bracket,
-                        room_rank=debate.room_rank,
-                        liveness=0,
+            self.round.preformedpanel_set.all().delete()
+            debates = Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator')
+            for debate in debates:
+                panel = PreformedPanel.objects.create(
+                    round=self.round,
+                    importance=float(debate.importance),
+                    bracket_min=debate.bracket,
+                    bracket_max=debate.bracket,
+                    room_rank=debate.room_rank,
+                    liveness=0,
+                )
+                for da in debate.debateadjudicator_set.all():
+                    PreformedPanelAdjudicator.objects.create(
+                        panel=panel,
+                        adjudicator=da.adjudicator,
+                        type=da.type,
                     )
-                    for da in debate.debateadjudicator_set.all():
-                        PreformedPanelAdjudicator.objects.create(
-                            panel=panel,
-                            adjudicator=da.adjudicator,
-                            type=da.type,
-                        )
             messages.success(self.request, _("Overwrote preformed panels with current panels."))
 
         delete_round_draw(self.round)
@@ -833,10 +841,7 @@ class DrawReleaseView(DrawStatusEdit):
         self.log_action()
 
         if settings.ENABLE_PUSH_NOTIFICATIONS:
-            try:
-                self.send_push_notifications()
-            except Exception:
-                logger.exception("Failed to send push notifications for round %s", self.round.pk)
+            transaction.on_commit(self.send_push_notifications, robust=True)
 
         messages.success(request, _("Released the draw."))
         return super().post(request, *args, **kwargs)

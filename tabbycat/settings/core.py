@@ -23,7 +23,8 @@ MAILERS = {
 DEBUG = bool(int(os.environ['DEBUG'])) if 'DEBUG' in os.environ else False
 ENABLE_DEBUG_TOOLBAR = False # Must default to false; overriden in Dev config
 DISABLE_SENTRY = True # Overriden in Heroku config
-SECRET_KEY = r'#2q43u&tp4((4&m3i8v%w-6z6pp7m(v0-6@w@i!j5n)n15epwc'
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or r'#2q43u&tp4((4&m3i8v%w-6z6pp7m(v0-6@w@i!j5n)n15epwc'
 
 # ==============================================================================
 # Version
@@ -108,7 +109,7 @@ MIDDLEWARE = [
     'django.middleware.gzip.GZipMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'utils.middleware.StaticFilesMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # User language preferences; must be after Session
     'django.middleware.locale.LocaleMiddleware',
@@ -158,6 +159,7 @@ INSTALLED_APPS = (
     'django.contrib.postgres',
     'django.contrib.sessions',
     'channels', # For Websockets / real-time connections (above whitenoise)
+    'channels_postgres',
     'django.contrib.staticfiles',
     'django.contrib.humanize',
     'django_summernote',  # Keep above our apps; as we unregister an admin model
@@ -224,7 +226,10 @@ TEMPLATES = [
 
 PUBLIC_FAST_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_FAST_CACHE_TIMEOUT', 60 * 1))
 PUBLIC_SLOW_CACHE_TIMEOUT = int(os.environ.get('PUBLIC_SLOW_CACHE_TIMEOUT', 60 * 3.5))
-TAB_PAGES_CACHE_TIMEOUT = int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', 60 * 120))
+# Keep tabs within the fast cache window so changes to published rankings take effect promptly.
+TAB_PAGES_CACHE_TIMEOUT = min(
+    PUBLIC_FAST_CACHE_TIMEOUT, int(os.environ.get('TAB_PAGES_CACHE_TIMEOUT', PUBLIC_FAST_CACHE_TIMEOUT)),
+)
 
 # Default non-heroku cache is to use local memory
 CACHES = {
@@ -273,10 +278,15 @@ LOGGING = {
             'formatter': 'standard',
         },
     },
+    'root': {
+        'handlers': ['console'],
+        'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+    },
     'loggers': {
         'django': {
             'handlers': ['console'],
             'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+            'propagate': False,
         },
         'sentry.errors': {
             'level': 'INFO',
@@ -295,6 +305,7 @@ for app in TABBYCAT_APPS:
     LOGGING['loggers'][app] = {
         'handlers': ['console'],
         'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+        'propagate': False,
     }
 
 # ==============================================================================
@@ -442,6 +453,21 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# ==============================================================================
+# Email sending
+# ==============================================================================
+if os.environ.get('EMAIL_HOST'):
+    SERVER_EMAIL = DEFAULT_FROM_EMAIL = os.environ['DEFAULT_FROM_EMAIL']
+    smtp_use_ssl = os.environ.get('EMAIL_USE_SSL', 'false').lower() == 'true'
+    MAILERS['default']['OPTIONS'].update({
+        'host': os.environ['EMAIL_HOST'],
+        'username': os.environ['EMAIL_HOST_USER'],
+        'password': os.environ['EMAIL_HOST_PASSWORD'],
+        'port': int(os.environ.get('EMAIL_PORT', 465 if smtp_use_ssl else 587)),
+        'use_tls': os.environ.get('EMAIL_USE_TLS', 'false' if smtp_use_ssl else 'true').lower() == 'true',
+        'use_ssl': smtp_use_ssl,
+    })
 
 # ==============================================================================
 # Push Notifications (WebPush)
