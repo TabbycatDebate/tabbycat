@@ -60,11 +60,11 @@
   "repository": "https://github.com/TabbycatDebate/tabbycat",
   "version": "3.18.1",
   "devDependencies": {
-    "@vitejs/plugin-vue": "^2.3.4",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/eslint-config-standard": "^9.0.1",
     "eslint": "^9.39.2",
     "eslint-plugin-html": "^6.2.0",
     "eslint-plugin-vue": "^10.6.2",
-    "vite": "^2.9.15"
+    "vite": "^8.4.5"
   }
 }
