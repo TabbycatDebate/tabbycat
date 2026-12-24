@@ -59,3 +59,10 @@ test('formset details start collapsed with counts and escaped names', async () =
   assert.match(html, /Updated<\/span> Hall.*priority/)
   assert.match(html, /Deleted<\/span> &lt;Old&gt;/)
 })
+
+test('restricted summaries never expand or show object details', async () => {
+  const html = await row({ restricted: true, fields: ['name'], items: [{ operation: 'created', name: 'Private', fields: [] }] })
+  assert.match(html, /Restricted/)
+  assert.match(html, /Alice/)
+  assert.doesNotMatch(html, /Hall|Private|Changed|<details/)
+})

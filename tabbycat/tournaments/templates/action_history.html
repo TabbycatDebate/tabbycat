@@ -36,6 +36,9 @@
       </div>
     </form>
     <div id="vueMount">
+      <action-history-banner tournament-slug="{{ tournament.slug }}"
+                             refresh-url="{% querystring page=1 %}"
+                             :actions="actions"></action-history-banner>
       <ul class="list-group list-group-flush">
         {% if actions %}
           <action-log-item v-for="action in actions" :key="action.id" :item="action"></action-log-item>

@@ -32,13 +32,41 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
     def log(self, action=Action.TOURNAMENT_EDIT, **kwargs):
         return ActionLogEntry.objects.log(type=action, user=self.user, tournament=self.tournament, **kwargs)
 
-    def test_requires_log_access(self):
-        self.assertNotContains(self.client.get(self.home), 'history-url=')
-        self.assertEqual(self.client.get(self.history).status_code, 403)
-        self.assertEqual(self.client.get(self.reverse_url('api-actionlogentry-list')).status_code, 403)
+    def test_authenticated_without_grants(self):
+        self.log()
+        self.assertContains(self.client.get(self.home), 'history-url=')
+        self.assertEqual(self.client.get(self.history).context['actions'], [])
+        self.assertEqual(self.client.get(self.reverse_url('api-actionlogentry-list')).json(), [])
+        self.client.logout()
+        self.assertEqual(self.client.get(self.history).status_code, 302)
+
+    def test_restricted_summaries(self):
+        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
+        self.grant(Permission.VIEW_EVENTS)
+        allowed = self.log(Action.SCHEDULE_EVENT_EDIT, object_repr='Lunch')
+        hidden = self.log(Action.CONFLICTS_ADJ_TEAM_EDIT, object_repr='Private', ip_address='127.0.0.1',
+                          round=self.tournament.current_round, change_data={'changed_fields': ['team']})
+        history = self.client.get(self.history).context['actions']
+        self.assertEqual(history, json.loads(self.client.get(self.home).context['initialActions']))
+        self.assertEqual(history[1], allowed.serialize)
+        summary = history[0]
+        self.assertEqual(set(summary), {'id', 'type', 'user', 'timestamp', 'agent', 'restricted'})
+        self.assertTrue(summary['restricted'])
+        self.assertEqual(summary['timestamp'], hidden.serialize['timestamp'])
+        consumer = ActionLogEntryConsumer()
+        consumer.scope = {'user': self.user, 'url_route': {'kwargs': {'tournament_slug': self.tournament.slug}}}
+        consumer.send_json = Mock()
+        consumer.action_created({'data': hidden.serialize})
+        consumer.send_json.assert_called_once_with({'type': 'send_json', 'data': summary})
+        url = self.reverse_url('api-actionlogentry-list')
+        detail = self.client.get(self.reverse_url('api-actionlogentry-detail', pk=hidden.pk)).json()
+        self.assertEqual(set(detail), set(summary))
+        self.assertTrue(detail['restricted'])
+        self.assertEqual(self.client.get(url, {'type': hidden.type}).json(), [detail])
+        self.assertEqual(self.client.get(url, {'round': hidden.round.seq}).json(), [])
+        self.assertFalse(visible_actions(self.user).filter(pk=hidden.pk).exists())
 
     def test_mixed_edits_and_formset_references(self):
-        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
         self.grant(Permission.VIEW_TEAMS)
         self.grant(Permission.VIEW_SETTINGS)
         team = self.tournament.team_set.first()
@@ -54,7 +82,6 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
         self.assertEqual([a['id'] for a in response.context['actions']], [allowed.pk])
 
     def test_filtered_history(self):
-        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
         self.grant(Permission.VIEW_SETTINGS)
         first = self.log()
         for _ in range(50):
@@ -71,7 +98,6 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
         self.assertContains(self.client.get(self.history, {'user': 'nobody'}), 'No matching actions')
 
     def test_conflicts_filtered_across_surfaces(self):
-        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
         self.grant(Permission.VIEW_SETTINGS)
         self.grant(Permission.VIEW_ADJ_ADJ_CONFLICTS)
         allowed = self.log(Action.CONFLICTS_ADJ_ADJ_EDIT)
@@ -105,7 +131,6 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
     def test_all_action_types_have_an_explicit_policy(self):
         actions = [action for group in ACTIONS.values() for action in group]
         self.assertCountEqual(actions + list(SUPERUSER_ONLY), list(Action))
-        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
         ActionLogEntry.objects.bulk_create([
             ActionLogEntry(type=action, tournament=self.tournament, user=self.user)
             for action in [*Action, 'unknown']
@@ -128,11 +153,10 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
         self.user.userpermission_set.create(permission=Permission.VIEW_MOTION, tournament=other)
         self.log(Action.MOTION_EDIT)
         ActionLogEntry.objects.log(tournament=other, type=Action.MOTION_EDIT, user=self.user)
-        self.assertFalse(visible_actions(self.user).exists())
-        self.assertFalse(self.client.get(self.history).context['actions'])
+        self.assertEqual(visible_actions(self.user).get().tournament, other)
+        self.assertTrue(self.client.get(self.history).context['actions'][0]['restricted'])
 
     def test_restricted_history_and_api_pagination(self):
-        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
         self.grant(Permission.VIEW_EVENTS)
         allowed = self.log(Action.SCHEDULE_EVENT_EDIT)
         self.log(Action.MOTION_EDIT, object_repr='Secret motion')
@@ -150,3 +174,27 @@ class ActionHistoryTests(CompletedTournamentTestMixin, TestCase):
         self.assertEqual([entry['id'] for entry in response.json()], [allowed.pk])
         self.assertNotIn('next', response.get('Link', ''))
         self.assertEqual(self.client.get(url, {'type': Action.MOTION_EDIT}).json(), [])
+
+    def test_history_notifications_match_filters_and_permissions(self):
+        self.grant(Permission.VIEW_EVENTS)
+        consumer = ActionLogEntryConsumer()
+        consumer.scope = {
+            'user': self.user, 'url_route': {'kwargs': {'tournament_slug': self.tournament.slug}},
+            'query_string': b'history=1&agent=a&user=READER',
+        }
+        consumer.send_json = Mock()
+        hidden = self.log(Action.MOTION_EDIT, agent='a', object_repr='Private')
+        web = self.log(Action.SCHEDULE_EVENT_EDIT)
+        api = self.log(Action.SCHEDULE_EVENT_EDIT, agent='a')
+        for entry in (hidden, web, api):
+            consumer.action_created({'data': entry.serialize})
+        consumer.send_json.assert_called_once_with({'type': 'history_update', 'id': api.pk})
+        consumer.send_json.reset_mock()
+        self.grant(Permission.VIEW_ACTIONLOGENTRIES)
+        consumer.scope['query_string'] = f'history=1&type={hidden.type}'.encode()
+        for entry in (api, hidden):
+            consumer.action_created({'data': entry.serialize})
+        consumer.send_json.assert_called_once_with({'type': 'history_update', 'id': hidden.pk})
+        response = self.client.get(self.history, {'user': 'READER', 'page': 2})
+        self.assertContains(response, 'refresh-url="?user=READER&amp;page=1"')
+        self.assertContains(response, f'tournament-slug="{self.tournament.slug}"')

@@ -1391,9 +1391,6 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
         entry = self.log()
         user = get_user_model().objects.create_user('log-viewer', password='log-viewer')
         self.client.login(username='log-viewer', password='log-viewer')
-        self.assertEqual(self.client.get(self.reverse_url('api-actionlogentry-list')).status_code, 403)
-
-        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_ACTIONLOGENTRIES)
         self.assertEqual(self.get_entries(), [])
         self.assertEqual(self.client.get(self.reverse_url('api-actionlogentry-detail', pk=entry.pk)).status_code, 404)
 
@@ -1409,7 +1406,6 @@ class ActionLogEntryViewSetTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(self.client.get(detail_url).data['ip_address'], '127.0.0.1')
 
         user = get_user_model().objects.create_user('log-viewer', password='log-viewer')
-        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_ACTIONLOGENTRIES)
         UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_SETTINGS)
         self.client.login(username='log-viewer', password='log-viewer')
         self.assertNotIn('ip_address', self.get_entries()[0])

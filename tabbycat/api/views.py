@@ -665,7 +665,9 @@ class ActionLogEntryViewSet(TournamentAPIMixin, ReadOnlyModelViewSet):
     """The object link can be null after deletion. The content_type (app.model),
     object_id and object_repr identify the logged object at the time of the action.
     Names follow current tournament anonymity settings, including historical snapshots.
-    Entries require the corresponding resource permissions, including for nested objects.
+    Resource permissions grant full entries. The action log permission also
+    grants restricted summaries (id, type, timestamp, user and agent only).
+    Round and content type filters exclude restricted summaries.
     Older entries may have no snapshot or change_data.
 
     Version 1 of change_data contains field names only, never old or new values.
@@ -680,7 +682,7 @@ class ActionLogEntryViewSet(TournamentAPIMixin, ReadOnlyModelViewSet):
     serializer_class = serializers.ActionLogEntrySerializer
 
     permission_classes = [PerTournamentPermissionRequired]
-    list_permission = Permission.VIEW_ACTIONLOGENTRIES
+    list_permission = True
 
     def get_queryset(self):
         # The URLs of affected debates, ballots and panels include their round
@@ -703,6 +705,8 @@ class ActionLogEntryViewSet(TournamentAPIMixin, ReadOnlyModelViewSet):
         params.is_valid(raise_exception=True)
         data = params.validated_data
         filters = {key: data[key] for key in ('type', 'agent', 'user', 'round') if key in data}
+        if 'round' in data or 'content_type' in data:
+            queryset = queryset.filter(pk__in=visible_actions(self.request.user).values('pk'))
         if 'content_type' in data:
             filters['content_type__app_label'], filters['content_type__model'] = data['content_type'].split('.')
         if 'since' in data:

@@ -1,4 +1,4 @@
-from django.db.models import F, Func, JSONField, Q, Value
+from django.db.models import Exists, F, Func, JSONField, OuterRef, Q, Value
 
 from users.permissions import get_permissions, Permission
 
@@ -6,7 +6,7 @@ from .models import ActionLogEntry
 
 Action = ActionLogEntry.ActionType
 
-# The log grant is always required. Use the resource's read permission, falling
+# Use the resource's read permission, falling
 # back to its management permission where there is no separate read grant.
 ACTIONS = {
     Permission.VIEW_SETTINGS: (
@@ -132,8 +132,6 @@ def allowed_types(permissions):
 
 
 def permitted_entries(entries, permissions):
-    if Permission.VIEW_ACTIONLOGENTRIES not in permissions:
-        return entries.none()
     entries = entries.filter(type__in=allowed_types(permissions))
     # Check all nested labels in SQL so counts, pages and detail lookups agree.
     labels = [label for label, grant in REFERENCES.items() if grant in permissions]
@@ -166,8 +164,25 @@ def visible_actions(user, tournament=None):
         entries = entries.filter(tournament=tournament)
     if user.is_superuser:
         return entries
+    # The database editor (no tournament argument) exposes raw model fields,
+    # so it must only ever receive entries with full access.
     allowed = entries.none()
     for scope in get_permissions(user):
         if tournament is None or scope.pk == tournament.pk:
-            allowed |= permitted_entries(entries.filter(tournament=scope), scope.permissions)
+            full = permitted_entries(entries.filter(tournament=scope), scope.permissions)
+            if tournament is not None and Permission.VIEW_ACTIONLOGENTRIES in scope.permissions:
+                return entries.filter(type__in=Action.values).annotate(
+                    restricted=~Exists(full.filter(pk=OuterRef('pk'))),
+                )
+            allowed |= full
     return allowed
+
+
+def filter_history(actions, params):
+    """Use identical filters for the history page and its live notifications."""
+    for key in ('type', 'agent'):
+        if params.get(key):
+            actions = actions.filter(**{key: params[key]})
+    if params.get('user'):
+        actions = actions.filter(user__username__icontains=params['user'])
+    return actions

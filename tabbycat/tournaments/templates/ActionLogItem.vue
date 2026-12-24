@@ -18,7 +18,7 @@ const summary = computed(() => Object.entries(operations).flatMap(([key, operati
   return count ? [operation.count(count)] : []
 }).join(' · '))
 
-const fields = computed(() => props.item.fields || [])
+const fields = computed(() => props.item.restricted ? [] : props.item.fields || [])
 const changed = computed(() => tct('Changed %s', [fields.value.slice(0, 3).join(', ')]))
 </script>
 
@@ -36,12 +36,16 @@ const changed = computed(() => tct('Changed %s', [fields.value.slice(0, 3).join(
           class="badge badge-light mx-1"
         >{{ gettext('Edit DB') }}</span>
         {{ item.type }}
-        <em v-if="item.param">{{ item.param }}</em>
+        <span
+          v-if="item.restricted"
+          class="badge badge-secondary ml-1"
+        >{{ gettext('Restricted') }}</span>
+        <em v-if="!item.restricted && item.param">{{ item.param }}</em>
       </div>
       <span class="badge badge-light ml-2">{{ item.timestamp }}</span>
     </div>
     <details
-      v-if="item.items?.length"
+      v-if="!item.restricted && item.items?.length"
       class="small mt-1"
     >
       <summary class="text-secondary">

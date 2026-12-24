@@ -25,7 +25,7 @@ class Permission(TextChoices):
     VIEW_TEAM_INST_CONFLICTS = 'view.teaminstitutionconflict', _("view team-institution conflicts")
     EDIT_TEAM_INST_CONFLICTS = 'edit.teaminstitutionconflict', _("edit team-institution conflicts")
 
-    VIEW_ACTIONLOGENTRIES = 'view.actionlogentry', _("view action log entries")
+    VIEW_ACTIONLOGENTRIES = 'view.actionlogentry', _("view summaries of otherwise restricted actions")
     # EDIT_ACTIONLOGENTRIES omitted as pre-supposed when taking an action
 
     VIEW_TEAMS = 'view.team', _("view teams")

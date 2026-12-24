@@ -1198,6 +1198,15 @@ class ScheduleEventSerializer(serializers.ModelSerializer):
 
 
 class ActionLogEntrySerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        if getattr(instance, 'restricted', False):
+            fields = ('id', 'type', 'timestamp', 'user', 'agent')
+            return {'restricted': True, **{
+                name: self.fields[name].to_representation(getattr(instance, name)) if getattr(instance, name) is not None else None
+                for name in fields
+            }}
+        return super().to_representation(instance)
+
     url = fields.TournamentHyperlinkedIdentityField(view_name='api-actionlogentry-detail')
     round = fields.TournamentHyperlinkedRelatedField(
         view_name='api-round-detail', lookup_field='seq', lookup_url_kwarg='round_seq', read_only=True, allow_null=True)

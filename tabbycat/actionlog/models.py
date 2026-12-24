@@ -253,12 +253,13 @@ class ActionLogEntry(models.Model):
 
     @property
     def serialize(self):
-        return {
+        summary = {
             'id': self.id,
             'user': self.user.username if self.user else str(_("anonymous")),
             'agent': self.agent,
             'type': self.get_type_display(),
-            'param': overview_object(self),
-            **overview_changes(self),
             'timestamp': badge_datetime_format(self.timestamp),
         }
+        if getattr(self, 'restricted', False):
+            return {**summary, 'restricted': True}
+        return {**summary, 'param': overview_object(self), **overview_changes(self)}

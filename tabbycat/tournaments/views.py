@@ -23,7 +23,7 @@ from formtools.wizard.views import SessionWizardView
 
 from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
-from actionlog.visibility import visible_actions
+from actionlog.visibility import filter_history, visible_actions
 from adjallocation.models import PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback
 from breakqual.models import BreakCategory
@@ -119,22 +119,17 @@ def prefetch_action_objects(actions):
 
 class ActionHistoryView(AdministratorMixin, TournamentMixin, TemplateView):
     template_name = 'action_history.html'
-    view_permission = Permission.VIEW_ACTIONLOGENTRIES
+    view_permission = True
 
     def get_context_data(self, **kwargs):
         actions = overview_actions(self.request.user, self.tournament)
         params = self.request.GET
-        for key in ('type', 'agent'):
-            if params.get(key):
-                actions = actions.filter(**{key: params[key]})
-        if params.get('user'):
-            actions = actions.filter(user__username__icontains=params['user'])
+        actions = filter_history(actions, params)
         page = Paginator(actions, 50).get_page(params.get('page'))
         prefetch_action_objects(page.object_list)
         return super().get_context_data(
             page=page, types=ActionLogEntry.ActionType.choices, agents=ActionLogEntry.Agent.choices,
-            actions=[{**a.serialize, 'timestamp': timezone.localtime(a.timestamp).strftime('%Y-%m-%d %H:%M:%S %Z')}
-                     for a in page], **kwargs,
+            actions=[a.serialize for a in page], **kwargs,
         )
 
 
@@ -149,7 +144,7 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         kwargs["readthedocs_version"] = settings.READTHEDOCS_VERSION
         kwargs["blank"] = not (t.team_set.exists() or t.adjudicator_set.exists() or t.venue_set.exists())
 
-        action_perm = has_permission(self.request.user, 'view.actionlogentry', self.tournament)
+        action_perm = self.request.user.is_authenticated
         if action_perm:
             kwargs['show_action_history'] = True
             actions = list(overview_actions(self.request.user, t)[:updates])
