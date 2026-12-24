@@ -1,52 +1,79 @@
 """Versioned, value-free change summaries shared by all action log producers."""
 
+import json
+
 from django.core.exceptions import ValidationError
-from jsonschema import Draft7Validator
+from rest_framework import serializers
 
 VERSION = 1
-FIELDS = {
-    'type': 'array', 'uniqueItems': True,
-    'items': {'type': 'string', 'pattern': r'\S', 'not': {'enum': ['DELETE']}},
-}
-REFERENCE = {
-    'type': 'object',
-    'required': ['content_type', 'object_id', 'object_repr'],
-    'properties': {
-        'content_type': {'type': 'string', 'pattern': r'^[a-z0-9_]+\.[a-z0-9_]+$'},
-        'object_id': {'type': 'integer', 'minimum': 1},
-        'object_repr': {'type': 'string'},
-    },
-    'additionalProperties': False,
-}
-ITEM = {
-    **REFERENCE,
-    'required': [*REFERENCE['required'], 'operation'],
-    'properties': {
-        **REFERENCE['properties'],
-        'operation': {'type': 'string', 'enum': ['created', 'updated', 'deleted']},
-        'changed_fields': FIELDS,
-    },
-    'oneOf': [
-        {'properties': {'operation': {'enum': ['deleted']}}, 'not': {'required': ['changed_fields']}},
-        {'properties': {'operation': {'enum': ['created', 'updated']}}, 'required': ['changed_fields']},
-    ],
-}
-CHANGE_DATA_SCHEMA = {
-    'type': 'object',
-    'required': ['version'],
-    'minProperties': 2,
-    'additionalProperties': False,
-    'properties': {
-        'version': {'type': 'integer', 'enum': [VERSION]},
-        'changed_fields': FIELDS,
-        'added': {'type': 'integer', 'minimum': 0},
-        'deleted': {'type': 'integer', 'minimum': 0},
-        'count': {'type': 'integer', 'minimum': 1},
-        'items': {'type': 'array', 'minItems': 1, 'items': ITEM},
-        'related_objects': {'type': 'array', 'minItems': 1, 'items': REFERENCE},
-    },
-}
-_validator = Draft7Validator(CHANGE_DATA_SCHEMA)
+
+
+class StrictSummarySerializer(serializers.Serializer):
+    # Reject undeclared keys and scalar coercion before DRF converts input.
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict):
+            raise serializers.ValidationError({'non_field_errors': ['Expected an object.']})
+        for key, value in data.items():
+            field = self.fields.get(key)
+            if field is None:
+                raise serializers.ValidationError({key: ['Unexpected property.']})
+            if isinstance(field, serializers.IntegerField) and type(value) is not int:
+                raise serializers.ValidationError({key: 'Expected an integer.'})
+            if isinstance(field, serializers.CharField) and not isinstance(value, str):
+                raise serializers.ValidationError({key: 'Expected a string.'})
+        return super().to_internal_value(data)
+
+
+class ChangedFields(serializers.ListField):
+    child = serializers.RegexField(r'\S', trim_whitespace=False)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list) or not all(isinstance(name, str) for name in data):
+            raise serializers.ValidationError('Expected a list of field names.')
+        if 'DELETE' in data or len(data) != len(set(data)):
+            raise serializers.ValidationError('Field names must be unique and exclude DELETE.')
+        return super().to_internal_value(data)
+
+
+class ActionObjectReferenceSerializer(StrictSummarySerializer):
+    content_type = serializers.RegexField(r'^[a-z0-9_]+\.[a-z0-9_]+$', trim_whitespace=False)
+    object_id = serializers.IntegerField(min_value=1)
+    object_repr = serializers.CharField(allow_blank=True, trim_whitespace=False)
+
+
+class ActionChangeItemSerializer(ActionObjectReferenceSerializer):
+    operation = serializers.ChoiceField(choices=('created', 'updated', 'deleted'))
+    changed_fields = ChangedFields(required=False)
+
+    def validate(self, attrs):
+        requires_fields = attrs['operation'] != 'deleted'
+        if requires_fields != ('changed_fields' in attrs):
+            raise serializers.ValidationError('Only created and updated rows must include changed_fields.')
+        return attrs
+
+
+class ActionChangeDataSerializer(StrictSummarySerializer):
+    version = serializers.IntegerField(min_value=VERSION, max_value=VERSION)
+    changed_fields = ChangedFields(required=False)
+    added = serializers.IntegerField(min_value=0, required=False)
+    deleted = serializers.IntegerField(min_value=0, required=False)
+    count = serializers.IntegerField(min_value=1, required=False)
+    items = ActionChangeItemSerializer(many=True, allow_empty=False, required=False)
+    related_objects = ActionObjectReferenceSerializer(many=True, allow_empty=False, required=False)
+
+    def validate(self, attrs):
+        if len(attrs) == 1:
+            raise serializers.ValidationError('Expected change metadata.')
+        if 'items' in attrs:
+            items = attrs['items']
+            fields = list(dict.fromkeys(name for item in items for name in item.get('changed_fields', [])))
+            if attrs.get('count', len(items)) != len(items) or attrs.get('changed_fields', fields) != fields:
+                raise serializers.ValidationError('Formset summary does not match its items.')
+            attrs['count'] = len(items)
+            if fields:
+                attrs['changed_fields'] = fields
+        return attrs
 
 
 def normalize_change_data(data):
@@ -55,15 +82,7 @@ def normalize_change_data(data):
         return None
     if isinstance(data, dict):
         data = {'version': VERSION, **data}
-    error = next(_validator.iter_errors(data), None)
-    if error:
-        raise ValidationError({'change_data': f'{error.json_path}: {error.message}'})
-    if 'items' in data:
-        items = data['items']
-        fields = list(dict.fromkeys(name for item in items for name in item.get('changed_fields', [])))
-        if data.get('count', len(items)) != len(items) or data.get('changed_fields', fields) != fields:
-            raise ValidationError({'change_data': 'Formset summary does not match its items.'})
-        data['count'] = len(items)
-        if fields:
-            data['changed_fields'] = fields
-    return data
+    serializer = ActionChangeDataSerializer(data=data)
+    if not serializer.is_valid():
+        raise ValidationError({'change_data': json.dumps(serializer.errors)})
+    return serializer.validated_data

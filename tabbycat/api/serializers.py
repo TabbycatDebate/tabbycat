@@ -21,7 +21,7 @@ from rest_framework.settings import api_settings
 
 from actionlog.models import ActionLogEntry
 from actionlog.privacy import display_changes, display_snapshot
-from actionlog.schema import CHANGE_DATA_SCHEMA
+from actionlog.schema import ActionChangeDataSerializer
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from breakqual.models import BreakCategory, BreakingTeam
@@ -1218,7 +1218,7 @@ class ActionLogEntrySerializer(serializers.ModelSerializer):
     def get_object_repr(self, obj) -> Optional[str]:
         return display_snapshot(obj)
 
-    @extend_schema_field({**CHANGE_DATA_SCHEMA, 'nullable': True})
+    @extend_schema_field(ActionChangeDataSerializer(allow_null=True))
     def get_change_data(self, obj):
         return display_changes(obj)
 

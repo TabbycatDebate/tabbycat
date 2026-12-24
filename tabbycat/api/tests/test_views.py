@@ -53,8 +53,26 @@ class RootTests(APITestCase):
         schemas = response.json()['components']['schemas']
         self.assertIn('motions', schemas['Round']['properties'])
         change_data = schemas['ActionLogEntry']['properties']['change_data']
-        self.assertEqual(change_data['properties']['version']['enum'], [1])
-        self.assertIn('object_repr', change_data['properties']['items']['items']['required'])
+        self.assertTrue(change_data['nullable'])
+        self.assertEqual(change_data['allOf'][0]['$ref'], '#/components/schemas/ActionChangeData')
+        summary = schemas['ActionChangeData']
+        self.assertEqual(summary['minProperties'], 2)
+        version = summary['properties']['version']['allOf'][0]['$ref'].split('/')[-1]
+        self.assertEqual(schemas[version]['enum'], [1])
+        item = schemas['ActionChangeItem']
+        for component in (summary, item, schemas['ActionObjectReference']):
+            self.assertFalse(component['additionalProperties'])
+        for field, target in (('items', 'ActionChangeItem'), ('related_objects', 'ActionObjectReference')):
+            array = summary['properties'][field]
+            self.assertEqual(array['minItems'], 1)
+            self.assertEqual(array['items']['$ref'], '#/components/schemas/' + target)
+        self.assertIn('object_repr', item['required'])
+        self.assertTrue(item['properties']['changed_fields']['uniqueItems'])
+        deleted, changed = item['oneOf']
+        self.assertEqual(deleted['properties']['operation']['pattern'], '^deleted$')
+        self.assertIn('changed_fields', deleted['not']['required'])
+        self.assertEqual(changed['properties']['operation']['pattern'], '^(created|updated)$')
+        self.assertIn('changed_fields', changed['required'])
         for participant in ('Speaker', 'Adjudicator'):
             for field in ('email', 'phone', 'url_key'):
                 self.assertIn(field, schemas[participant]['properties'])

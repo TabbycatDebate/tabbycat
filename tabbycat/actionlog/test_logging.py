@@ -57,6 +57,11 @@ class LoggingTests(CompletedTournamentTestMixin, TestCase):
             {'items': [{**item, 'operation': 'deleted'}]}, {'items': [{**self.reference, 'operation': 'created'}]},
             {'items': [item], 'count': 2}, {'items': [item], 'changed_fields': ['name']},
             {'related_objects': [{**self.reference, 'extra': 'unsafe'}]},
+            {'added': '1'}, {'added': 1.0}, {'version': True, 'count': 1}, {'count': '2'},
+            {'changed_fields': [123]}, {'changed_fields': ['  ']}, {'changed_fields': [None]},
+            {'items': []}, {'related_objects': []}, {'items': [{**item, 'extra': 'unsafe'}]},
+            {'items': [{**item, 'object_id': '3'}]}, {'items': [{**item, 'object_repr': 42}]},
+            {'items': [{**item, 'changed_fields': [False]}]}, {'items': [{**item, 'content_type': ' venue '}]},
         ]
         with self.captureOnCommitCallbacks() as callbacks:
             for data in cases:

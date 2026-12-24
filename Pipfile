@@ -34,7 +34,6 @@ gunicorn = "*"
 sentry-sdk = "*"
 whitenoise = "*"
 drf-spectacular = "*"
-jsonschema = "*"
 daphne = "*"
 drf-link-header-pagination = "*"
 networkx = "*" # Avoid its dependencies (SciPy)

@@ -1,4 +1,7 @@
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.openapi import AutoSchema
+
+from actionlog.schema import ActionChangeDataSerializer, ActionChangeItemSerializer, StrictSummarySerializer, VERSION
 
 
 class RelationshipUpdateSchema(AutoSchema):
@@ -34,4 +37,31 @@ class RelationshipUpdateSchema(AutoSchema):
         schema = super()._map_serializer_field(field, direction, bypass_extensions)
         if path := self.removal_examples.get(field.field_name):
             schema['example'] = ['https://example.com/api/v1' + path]
+        return schema
+
+
+class ActionSummarySchema(OpenApiSerializerExtension):
+    """Add constraints from custom validation to the generated DRF components."""
+    target_class = StrictSummarySerializer
+    match_subclasses = True
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
+        schema['additionalProperties'] = False
+        properties = schema['properties']
+        if 'changed_fields' in properties:
+            fields = properties['changed_fields']
+            fields['uniqueItems'] = True
+            fields['items']['not'] = {'enum': ['DELETE']}
+        if isinstance(self.target, ActionChangeDataSerializer):
+            schema['minProperties'] = 2
+            properties['version']['enum'] = [VERSION]
+            for key in ('items', 'related_objects'):
+                properties[key]['minItems'] = 1
+        if isinstance(self.target, ActionChangeItemSerializer):
+            # Patterns keep spectacular's enum consolidation from merging the two branches.
+            schema['oneOf'] = [
+                {'properties': {'operation': {'pattern': '^deleted$'}}, 'not': {'required': ['changed_fields']}},
+                {'properties': {'operation': {'pattern': '^(created|updated)$'}}, 'required': ['changed_fields']},
+            ]
         return schema
