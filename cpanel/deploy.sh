@@ -54,6 +54,9 @@ echo "-----> Database and static files"
 echo "-----> Restart"
 mkdir -p "$HOME/tabbycat-app/tmp"
 touch "$HOME/tabbycat-app/tmp/restart.txt"
+# The web server has to be able to see the restart file
+chmod 755 "$HOME/tabbycat-app" "$HOME/tabbycat-app/tmp"
+chmod 644 "$HOME/tabbycat-app/tmp/restart.txt"
 # The supervisor in server.js starts these again, with the new code
 "$BASE/venv/bin/python" - "$BASE" <<'PY'
 import json, os, signal, sys

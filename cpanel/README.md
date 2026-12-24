@@ -45,4 +45,7 @@ and two cron jobs, to keep the site running and to back up nightly:
 - Keep one copy of the database outside the server too, especially during a tournament.
 - Email is not configured. To enable it, add `EMAIL_HOST`, `EMAIL_HOST_USER`,
   `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` to `tabbycat.env`, then restart.
+- After creating a tournament, open its admin page yourself before sharing the link. Tabbycat
+  creates the tournament's settings on the first visit, and several first visitors at the same
+  moment can get an error and leave duplicate settings behind.
 - Django 5.2 officially supports PostgreSQL 14 and newer. The full test suite passes on 13.
