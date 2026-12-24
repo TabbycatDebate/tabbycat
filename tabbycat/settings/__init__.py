@@ -26,6 +26,9 @@ elif os.environ.get('ON_HEROKU', ''):
 elif os.environ.get('ON_RENDER', ''):
     base_settings.append('render.py')
     logger.info('SPLIT_SETTINGS: imported render.py')
+elif os.environ.get('ON_CPANEL', ''):
+    base_settings.append('cpanel.py')
+    logger.info('SPLIT_SETTINGS: imported cpanel.py')
 else:
     base_settings.append('local.py')
     if os.environ.get('LOCAL_DEVELOPMENT', ''):
