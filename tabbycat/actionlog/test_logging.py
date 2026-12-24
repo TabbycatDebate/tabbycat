@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import RequestFactory, TestCase
@@ -20,6 +21,7 @@ class LoggingTests(CompletedTournamentTestMixin, TestCase):
 
     def setUp(self):
         super().setUp()
+        self.addCleanup(cache.clear)
         self.user = get_user_model().objects.create_user('logger', is_superuser=True)
         self.client.force_login(self.user)
         self.reference = {'content_type': 'venues.venue', 'object_id': 3, 'object_repr': 'Hall'}

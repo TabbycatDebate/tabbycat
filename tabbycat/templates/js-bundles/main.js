@@ -22,6 +22,7 @@ import BallotEntryContainer from '../../results/templates/BallotEntryContainer.v
 import ResultsTablesContainer from '../../results/templates/ResultsTablesContainer.vue'
 import QuestionEditorContainer from '../../registration/templates/QuestionEditorContainer.vue'
 import ScheduleEditorContainer from '../../tournaments/templates/ScheduleEditorContainer.vue'
+import ActionLogItem from '../../tournaments/templates/ActionLogItem.vue'
 import TournamentOverviewContainer from '../../tournaments/templates/TournamentOverviewContainer.vue'
 // Allocations
 import EditDebateAdjudicatorsContainer from '../../adjallocation/templates/EditDebateAdjudicatorsContainer.vue'
@@ -187,6 +188,7 @@ vueComponents.EliminationBracketContainer = EliminationBracketContainer
 vueComponents.DiversityContainer = DiversityContainer
 vueComponents.ScheduleEditorContainer = ScheduleEditorContainer
 vueComponents.QuestionEditorContainer = QuestionEditorContainer
+vueComponents.ActionLogItem = ActionLogItem
 vueComponents.TournamentOverviewContainer = TournamentOverviewContainer
 // Printables
 vueComponents.PrintableBallot = PrintableBallot

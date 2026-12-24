@@ -247,7 +247,7 @@ class ActionLogEntry(models.Model):
         from actionlog.consumers import ActionLogEntryConsumer
         group_name = ActionLogEntryConsumer.group_prefix + "_" + self.tournament.slug
         async_to_sync(get_channel_layer().group_send)(group_name, {
-            "type": "send_json",
+            "type": "action_created",
             "data": self.serialize,
         })
 

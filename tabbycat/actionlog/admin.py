@@ -5,6 +5,7 @@ from utils.admin import ModelAdmin
 
 from .models import ActionLogEntry
 from .privacy import display_changes, display_snapshot
+from .visibility import visible_actions
 
 # ==============================================================================
 # Action log
@@ -28,7 +29,8 @@ class ActionLogEntryAdmin(ModelAdmin):
         return display_changes(obj)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
+        entries = visible_actions(request.user)
+        return entries.select_related(
             'tournament', 'round', 'round__tournament', 'user', 'content_type').prefetch_related('content_object')
 
     def has_add_permission(self, request, obj=None):

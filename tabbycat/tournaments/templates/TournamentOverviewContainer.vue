@@ -11,6 +11,7 @@ const BallotsGraph = defineAsyncComponent(() => import('../../templates/graphs/B
 
 const props = defineProps({
   tournamentSlug: String,
+  historyUrl: String,
   totalDebates: Number,
   initialActions: Array,
   initialBallots: Array,
@@ -108,6 +109,11 @@ useWebSocket({
       <div class="col mt-3">
         <div class="card">
           <div class="card-body">
+            <a
+              v-if="historyUrl"
+              :href="historyUrl"
+              class="float-right small"
+            >{{ gettext('View history') }}</a>
             <h5 class="mb-0">
               {{ gettext('Latest Actions') }}
             </h5>

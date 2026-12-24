@@ -18,7 +18,8 @@
 {% block content %}
 
   <div id="vueMount">
-    <tournament-overview-container :tournament-slug="tournamentSlug"
+    <tournament-overview-container {% if show_action_history %}history-url="{% tournamenturl 'tournament-action-history' %}"{% endif %}
+                                   :tournament-slug="tournamentSlug"
                                    :initial-actions="initialActions"
                                    :initial-ballots="initialBallots"
                                    :initial-graph-data="initialGraphData"

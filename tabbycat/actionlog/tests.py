@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 from django import forms
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 
 from actionlog.mixins import LogActionMixin
@@ -22,6 +23,7 @@ class ActionLogTests(CompletedTournamentTestMixin, TestCase):
 
     def setUp(self):
         super().setUp()
+        self.addCleanup(cache.clear)
         self.user = get_user_model().objects.create_user('log-admin', is_superuser=True)
         self.client.force_login(self.user)
         self.entries = ActionLogEntry.objects.filter(user=self.user, tournament=self.tournament)

@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from actionlog.models import ActionLogEntry
+from actionlog.visibility import visible_actions
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjallocation.preformed import update_or_create_preformed_panels
 from adjfeedback.models import AdjudicatorFeedback
@@ -660,10 +661,11 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     list=extend_schema(summary="List action log entries of the tournament", parameters=[ActionLogParamsSerializer]),
     retrieve=extend_schema(summary="Get action log entry", parameters=[id_parameter]),
 )
-class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyModelViewSet):
+class ActionLogEntryViewSet(TournamentAPIMixin, ReadOnlyModelViewSet):
     """The object link can be null after deletion. The content_type (app.model),
     object_id and object_repr identify the logged object at the time of the action.
     Names follow current tournament anonymity settings, including historical snapshots.
+    Entries require the corresponding resource permissions, including for nested objects.
     Older entries may have no snapshot or change_data.
 
     Version 1 of change_data contains field names only, never old or new values.
@@ -677,11 +679,14 @@ class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyM
 
     serializer_class = serializers.ActionLogEntrySerializer
 
+    permission_classes = [PerTournamentPermissionRequired]
     list_permission = Permission.VIEW_ACTIONLOGENTRIES
 
     def get_queryset(self):
         # The URLs of affected debates, ballots and panels include their round
-        return super().get_queryset().select_related('tournament', 'round__tournament', 'content_type').prefetch_related(
+        return visible_actions(self.request.user, self.tournament).select_related(
+            'tournament', 'round__tournament', 'content_type',
+        ).prefetch_related(
             GenericPrefetch('content_object', [
                 BallotSubmission.objects.select_related('debate__round'),
                 Debate.objects.select_related('round'),
