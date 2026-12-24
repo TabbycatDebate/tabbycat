@@ -78,3 +78,43 @@ class TestPullupPenalty(unittest.TestCase):
         rooms = [(3, {3, 2})]
         costs = generator.generate_cost_matrix(rooms)
         self.assertEqual(costs[0], costs[1])
+
+
+class TestSwingTeamPlacement(unittest.TestCase):
+    def test_swing_teams_are_reserved_to_the_lowest_rooms(self):
+        regular = [TestTeam(i, 'A', points=p, side_history=[0, 0, 0, 0])
+            for i, p in enumerate([6, 6, 6, 5, 4, 4, 2, 1, 0])]
+        swings = [TestTeam(i, 'S', points=9, is_swing=True, side_history=[0, 0, 0, 0])
+            for i in range(9, 16)]
+        teams = regular + swings
+
+        for method in ['anywhere', 'one_room']:
+            with self.subTest(pullup=method):
+                draw = BPHungarianDrawGenerator(teams, pullup=method,
+                    swing_teams_in_bottom_brackets=True).generate()
+
+                self.assertCountEqual([team for room in draw for team in room.teams], teams)
+                self.assertCountEqual([team for room in draw[:2] for team in room.teams], regular[:-1])
+                self.assertCountEqual([team for room in draw[2:] for team in room.teams], swings + regular[-1:])
+                self.assertTrue(any('pullup' in draw[0].get_team_flags(team) for team in draw[0].teams))
+                for room in draw[2:]:
+                    for team in room.teams:
+                        self.assertNotIn('pullup', room.get_team_flags(team))
+                self.assertEqual([team.points for team in swings], [9] * len(swings))
+
+    def test_swing_team_points_determine_placement_by_default(self):
+        teams = [TestTeam(i, 'A', points=3 if i < 4 else 0, is_swing=i == 0,
+            side_history=[0, 0, 0, 0]) for i in range(8)]
+
+        draw = BPHungarianDrawGenerator(teams).generate()
+
+        self.assertIn(teams[0], draw[0].teams)
+
+    def test_draw_with_only_swing_teams(self):
+        teams = [TestTeam(i, 'S', points=i, is_swing=True, side_history=[0, 0, 0, 0]) for i in range(4)]
+
+        draw = BPHungarianDrawGenerator(teams, swing_teams_in_bottom_brackets=True).generate()
+
+        self.assertEqual(len(draw), 1)
+        self.assertCountEqual(draw[0].teams, teams)
+        self.assertTrue(all(not draw[0].get_team_flags(team) for team in teams))

@@ -69,6 +69,8 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
                            count (``npullups``) when assigning them to a debate
                            above their points bracket. Set to 0 to disable.
                            See WUDC constitution s36.2.7.
+
+        "swing_teams_in_bottom_brackets" - Reserve the lowest rooms for swing teams.
     """
 
     requires_even_teams = True
@@ -81,6 +83,7 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
         "exponent"         : 4.0,
         "assignment_method": "hungarian_preshuffled",
         "pullup_penalty"   : 0,
+        "swing_teams_in_bottom_brackets": False,
     }
 
     def __init__(self, *args, **kwargs):
@@ -89,13 +92,21 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
         self.check_teams_for_attribute("side_history")
         if self.options["pullup_penalty"]:
             self.check_teams_for_attribute("npullups")
+        self.swing_teams = set()
+        if self.options["swing_teams_in_bottom_brackets"]:
+            self.swing_teams = {team for team in self.teams if getattr(team, "is_swing", False)}
         self.munkres = munkres.Munkres()
 
     def generate(self):
-        self._rooms = self.define_rooms([team.points for team in self.teams])
-        self._costs = self.generate_cost_matrix(self._rooms)
+        if self.swing_teams:
+            points = [team.points for team in self.teams if team not in self.swing_teams]
+            self._rooms, swing_rooms = self.define_rooms_with_swings(points, len(self.swing_teams), self.define_rooms)
+        else:
+            self._rooms = self.define_rooms([team.points for team in self.teams])
+            swing_rooms = 0
+        self._costs = self.generate_cost_matrix(self._rooms, swing_rooms)
         self._indices = self.solve_assignment(self._costs)
-        self._draw = self.make_pairings(self._rooms, self._indices)
+        self._draw = self.make_pairings(self._rooms, self._indices, swing_rooms)
 
         self.annotate_team_flags(self._draw)  # operates in-place
         return self._draw
@@ -114,6 +125,17 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
         be in that room."""
         function = self.get_option_function("pullup", self.DEFINE_ROOM_FUNCTIONS)
         return function(points)
+
+    @staticmethod
+    def define_rooms_with_swings(points, swing_count, define_rooms):
+        # Reserve just enough whole rooms, leaving a multiple of four teams above them.
+        swing_rooms = (swing_count + 3) // 4
+        points = sorted(points, reverse=True)
+        upper_count = len(points) + swing_count - 4 * swing_rooms
+        rooms = define_rooms(points[:upper_count])
+        fillers = points[upper_count:]
+        level = max(fillers, default=points[-1] if points else 0)
+        return rooms + [(level, set(fillers))] * swing_rooms, swing_rooms
 
     @staticmethod
     def _define_rooms_anywhere(points):
@@ -231,14 +253,14 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
             return 0
         return team.npullups * pullup_penalty
 
-    def generate_cost_matrix(self, rooms):
+    def generate_cost_matrix(self, rooms, swing_rooms=0):
         """Returns a cost matrix for the tournament.
         Rows (inner lists) are teams, in the same order as in `self.teams`.
         Columns (elements) are positions in rooms, ordered first by room in the
         order returned by `rooms`, then in speaking order (OG, OO, CG, CO).
         Rules:
-         - if the team (given its points) is not allowed in the room, use
-           DISALLOWED.
+         - if the team is not eligible for the room, use DISALLOWED. Swing teams
+           are eligible only for the reserved rooms. Other teams use points.
          - otherwise, for each position, use the position cost for that position
            (for a team with that position history), raised to the exponent.
          - if the team would be pulled up into the room (its points are below
@@ -252,11 +274,13 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
         costs = []
         for team in self.teams:
             row = []
-            for level, allowed in rooms:
-                if team.points not in allowed:
+            for index, (level, allowed) in enumerate(rooms):
+                reserved = index >= len(rooms) - swing_rooms
+                eligible = reserved if team in self.swing_teams else team.points in allowed
+                if not eligible:
                     row.extend([munkres.DISALLOWED] * 4)
                 else:
-                    pullup_cost = self.get_pullup_cost(team, level, pullup_penalty)
+                    pullup_cost = 0 if reserved else self.get_pullup_cost(team, level, pullup_penalty)
                     row.extend([cost(pos, team.side_history) ** exponent + pullup_cost
                             for pos in range(4)])
             assert len(row) == nteams
@@ -298,7 +322,7 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
 
     # Make pairings
 
-    def make_pairings(self, rooms, indices):
+    def make_pairings(self, rooms, indices, swing_rooms=0):
         """Creates the PolyPairing objects. Also flags pull-up rooms."""
         teams_in_room = [[None, None, None, None] for i in range(len(indices) // 4)]
         for t, r in indices:
@@ -306,12 +330,15 @@ class BPHungarianDrawGenerator(BaseBPDrawGenerator):
 
         pairings = []
         for i, ((level, allowed), teams) in enumerate(zip(rooms, teams_in_room), start=1):
-            points_in_room = set(team.points for team in teams)
+            points_in_room = {team.points for team in teams if team not in self.swing_teams}
             if not all([x in allowed for x in points_in_room]):
                 logger.error("Teams with points %s in room that should only have %s", allowed, points_in_room)
             pairing = PolyPairing(teams=teams, bracket=level, room_rank=i, num_sides=4)
             pairings.append(pairing)
 
+            # Reserved rooms are filled from the bottom, outside normal pull-ups.
+            if i > len(rooms) - swing_rooms:
+                continue
             for team in teams:
                 if team.points < max(points_in_room):
                     self.add_team_flag(team, "pullup")
