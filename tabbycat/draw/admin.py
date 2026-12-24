@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _, ngettext
 
+from actionlog.models import ActionLogEntry
 from adjallocation.models import DebateAdjudicator
 from utils.admin import ModelAdmin, TabbycatModelAdminFieldsMixin
 
@@ -50,6 +51,10 @@ class DebateAdmin(ModelAdmin):
     inlines = (DebateTeamInline, DebateAdjudicatorInline)
     raw_id_fields = ('venue',)
     actions = ('mark_as_sides_confirmed', 'mark_as_sides_not_confirmed')
+
+    action_log_type_created = ActionLogEntry.ActionType.DEBATE_CREATE
+    action_log_type_updated = ActionLogEntry.ActionType.DEBATE_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.DEBATE_DELETE
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(

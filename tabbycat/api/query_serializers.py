@@ -1,6 +1,7 @@
 from django.db.models import TextChoices
 from rest_framework import serializers
 
+from actionlog.models import ActionLogEntry
 from breakqual.models import BreakCategory
 from participants.models import Adjudicator, Region, SpeakerCategory
 from standings.speakers import SpeakerStandingsGenerator
@@ -8,6 +9,25 @@ from standings.teams import TeamStandingsGenerator
 from tournaments.models import Round
 
 from . import fields
+
+
+class ActionLogParamsSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=ActionLogEntry.ActionType.choices, required=False)
+    agent = serializers.ChoiceField(choices=ActionLogEntry.Agent.choices, required=False)
+    user = serializers.IntegerField(min_value=1, required=False, help_text="User ID.")
+    round = fields.TournamentSlugRelatedField(
+        slug_field='seq', queryset=Round.objects, required=False, help_text="Round sequence number.")
+    content_type = serializers.RegexField(r'^[a-z0-9_]+\.[a-z0-9_]+$', required=False,
+        help_text="Object type in app.model format, e.g. venues.venue.")
+    since = serializers.DateTimeField(required=False, help_text="Include actions at or after this ISO 8601 timestamp.")
+    until = serializers.DateTimeField(required=False, help_text="Exclude actions at or after this ISO 8601 timestamp.")
+    ordering = serializers.ChoiceField(choices=['timestamp', '-timestamp'], default='timestamp',
+        help_text="Oldest first by default. Use -timestamp for newest first. Ties follow entry ID in the same direction.")
+
+    def validate(self, attrs):
+        if 'since' in attrs and 'until' in attrs and attrs['since'] >= attrs['until']:
+            raise serializers.ValidationError({'until': 'Must be later than since.'})
+        return attrs
 
 
 class InstitutionParamsSerializer(serializers.Serializer):

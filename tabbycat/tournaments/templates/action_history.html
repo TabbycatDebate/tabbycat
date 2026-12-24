@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n debate_tags %}
+
+{% block page-title %}{% translate "Action History" %}{% endblock %}
+{% block head-title %}{% translate "Action History" %}{% endblock %}
+
+{% block content %}
+  <a href="{% tournamenturl 'tournament-admin-home' %}">← {% translate "Overview" %}</a>
+  <div class="card mt-3">
+    <form class="card-body row g-2 align-items-end" method="get">
+      <div class="col-md-5 mb-2">
+        <label for="type">{% translate "Action" %}</label>
+        <select class="form-select" name="type" id="type">
+          <option value="">{% translate "All actions" %}</option>
+          {% for value, label in types %}
+            <option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 mb-2">
+        <label for="agent">{% translate "Source" %}</label>
+        <select class="form-select" name="agent" id="agent">
+          <option value="">{% translate "All sources" %}</option>
+          {% for value, label in agents %}
+            <option value="{{ value }}" {% if request.GET.agent == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md mb-2">
+        <label for="user">{% translate "Username" %}</label>
+        <input class="form-control" name="user" id="user" value="{{ request.GET.user }}">
+      </div>
+      <div class="col-md-auto mb-2">
+        <button class="btn btn-primary">{% translate "Filter" %}</button>
+        <a class="btn btn-link" href="{{ request.path }}">{% translate "Clear" %}</a>
+      </div>
+    </form>
+    <div id="vueMount">
+      <action-history-banner tournament-slug="{{ tournament.slug }}"
+                             refresh-url="{% querystring page=1 %}"
+                             :actions="actions"></action-history-banner>
+      <ul class="list-group list-group-flush">
+        {% if actions %}
+          <action-log-item v-for="action in actions" :key="action.id" :item="action"></action-log-item>
+        {% else %}
+          <li class="list-group-item text-secondary">{% translate "No matching actions." %}</li>
+        {% endif %}
+      </ul>
+    </div>
+    {% if page.has_other_pages %}
+      <div class="card-footer d-flex justify-content-between">
+        <span>{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">{% translate "Newer" %}</a>{% endif %}</span>
+        {% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}
+        <span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">{% translate "Older" %}</a>{% endif %}</span>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block js %}
+  {{ actions|json_script:"history-actions" }}
+  <script>
+    window.vueData = { actions: JSON.parse(document.getElementById('history-actions').textContent) }
+  </script>
+  {{ block.super }}
+{% endblock %}

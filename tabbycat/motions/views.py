@@ -82,7 +82,19 @@ class EditMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, ModelFormS
         roundmotions = self.round.roundmotion_set.filter(motion=OuterRef('pk'))
         return self.round.motion_set.all().order_by(Subquery(roundmotions.values('seq')[:1]))
 
-    def formset_valid(self, formset):
+    def log_formset_changes(self, changes):
+        for obj, item in changes:
+            action = self.action_log_type
+            if isinstance(obj, Motion):
+                if item['operation'] == 'deleted':
+                    action = ActionLogEntry.ActionType.MOTION_DELETE
+                item['object_repr'] = obj.reference
+            else:
+                # Copying a motion edits the round association, not the motion.
+                obj = obj.motion
+            self.log_action(type=action, content_object=obj, change_data={'items': [item]})
+
+    def save_formset(self, formset):
         motions = formset.save(commit=False)
         for motion in motions:
             motion.created = motion.pk is None
@@ -100,7 +112,6 @@ class EditMotionsView(AdministratorMixin, LogActionMixin, RoundMixin, ModelFormS
                 continue
 
             RoundMotion(motion=motion, round=self.round, seq=i).save()
-            self.log_action(content_object=motion)
 
         return self.show_message(len(motions), len(formset.deleted_objects))
 
@@ -124,15 +135,13 @@ class CopyMotionsView(EditMotionsView):
     def get_formset_queryset(self):
         return self.round.roundmotion_set.all()
 
-    def formset_valid(self, formset):
+    def save_formset(self, formset):
         motions = formset.save(commit=False)
         for i, motion in enumerate(motions, start=1):
             if not self.tournament.pref('enable_motions'):
                 motion.seq = i
             motion.round = self.round
             motion.save()
-
-            self.log_action(content_object=motion.motion)
 
         for rm in formset.deleted_objects:
             rm.delete()
@@ -228,7 +237,7 @@ class UnreleaseMotionsView(BaseReleaseMotionsView):
 class ReleaseInfoSlidesView(BaseReleaseMotionsView):
     edit_permission = Permission.RELEASE_MOTION
 
-    action_log_type = ActionLogEntry.ActionType.MOTIONS_RELEASE
+    action_log_type = ActionLogEntry.ActionType.INFO_SLIDE_RELEASE
     motions_status = Round.MotionsStatus.INFO_SLIDES_RELEASED
 
     @property

@@ -10,6 +10,7 @@ urlpatterns = [
     path('admin/',
         views.TournamentAdminHomeView.as_view(),
         name='tournament-admin-home'),
+    path('admin/actions/', views.ActionHistoryView.as_view(), name='tournament-action-history'),
     path('assistant/',
         views.TournamentAssistantHomeView.as_view(),
         name='tournament-assistant-home'),

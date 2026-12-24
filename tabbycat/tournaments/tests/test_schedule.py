@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import formats, timezone
 
+from actionlog.models import ActionLogEntry
 from tournaments.models import ScheduleEvent, Tournament
 from users.models import UserPermission
 from users.permissions import Permission
@@ -66,6 +67,19 @@ class SetTournamentScheduleViewTest(TestCase):
         self.assertEqual(event.title, 'Opening briefing')
         self.assertEqual(event.type, ScheduleEvent.Types.BRIEFING)
 
+    @timezone.override('Australia/Melbourne')
+    def test_deleted_event_keeps_local_time_in_action_log(self):
+        event = self.create_event('Lunch', 15, 12)
+        response = self.client.post(self.url, {
+            'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '1',
+            'form-0-id': event.pk, 'form-0-DELETE': 'on',
+        })
+        self.assertRedirects(response, self.url)
+        entry = ActionLogEntry.objects.get(tournament=self.tournament, type=ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE)
+        self.assertIn('12:00:00+10:00', entry.object_repr)
+        self.assertEqual(entry.object_repr, str(event))
+        self.assertEqual(entry.change_data['items'][0]['object_repr'], entry.object_repr)
+
     def test_persisted_events_can_be_updated_and_deleted(self):
         deleted = self.create_event('Registration', 15, 9)
         updated = self.create_event('Briefing', 15, 10)
@@ -95,6 +109,18 @@ class SetTournamentScheduleViewTest(TestCase):
 
         self.assertRedirects(response, self.url)
         self.assertFalse(ScheduleEvent.objects.filter(pk=deleted.pk).exists())
+        entries = ActionLogEntry.objects.filter(tournament=self.tournament, user=self.user)
+        self.assertEqual(entries.count(), 2)
+        edit = entries.get(type=ActionLogEntry.ActionType.SCHEDULE_EVENT_EDIT)
+        self.assertEqual(edit.change_data['items'][0]['operation'], 'updated')
+        self.assertEqual(edit.change_data['items'][0]['object_id'], updated.pk)
+        entry = entries.get(type=ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE)
+        self.assertEqual(entry.change_data['items'], [{
+            'operation': 'deleted', 'content_type': 'tournaments.scheduleevent',
+            'object_id': deleted.pk, 'object_repr': entry.object_repr,
+        }])
+        self.assertEqual(entry.object_id, deleted.pk)
+        self.assertIn(deleted.title, entry.serialize["param"])
         updated.refresh_from_db()
         self.assertEqual(updated.title, 'Opening briefing')
 

@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Max, Min, Q
 from django.forms import Select
+from django.http import HttpResponseRedirect
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from django.views.generic import TemplateView
 
@@ -148,12 +149,13 @@ class VenueCategoriesView(LogActionMixin, AdministratorMixin, TournamentMixin, M
     def get_formset_queryset(self):
         return self.tournament.venuecategory_set.all()
 
-    def formset_valid(self, formset):
+    def save_formset(self, formset):
         self.instances = formset.save(commit=False)
         if self.instances:
             for category in self.instances:
                 category.tournament = self.tournament
                 category.save()
+            formset.save_m2m()
 
             message = ngettext("Saved room category: %(list)s",
                 "Saved venue categories: %(list)s",
@@ -165,7 +167,7 @@ class VenueCategoriesView(LogActionMixin, AdministratorMixin, TournamentMixin, M
 
         if "add_more" in self.request.POST:
             return redirect_tournament('venues-categories', self.tournament)
-        return super().formset_valid(formset)
+        return HttpResponseRedirect(self.get_success_url())
 
     def get_success_url(self, *args, **kwargs):
         return reverse_tournament('importer-simple-index', self.tournament)

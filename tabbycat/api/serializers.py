@@ -20,6 +20,8 @@ from rest_framework.fields import get_error_detail, SkipField
 from rest_framework.settings import api_settings
 
 from actionlog.models import ActionLogEntry
+from actionlog.privacy import display_changes, display_snapshot
+from actionlog.schema import ActionChangeDataSerializer
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback, AdjudicatorFeedbackQuestion
 from breakqual.models import BreakCategory, BreakingTeam
@@ -1196,14 +1198,39 @@ class ScheduleEventSerializer(serializers.ModelSerializer):
 
 
 class ActionLogEntrySerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        if getattr(instance, 'restricted', False):
+            fields = ('id', 'type', 'timestamp', 'user', 'agent')
+            return {'restricted': True, **{
+                name: self.fields[name].to_representation(getattr(instance, name)) if getattr(instance, name) is not None else None
+                for name in fields
+            }}
+        return super().to_representation(instance)
+
     url = fields.TournamentHyperlinkedIdentityField(view_name='api-actionlogentry-detail')
     round = fields.TournamentHyperlinkedRelatedField(
         view_name='api-round-detail', lookup_field='seq', lookup_url_kwarg='round_seq', read_only=True, allow_null=True)
     object = fields.ActionLogContentObjectField(source='content_object')
+    content_type = serializers.SerializerMethodField()
+    object_repr = serializers.SerializerMethodField()
+    change_data = serializers.SerializerMethodField()
+
+    def get_object_repr(self, obj) -> Optional[str]:
+        return display_snapshot(obj)
+
+    @extend_schema_field(ActionChangeDataSerializer(allow_null=True))
+    def get_change_data(self, obj):
+        return display_changes(obj)
+
+    def get_content_type(self, obj) -> Optional[str]:
+        if obj.content_type_id:
+            return f'{obj.content_type.app_label}.{obj.content_type.model}'
+        return None
 
     class Meta:
         model = ActionLogEntry
-        fields = ('id', 'url', 'type', 'timestamp', 'user', 'ip_address', 'agent', 'round', 'object')
+        fields = ('id', 'url', 'type', 'timestamp', 'user', 'ip_address', 'agent', 'round', 'object',
+                  'content_type', 'object_id', 'object_repr', 'change_data')
 
     def get_fields(self):
         fields = super().get_fields()

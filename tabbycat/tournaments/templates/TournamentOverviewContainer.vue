@@ -2,6 +2,7 @@
 import _ from 'lodash'
 
 import { computed, defineAsyncComponent, ref, toRef } from 'vue'
+import ActionLogItem from './ActionLogItem.vue'
 import UpdatesList from '../../templates/graphs/UpdatesList.vue'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
 import { useDjangoI18n } from '../../templates/composables/useDjangoI18n.js'
@@ -10,6 +11,7 @@ const BallotsGraph = defineAsyncComponent(() => import('../../templates/graphs/B
 
 const props = defineProps({
   tournamentSlug: String,
+  historyUrl: String,
   totalDebates: Number,
   initialActions: Array,
   initialBallots: Array,
@@ -107,15 +109,20 @@ useWebSocket({
       <div class="col mt-3">
         <div class="card">
           <div class="card-body">
+            <a
+              v-if="historyUrl"
+              :href="historyUrl"
+              class="float-end small"
+            >{{ gettext('View history') }}</a>
             <h5 class="mb-0">
               {{ gettext('Latest Actions') }}
             </h5>
           </div>
           <ul
-            v-if="permissions.actionlog"
+            v-if="permissions.actionlog && actionLogs.length"
             class="list-group list-group-flush"
           >
-            <updates-list
+            <action-log-item
               v-for="action in actionLogs"
               :key="action.id"
               :item="action"

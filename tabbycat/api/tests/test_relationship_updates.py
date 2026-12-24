@@ -9,6 +9,7 @@ from django.urls import reverse
 from rest_framework.serializers import ModelSerializer
 from rest_framework.test import APIClient, APIRequestFactory, APITestCase, APITransactionTestCase
 
+from actionlog.models import ActionLogEntry
 from participants.models import Adjudicator, Institution, Team
 from tournaments.models import Tournament
 from utils.misc import reverse_tournament
@@ -67,6 +68,16 @@ class RelationshipUpdateTests(APITestCase):
                     response = getattr(self.client, method)(self.link(endpoint, participant), data)
                     self.assert_conflicts(response, participant, name, expected)
                     self.assertEqual(participant.institution, institution)
+
+    def test_conflict_removal_only_logs_changed_membership_once(self):
+        old, keep = self.institutions[:2]
+        self.team.institution_conflicts.set([old, keep])
+        url = self.link('api-team-detail', self.team)
+        data = {'remove_institution_conflicts': [self.link('api-global-institution-detail', old)]}
+        for _ in range(2):
+            self.assertEqual(self.client.patch(url, data).status_code, 200)
+        entry = ActionLogEntry.objects.get(tournament=self.tournament, type=ActionLogEntry.ActionType.TEAM_EDIT)
+        self.assertEqual(entry.change_data, {'version': 1, 'changed_fields': ['institution_conflicts']})
 
     def test_explicit_add_remove_and_retries(self):
         for participant, endpoint, name, objects, related_endpoint in self.cases:

@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from actionlog.models import ActionLogEntry
 from utils.admin import ModelAdmin, TabbycatModelAdminFieldsMixin
 
 from .models import DebateTeamMotionPreference, Motion, RoundMotion
@@ -13,6 +14,10 @@ from .models import DebateTeamMotionPreference, Motion, RoundMotion
 class MotionAdmin(TabbycatModelAdminFieldsMixin, ModelAdmin):
     list_display = ('reference', 'text')
     list_filter = ('rounds',)
+
+    action_log_type_created = ActionLogEntry.ActionType.MOTION_EDIT
+    action_log_type_updated = ActionLogEntry.ActionType.MOTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.MOTION_DELETE
 
 
 @admin.register(DebateTeamMotionPreference)

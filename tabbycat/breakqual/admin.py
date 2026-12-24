@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from actionlog.models import ActionLogEntry
 from utils.admin import ModelAdmin
 
 from .models import BreakCategory, BreakingTeam
@@ -15,6 +16,10 @@ class BreakCategoryAdmin(ModelAdmin):
                     'priority', 'is_general', 'rule')
     list_filter = ('tournament', )
     ordering = ('tournament', 'seq')
+
+    action_log_type_created = ActionLogEntry.ActionType.BREAK_CATEGORIES_EDIT
+    action_log_type_updated = ActionLogEntry.ActionType.BREAK_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.BREAK_CATEGORY_DELETE
 
 
 # ==============================================================================

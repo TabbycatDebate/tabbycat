@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.prefetch import GenericPrefetch
+from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, prefetch_related_objects, Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
@@ -22,6 +23,7 @@ from formtools.wizard.views import SessionWizardView
 
 from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
+from actionlog.visibility import filter_history, visible_actions
 from adjallocation.models import PreformedPanel
 from adjfeedback.models import AdjudicatorBaseScoreHistory, AdjudicatorFeedback
 from breakqual.models import BreakCategory
@@ -38,7 +40,7 @@ from utils.misc import redirect_round, redirect_tournament, reverse_round, rever
 from utils.mixins import (AdministratorMixin, AssistantMixin, CacheMixin, TabbycatPageTitlesMixin,
                           WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin)
 from utils.tables import TabbycatTableBuilder
-from utils.views import ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
+from utils.views import FormSetMixin, ModelFormSetView, PostOnlyRedirectView, VueTableTemplateView
 from venues.models import Venue
 
 from .forms import (clear_all_round_caches, RoundRobinPrelimSetupForm, RoundWeightForm, ScheduleEventForm,
@@ -87,6 +89,50 @@ class TournamentPublicHomeView(CacheMixin, TournamentMixin, TemplateView):
         return super().get_context_data(**kwargs)
 
 
+def overview_actions(user, tournament):
+    return visible_actions(user, tournament).select_related(
+        'content_type', 'tournament', 'user',
+    ).order_by('-timestamp', '-pk')
+
+
+def prefetch_action_objects(actions):
+    logged_ballots = BallotSubmission.objects.select_related('debate__round__tournament').prefetch_related(
+        Prefetch('debate__debateteam_set', queryset=DebateTeam.objects.select_related('team')),
+    )
+    # GenericPrefetch resolves the content type of every supplied queryset.
+    logged_models = {action.content_type.model_class() for action in actions if action.content_type_id}
+    content_querysets = [
+        logged_ballots,
+        AdjudicatorBaseScoreHistory.objects.select_related('adjudicator'),
+        AdjudicatorFeedback.objects.select_related('adjudicator'),
+        PreformedPanel.objects.select_related('round'),
+        ScheduleEvent.objects.select_related('tournament', 'round'),
+        SpeakerCategory.objects.select_related('tournament'),
+        Team.objects.select_related('tournament'),
+        TournamentInstitution.objects.select_related('tournament', 'institution'),
+        Venue.objects.prefetch_related('venuecategory_set'),
+    ]
+    prefetch_related_objects(actions, GenericPrefetch(
+        'content_object', [queryset for queryset in content_querysets if queryset.model in logged_models],
+    ))
+
+
+class ActionHistoryView(AdministratorMixin, TournamentMixin, TemplateView):
+    template_name = 'action_history.html'
+    view_permission = True
+
+    def get_context_data(self, **kwargs):
+        actions = overview_actions(self.request.user, self.tournament)
+        params = self.request.GET
+        actions = filter_history(actions, params)
+        page = Paginator(actions, 50).get_page(params.get('page'))
+        prefetch_action_objects(page.object_list)
+        return super().get_context_data(
+            page=page, types=ActionLogEntry.ActionType.choices, agents=ActionLogEntry.Agent.choices,
+            actions=[a.serialize for a in page], **kwargs,
+        )
+
+
 class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin, WarnAboutLegacySendgridConfigVarsMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
@@ -98,30 +144,11 @@ class BaseTournamentDashboardHomeView(TournamentMixin, WarnAboutDatabaseUseMixin
         kwargs["readthedocs_version"] = settings.READTHEDOCS_VERSION
         kwargs["blank"] = not (t.team_set.exists() or t.adjudicator_set.exists() or t.venue_set.exists())
 
-        action_perm = has_permission(self.request.user, 'view.actionlogentry', self.tournament)
+        action_perm = self.request.user.is_authenticated
         if action_perm:
-            logged_ballots = BallotSubmission.objects.select_related('debate__round__tournament').prefetch_related(
-                Prefetch('debate__debateteam_set', queryset=DebateTeam.objects.select_related('team')),
-            )
-            actions = list(ActionLogEntry.objects.filter(tournament=t).select_related(
-                'content_type', 'tournament', 'user',
-            ).order_by('-timestamp')[:updates])
-            # GenericPrefetch resolves the content type of every supplied queryset.
-            logged_models = {action.content_type.model_class() for action in actions if action.content_type_id}
-            content_querysets = [
-                logged_ballots,
-                AdjudicatorBaseScoreHistory.objects.select_related('adjudicator'),
-                AdjudicatorFeedback.objects.select_related('adjudicator'),
-                PreformedPanel.objects.select_related('round'),
-                ScheduleEvent.objects.select_related('tournament', 'round'),
-                SpeakerCategory.objects.select_related('tournament'),
-                Team.objects.select_related('tournament'),
-                TournamentInstitution.objects.select_related('tournament', 'institution'),
-                Venue.objects.prefetch_related('venuecategory_set'),
-            ]
-            prefetch_related_objects(actions, GenericPrefetch(
-                'content_object', [queryset for queryset in content_querysets if queryset.model in logged_models],
-            ))
+            kwargs['show_action_history'] = True
+            actions = list(overview_actions(self.request.user, t)[:updates])
+            prefetch_action_objects(actions)
             kwargs["initialActions"] = json.dumps([a.serialize for a in actions])
         else:
             kwargs["initialActions"] = json.dumps([])
@@ -449,7 +476,7 @@ class StyleGuideView(TemplateView, TabbycatPageTitlesMixin):
     page_subtitle = 'Contextual sub title'
 
 
-class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSetView):
+class SetTournamentScheduleView(AdministratorMixin, LogActionMixin, TournamentMixin, ModelFormSetView):
     template_name = 'tournament_schedule_edit.html'
     formset_model = ScheduleEvent
     form_class = ScheduleEventForm
@@ -573,7 +600,17 @@ class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSe
         context['schedule_editor_data'] = self._serialize_schedule_editor(context['formset'], can_edit)
         return context
 
-    def formset_valid(self, formset):
+    def log_formset_changes(self, changes):
+        actions = {
+            'created': ActionLogEntry.ActionType.SCHEDULE_EVENT_CREATE,
+            'updated': ActionLogEntry.ActionType.SCHEDULE_EVENT_EDIT,
+            'deleted': ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE,
+        }
+        for event, item in changes:
+            self.log_action(type=actions[item['operation']], content_object=event,
+                            change_data={'items': [item]})
+
+    def save_formset(self, formset):
         instances = formset.save(commit=False)
         for ev in instances:
             ev.tournament = self.tournament
@@ -590,7 +627,7 @@ class SetTournamentScheduleView(AdministratorMixin, TournamentMixin, ModelFormSe
             f"Saved {nsaved} event(s), deleted {ndeleted}.",
         )
 
-        return super().formset_valid(formset)
+        return FormSetMixin.formset_valid(self, formset)
 
     def get_success_url(self):
         return reverse_tournament('tournament-set-schedule', self.tournament)

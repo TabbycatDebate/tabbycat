@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from actionlog.models import ActionLogEntry
+from actionlog.visibility import visible_actions
 from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjallocation.preformed import update_or_create_preformed_panels
 from adjfeedback.models import AdjudicatorFeedback
@@ -52,7 +53,7 @@ from .fields import ParticipantAvailabilityForeignKeyField
 from .mixins import AdministratorAPIMixin, APILogActionMixin, PublicAPIMixin, RoundAPIMixin, TournamentAPIMixin, TournamentPublicAPIMixin
 from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
 from .query_serializers import (
-    AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
+    ActionLogParamsSerializer, AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
     TeamStandingsParamsSerializer,
 )
@@ -144,6 +145,7 @@ class TournamentViewSet(APILogActionMixin, ModelViewSet):
     lookup_url_kwarg = 'tournament_slug'
     action_log_type_created = ActionLogEntry.ActionType.TOURNAMENT_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.TOURNAMENT_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.TOURNAMENT_DELETE
 
 
 @extend_schema(tags=['tournaments'], parameters=[tournament_parameter])
@@ -192,6 +194,7 @@ class RoundViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     lookup_url_kwarg = 'round_seq'
     action_log_type_created = ActionLogEntry.ActionType.ROUND_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.ROUND_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.ROUND_DELETE
 
     create_permission = Permission.CREATE_ROUND
     update_permission = Permission.EDIT_ROUND
@@ -218,6 +221,7 @@ class MotionViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
     access_operator = any
     action_log_type_created = ActionLogEntry.ActionType.MOTION_EDIT
     action_log_type_updated = ActionLogEntry.ActionType.MOTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.MOTION_DELETE
 
     list_permission = Permission.VIEW_MOTION
     create_permission = Permission.EDIT_MOTION
@@ -244,6 +248,7 @@ class BreakCategoryViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.BreakCategorySerializer
     action_log_type_created = ActionLogEntry.ActionType.BREAK_CATEGORIES_EDIT
     action_log_type_updated = ActionLogEntry.ActionType.BREAK_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.BREAK_CATEGORY_DELETE
 
     list_permission = Permission.VIEW_BREAK_CATEGORIES
     create_permission = Permission.EDIT_BREAK_CATEGORIES
@@ -264,6 +269,7 @@ class SpeakerCategoryViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.SpeakerCategorySerializer
     action_log_type_created = ActionLogEntry.ActionType.SPEAKER_CATEGORIES_EDIT
     action_log_type_updated = ActionLogEntry.ActionType.SPEAKER_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.SPEAKER_CATEGORY_DELETE
 
     list_permission = Permission.VIEW_SPEAKER_CATEGORIES
     create_permission = Permission.EDIT_SPEAKER_CATEGORIES
@@ -382,6 +388,7 @@ class InstitutionViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     access_preference = 'public_institutions_list'
     action_log_type_created = ActionLogEntry.ActionType.INSTITUTION_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.INSTITUTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.INSTITUTION_DELETE
 
     list_permission = Permission.VIEW_INSTITUTIONS
     create_permission = Permission.ADD_INSTITUTIONS
@@ -433,6 +440,7 @@ class TeamViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
     access_preference = 'public_participants'
     action_log_type_created = ActionLogEntry.ActionType.TEAM_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.TEAM_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.TEAM_DELETE
 
     list_permission = Permission.VIEW_TEAMS
     create_permission = Permission.ADD_TEAMS
@@ -476,6 +484,7 @@ class AdjudicatorViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
     access_preference = 'public_participants'
     action_log_type_created = ActionLogEntry.ActionType.ADJUDICATOR_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.ADJUDICATOR_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.ADJUDICATOR_DELETE
 
     list_permission = Permission.VIEW_ADJUDICATORS
     create_permission = Permission.ADD_ADJUDICATORS
@@ -551,6 +560,7 @@ class SpeakerViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelViewSet)
     access_preference = 'public_participants'
     action_log_type_created = ActionLogEntry.ActionType.SPEAKER_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.SPEAKER_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.SPEAKER_DELETE
 
     list_permission = Permission.VIEW_TEAMS
     create_permission = Permission.ADD_TEAMS
@@ -583,6 +593,7 @@ class VenueViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.VenueSerializer
     action_log_type_created = ActionLogEntry.ActionType.VENUE_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.VENUE_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.VENUE_DELETE
 
     list_permission = Permission.VIEW_ROOMS
     create_permission = Permission.ADD_ROOMS
@@ -608,6 +619,7 @@ class VenueCategoryViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.VenueCategorySerializer
     action_log_type_created = ActionLogEntry.ActionType.VENUE_CATEGORY_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.VENUE_CATEGORIES_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.VENUE_CATEGORY_DELETE
 
     list_permission = Permission.VIEW_ROOMCATEGORIES
     create_permission = Permission.EDIT_ROOMCATEGORIES
@@ -633,6 +645,7 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.ScheduleEventSerializer
     action_log_type_created = ActionLogEntry.ActionType.SCHEDULE_EVENT_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.SCHEDULE_EVENT_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.SCHEDULE_EVENT_DELETE
 
     list_permission = Permission.VIEW_EVENTS
     create_permission = Permission.EDIT_EVENTS
@@ -645,23 +658,63 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
 
 @extend_schema(tags=['action-log'], parameters=[tournament_parameter])
 @extend_schema_view(
-    list=extend_schema(summary="List action log entries of the tournament"),
+    list=extend_schema(summary="List action log entries of the tournament", parameters=[ActionLogParamsSerializer]),
     retrieve=extend_schema(summary="Get action log entry", parameters=[id_parameter]),
 )
-class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyModelViewSet):
+class ActionLogEntryViewSet(TournamentAPIMixin, ReadOnlyModelViewSet):
+    """The object link can be null after deletion. The content_type (app.model),
+    object_id and object_repr identify the logged object at the time of the action.
+    Names follow current tournament anonymity settings, including historical snapshots.
+    Resource permissions grant full entries. The action log permission also
+    grants restricted summaries (id, type, timestamp, user and agent only).
+    Round and content type filters exclude restricted summaries.
+    Older entries may have no snapshot or change_data.
+
+    Version 1 of change_data contains field names only, never old or new values.
+    Admin inline counts use added and deleted. Optional related_objects list
+    content_type, object_id and object_repr. Formset count is the number of items.
+
+    For formsets, change_data.items contains the operation (created, updated or
+    deleted), content_type, object_id and object_repr for each affected row.
+    Created and updated rows also include changed_fields.
+    """
+
     serializer_class = serializers.ActionLogEntrySerializer
 
-    list_permission = Permission.VIEW_ACTIONLOGENTRIES
+    permission_classes = [PerTournamentPermissionRequired]
+    list_permission = True
 
     def get_queryset(self):
         # The URLs of affected debates, ballots and panels include their round
-        return super().get_queryset().select_related('round__tournament').prefetch_related(
+        return visible_actions(self.request.user, self.tournament).select_related(
+            'tournament', 'round__tournament', 'content_type',
+        ).prefetch_related(
             GenericPrefetch('content_object', [
                 BallotSubmission.objects.select_related('debate__round'),
                 Debate.objects.select_related('round'),
                 PreformedPanel.objects.select_related('round'),
             ]),
-        ).order_by('timestamp', 'id')
+        )
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        if self.action != 'list':
+            return queryset
+
+        params = ActionLogParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
+        params.is_valid(raise_exception=True)
+        data = params.validated_data
+        filters = {key: data[key] for key in ('type', 'agent', 'user', 'round') if key in data}
+        if 'round' in data or 'content_type' in data:
+            queryset = queryset.filter(pk__in=visible_actions(self.request.user).values('pk'))
+        if 'content_type' in data:
+            filters['content_type__app_label'], filters['content_type__model'] = data['content_type'].split('.')
+        if 'since' in data:
+            filters['timestamp__gte'] = data['since']
+        if 'until' in data:
+            filters['timestamp__lt'] = data['until']
+        ordering = data['ordering']
+        return queryset.filter(**filters).order_by(ordering, '-id' if ordering == '-timestamp' else 'id')
 
 
 @extend_schema(tags=['checkins'], parameters=[tournament_parameter, id_parameter])
@@ -1268,6 +1321,7 @@ class PairingViewSet(RoundAPIMixin, ModelViewSet):
 
     action_log_type_created = ActionLogEntry.ActionType.DEBATE_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.DEBATE_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.DEBATE_DELETE
 
     def get_queryset(self):
         return super().get_queryset().select_related('round', 'round__tournament', 'venue', 'venue__tournament').prefetch_related(
@@ -1422,6 +1476,7 @@ class QuestionViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.QuestionSerializer
     action_log_type_created = ActionLogEntry.ActionType.QUESTION_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.QUESTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.QUESTION_DELETE
 
     list_permission = True
     create_permission = Permission.EDIT_QUESTIONS
@@ -1445,6 +1500,7 @@ class FeedbackQuestionViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
     serializer_class = serializers.FeedbackQuestionSerializer
     action_log_type_created = ActionLogEntry.ActionType.FEEDBACK_QUESTION_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.FEEDBACK_QUESTION_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.FEEDBACK_QUESTION_DELETE
 
     list_permission = True
     create_permission = Permission.EDIT_FEEDBACKQUESTION
@@ -1723,6 +1779,7 @@ class PreformedPanelViewSet(RoundAPIMixin, AdministratorAPIMixin, ModelViewSet):
     lookup_url_kwarg = 'debate_pk'
     action_log_type_created = ActionLogEntry.ActionType.PREFORMED_PANELS_CREATE
     action_log_type_updated = ActionLogEntry.ActionType.PREFORMED_PANELS_ADJUDICATOR_EDIT
+    action_log_type_deleted = ActionLogEntry.ActionType.PREFORMED_PANELS_DELETE
 
     list_permission = Permission.VIEW_PREFORMEDPANELS
     create_permission = Permission.EDIT_PREFORMEDPANELS
