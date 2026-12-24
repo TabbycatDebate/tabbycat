@@ -7,10 +7,10 @@
 {% block content %}
   <a href="{% tournamenturl 'tournament-admin-home' %}">← {% translate "Overview" %}</a>
   <div class="card mt-3">
-    <form class="card-body form-row align-items-end" method="get">
+    <form class="card-body row g-2 align-items-end" method="get">
       <div class="col-md-5 mb-2">
         <label for="type">{% translate "Action" %}</label>
-        <select class="form-control" name="type" id="type">
+        <select class="form-select" name="type" id="type">
           <option value="">{% translate "All actions" %}</option>
           {% for value, label in types %}
             <option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>
@@ -19,7 +19,7 @@
       </div>
       <div class="col-md-2 mb-2">
         <label for="agent">{% translate "Source" %}</label>
-        <select class="form-control" name="agent" id="agent">
+        <select class="form-select" name="agent" id="agent">
           <option value="">{% translate "All sources" %}</option>
           {% for value, label in agents %}
             <option value="{{ value }}" {% if request.GET.agent == value %}selected{% endif %}>{{ label }}</option>

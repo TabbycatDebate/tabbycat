@@ -112,7 +112,7 @@ useWebSocket({
             <a
               v-if="historyUrl"
               :href="historyUrl"
-              class="float-right small"
+              class="float-end small"
             >{{ gettext('View history') }}</a>
             <h5 class="mb-0">
               {{ gettext('Latest Actions') }}

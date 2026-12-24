@@ -8,9 +8,9 @@ const props = defineProps({
 const { gettext, tct } = useDjangoI18n()
 
 const operations = {
-  created: { label: gettext('Added'), badge: 'badge-success', count: n => tct('%s added', [n]) },
-  updated: { label: gettext('Updated'), badge: 'badge-info', count: n => tct('%s updated', [n]) },
-  deleted: { label: gettext('Deleted'), badge: 'badge-danger', count: n => tct('%s deleted', [n]) },
+  created: { label: gettext('Added'), badge: 'text-bg-success', count: n => tct('%s added', [n]) },
+  updated: { label: gettext('Updated'), badge: 'text-bg-info', count: n => tct('%s updated', [n]) },
+  deleted: { label: gettext('Deleted'), badge: 'text-bg-danger', count: n => tct('%s deleted', [n]) },
 }
 
 const summary = computed(() => Object.entries(operations).flatMap(([key, operation]) => {
@@ -29,20 +29,20 @@ const changed = computed(() => tct('Changed %s', [fields.value.slice(0, 3).join(
         <strong>{{ item.user }}</strong>
         <span
           v-if="item.agent === 'a'"
-          class="badge badge-light mx-1"
+          class="badge text-bg-light mx-1"
         >API</span>
         <span
           v-else-if="item.agent === 'd'"
-          class="badge badge-light mx-1"
+          class="badge text-bg-light mx-1"
         >{{ gettext('Edit DB') }}</span>
         {{ item.type }}
         <span
           v-if="item.restricted"
-          class="badge badge-secondary ml-1"
+          class="badge text-bg-secondary ms-1"
         >{{ gettext('Restricted') }}</span>
         <em v-if="!item.restricted && item.param">{{ item.param }}</em>
       </div>
-      <span class="badge badge-light ml-2">{{ item.timestamp }}</span>
+      <span class="badge text-bg-light ms-2">{{ item.timestamp }}</span>
     </div>
     <details
       v-if="!item.restricted && item.items?.length"
@@ -50,16 +50,16 @@ const changed = computed(() => tct('Changed %s', [fields.value.slice(0, 3).join(
     >
       <summary class="text-secondary">
         {{ summary }}
-        <span class="text-primary ml-1">{{ gettext('Details') }}</span>
+        <span class="text-primary ms-1">{{ gettext('Details') }}</span>
       </summary>
-      <ul class="list-unstyled mb-0 mt-2 pl-2 border-left">
+      <ul class="list-unstyled mb-0 mt-2 ps-2 border-start">
         <li
           v-for="(row, index) in item.items"
           :key="index"
           class="py-1"
         >
           <span
-            class="badge mr-1"
+            class="badge me-1"
             :class="operations[row.operation].badge"
           >{{ operations[row.operation].label }}</span>
           {{ row.name }}
@@ -75,7 +75,7 @@ const changed = computed(() => tct('Changed %s', [fields.value.slice(0, 3).join(
       class="small text-secondary mt-1"
     >
       <summary>{{ changed }} {{ tct('and %s more', [fields.length - 3]) }}</summary>
-      <div class="pl-3">
+      <div class="ps-3">
         {{ fields.slice(3).join(', ') }}
       </div>
     </details>

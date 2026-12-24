@@ -37,7 +37,7 @@ useWebSocket({
     >
       {{ gettext('New actions available') }}
       <a
-        class="alert-link ml-2"
+        class="alert-link ms-2"
         :href="refreshUrl"
       >{{ gettext('Show latest') }}</a>
     </div>
