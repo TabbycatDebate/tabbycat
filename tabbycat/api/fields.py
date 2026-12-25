@@ -193,6 +193,11 @@ class CreatableSlugRelatedField(SlugRelatedField):
 
 class ParticipantAvailabilityForeignKeyField(TournamentHyperlinkedRelatedField):
     default_tournament_field = 'round__tournament'
+    models = {
+        'api:adjudicator-detail': Adjudicator,
+        'api:team-detail': Team,
+        'api:venue-detail': Venue,
+    }
 
     def get_tournament(self, obj):
         return obj.round.tournament
@@ -204,15 +209,11 @@ class ParticipantAvailabilityForeignKeyField(TournamentHyperlinkedRelatedField):
         }
 
     def get_url(self, obj, view_name, request, format):
-        view_name = 'api-%s-detail' % obj.content_type.model
+        view_name = 'api:%s-detail' % obj.content_type.model
         return super().get_url(obj, view_name, request, format)
 
     def get_object(self, view_name, view_args, view_kwargs):
-        return {
-            'api-adjudicator-detail': Adjudicator,
-            'api-team-detail': Team,
-            'api-venue-detail': Venue,
-        }[view_name].objects.get(
+        return self.models[view_name].objects.get(
             tournament=self.context['tournament'],
             tournament__slug=view_kwargs['tournament_slug'], pk=view_kwargs['pk'])
 
@@ -236,7 +237,7 @@ class ParticipantAvailabilityForeignKeyField(TournamentHyperlinkedRelatedField):
         except Resolver404:
             self.fail('no_match')
 
-        if match.view_name.split("-")[1] not in ['team', 'adjudicator', 'venue']:
+        if match.view_name not in self.models:
             self.fail('incorrect_match')
 
         try:
@@ -316,8 +317,8 @@ class BaseSourceField(TournamentHyperlinkedRelatedField):
 class ParticipantSourceField(BaseSourceField):
     field_source_name = 'participant_submitter'
     models = {
-        'api-speaker-detail': (Speaker, 'participant_submitter'),
-        'api-adjudicator-detail': (Adjudicator, 'participant_submitter'),
+        'api:speaker-detail': (Speaker, 'participant_submitter'),
+        'api:adjudicator-detail': (Adjudicator, 'participant_submitter'),
     }
 
     def get_url_options(self, value, format):
@@ -338,18 +339,18 @@ class ActionLogContentObjectField(Field):
 
     # Endpoints identified by the tournament and the object's primary key
     view_names = {
-        Adjudicator: 'api-adjudicator-detail',
-        AdjudicatorFeedback: 'api-feedback-detail',
-        AdjudicatorFeedbackQuestion: 'api-feedbackquestion-detail',
-        BreakCategory: 'api-breakcategory-detail',
-        Motion: 'api-motion-detail',
-        Question: 'api-question-detail',
-        ScheduleEvent: 'api-scheduleevent-detail',
-        Speaker: 'api-speaker-detail',
-        SpeakerCategory: 'api-speakercategory-detail',
-        Team: 'api-team-detail',
-        Venue: 'api-venue-detail',
-        VenueCategory: 'api-venuecategory-detail',
+        Adjudicator: 'api:adjudicator-detail',
+        AdjudicatorFeedback: 'api:feedback-detail',
+        AdjudicatorFeedbackQuestion: 'api:feedbackquestion-detail',
+        BreakCategory: 'api:breakcategory-detail',
+        Motion: 'api:motion-detail',
+        Question: 'api:question-detail',
+        ScheduleEvent: 'api:scheduleevent-detail',
+        Speaker: 'api:speaker-detail',
+        SpeakerCategory: 'api:speakercategory-detail',
+        Team: 'api:team-detail',
+        Venue: 'api:venue-detail',
+        VenueCategory: 'api:venuecategory-detail',
     }
 
     def __init__(self, **kwargs):
@@ -361,23 +362,23 @@ class ActionLogContentObjectField(Field):
         the object, or `None` if there is no endpoint for the object."""
         match obj:
             case Tournament():
-                return 'api-tournament-detail', {'tournament_slug': obj.slug}
+                return 'api:tournament-detail', {'tournament_slug': obj.slug}
             case Institution():
-                return 'api-global-institution-detail', {'pk': obj.pk}
+                return 'api:global-institution-detail', {'pk': obj.pk}
             case TournamentInstitution():
-                return 'api-global-institution-detail', {'pk': obj.institution_id}
+                return 'api:global-institution-detail', {'pk': obj.institution_id}
             case Round():
-                view_name, kwargs = 'api-round-detail', {'round_seq': obj.seq}
+                view_name, kwargs = 'api:round-detail', {'round_seq': obj.seq}
             case Debate():
-                view_name, kwargs = 'api-pairing-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
+                view_name, kwargs = 'api:pairing-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
             case BallotSubmission():
-                view_name, kwargs = 'api-ballot-detail', {'round_seq': obj.debate.round.seq, 'debate_pk': obj.debate_id, 'pk': obj.pk}
+                view_name, kwargs = 'api:ballot-detail', {'round_seq': obj.debate.round.seq, 'debate_pk': obj.debate_id, 'pk': obj.pk}
             case PreformedPanel():
-                view_name, kwargs = 'api-preformedpanel-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
+                view_name, kwargs = 'api:preformedpanel-detail', {'round_seq': obj.round.seq, 'debate_pk': obj.pk}
             case TournamentPreferenceModel():
-                view_name, kwargs = 'tournamentpreferencemodel-detail', {'pk': obj.preference.identifier()}
+                view_name, kwargs = 'api:tournamentpreferencemodel-detail', {'pk': obj.preference.identifier()}
             case AdjudicatorBaseScoreHistory():
-                view_name, kwargs = 'api-adjudicator-detail', {'pk': obj.adjudicator_id}
+                view_name, kwargs = 'api:adjudicator-detail', {'pk': obj.adjudicator_id}
             case _ if type(obj) in self.view_names:
                 view_name, kwargs = self.view_names[type(obj)], {'pk': obj.pk}
             case _:

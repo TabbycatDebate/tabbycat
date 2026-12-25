@@ -29,16 +29,16 @@ class RelationshipUpdateTests(APITestCase):
         teams = [Team.objects.create(tournament=self.tournament, reference=name) for name in ['Old', 'Keep', 'New']]
         adjudicators = [Adjudicator.objects.create(tournament=self.tournament, name=name) for name in ['Old', 'Keep', 'New']]
         self.cases = [
-            (self.team, 'api-team-detail', 'institution_conflicts', self.institutions, 'api-global-institution-detail'),
-            (self.adjudicator, 'api-adjudicator-detail', 'institution_conflicts', self.institutions, 'api-global-institution-detail'),
-            (self.adjudicator, 'api-adjudicator-detail', 'team_conflicts', teams, 'api-team-detail'),
-            (self.adjudicator, 'api-adjudicator-detail', 'adjudicator_conflicts', adjudicators, 'api-adjudicator-detail'),
+            (self.team, 'api:team-detail', 'institution_conflicts', self.institutions, 'api:global-institution-detail'),
+            (self.adjudicator, 'api:adjudicator-detail', 'institution_conflicts', self.institutions, 'api:global-institution-detail'),
+            (self.adjudicator, 'api:adjudicator-detail', 'team_conflicts', teams, 'api:team-detail'),
+            (self.adjudicator, 'api:adjudicator-detail', 'adjudicator_conflicts', adjudicators, 'api:adjudicator-detail'),
         ]
         self.categories = [VenueCategory.objects.create(tournament=self.tournament, name=name) for name in ['Old', 'Keep', 'New']]
-        self.venue_cases = [(self.team, 'api-team-detail'), (self.adjudicator, 'api-adjudicator-detail'), (self.institutions[0], 'api-global-institution-detail')]
+        self.venue_cases = [(self.team, 'api:team-detail'), (self.adjudicator, 'api:adjudicator-detail'), (self.institutions[0], 'api:global-institution-detail')]
 
     def link(self, endpoint, obj):
-        if endpoint == 'api-global-institution-detail':
+        if endpoint == 'api:global-institution-detail':
             return reverse(endpoint, kwargs={'pk': obj.pk})
         return reverse_tournament(endpoint, self.tournament, kwargs={'pk': obj.pk})
 
@@ -96,7 +96,7 @@ class RelationshipUpdateTests(APITestCase):
 
     def test_reject_removal_on_post(self):
         for name in ['remove_institution_conflicts', 'remove_venue_constraints']:
-            for url in [self.link('api-team-detail', self.team), reverse_tournament('api-team-list', self.tournament)]:
+            for url in [self.link('api:team-detail', self.team), reverse_tournament('api:team-list', self.tournament)]:
                 response = self.client.post(url, {'reference': 'Created', name: []})
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(name, response.data)
@@ -105,12 +105,12 @@ class RelationshipUpdateTests(APITestCase):
     def test_cross_tournament_and_unauthorized_removal(self):
         other = Tournament.objects.create(slug='other')
         team = Team.objects.create(tournament=other, reference='Other')
-        url = self.link('api-adjudicator-detail', self.adjudicator)
-        response = self.client.patch(url, {'remove_team_conflicts': [reverse_tournament('api-team-detail', other, kwargs={'pk': team.pk})]})
+        url = self.link('api:adjudicator-detail', self.adjudicator)
+        response = self.client.patch(url, {'remove_team_conflicts': [reverse_tournament('api:team-detail', other, kwargs={'pk': team.pk})]})
         self.assertEqual(response.status_code, 400)
         self.adjudicator.team_conflicts.add(self.team)
         self.client.force_authenticate(user=None)
-        response = self.client.patch(url, {'remove_team_conflicts': [self.link('api-team-detail', self.team)]})
+        response = self.client.patch(url, {'remove_team_conflicts': [self.link('api:team-detail', self.team)]})
         self.assertIn(response.status_code, [401, 403])
         self.assertTrue(self.adjudicator.team_conflicts.filter(pk=self.team.pk).exists())
 
@@ -118,15 +118,15 @@ class RelationshipUpdateTests(APITestCase):
         old, keep, new = self.institutions
         self.team.institution_conflicts.set([old, keep])
         data = {
-            'institution_conflicts': [self.link('api-global-institution-detail', new)],
-            'remove_institution_conflicts': [self.link('api-global-institution-detail', old)],
+            'institution_conflicts': [self.link('api:global-institution-detail', new)],
+            'remove_institution_conflicts': [self.link('api:global-institution-detail', old)],
         }
         with patch.object(Team, 'save', side_effect=RuntimeError('save failed')), self.assertLogs('api.exceptions', level='ERROR'):
-            response = self.client.patch(self.link('api-team-detail', self.team), data)
+            response = self.client.patch(self.link('api:team-detail', self.team), data)
         self.assert_conflicts(response, self.team, 'institution_conflicts', {old, keep}, status=500)
 
     def test_schema_documents_write_only_removal_lists(self):
-        response = self.client.get(reverse('api-schema'), HTTP_ACCEPT='application/vnd.oai.openapi+json')
+        response = self.client.get(reverse('api:schema'), HTTP_ACCEPT='application/vnd.oai.openapi+json')
         self.assertEqual(response.status_code, 200)
         schema = response.json()
 
@@ -164,12 +164,12 @@ class RelationshipUpdateTests(APITestCase):
                 for category, priority in [(old, 1), (old, 2), (keep, 3)]:
                     participant.venue_constraints.create(category=category, priority=priority)
                 url = self.link(endpoint, participant)
-                removal = {'remove_venue_constraints': [self.link('api-venuecategory-detail', old)]}
+                removal = {'remove_venue_constraints': [self.link('api:venuecategory-detail', old)]}
                 if isinstance(participant, Institution):
                     addition = {}
                     expected = {(keep.pk, 3)}
                 else:
-                    addition = {'venue_constraints': [{'category': self.link('api-venuecategory-detail', new), 'priority': 4}]}
+                    addition = {'venue_constraints': [{'category': self.link('api:venuecategory-detail', new), 'priority': 4}]}
                     expected = {(keep.pk, 3), (new.pk, 4)}
                 for payload in [dict(removal, **addition), removal, {'remove_venue_constraints': []}, {}]:
                     response = self.client.patch(url, payload)
@@ -182,8 +182,8 @@ class RelationshipUpdateTests(APITestCase):
     def test_venue_constraint_removal_validation(self):
         category = self.categories[0]
         foreign = VenueCategory.objects.create(tournament=Tournament.objects.create(slug='other'), name='Other')
-        category_url = self.link('api-venuecategory-detail', category)
-        foreign_url = reverse_tournament('api-venuecategory-detail', foreign.tournament, kwargs={'pk': foreign.pk})
+        category_url = self.link('api:venuecategory-detail', category)
+        foreign_url = reverse_tournament('api:venuecategory-detail', foreign.tournament, kwargs={'pk': foreign.pk})
         for participant, endpoint in self.venue_cases:
             participant.venue_constraints.create(category=category, priority=1)
             invalid = [[category_url.rsplit('/', 1)[0] + '/999999999']]
@@ -206,12 +206,12 @@ class RelationshipUpdateTests(APITestCase):
             participant.venue_constraints.create(category=category, priority=1)
             with patch.object(type(participant), 'save', side_effect=RuntimeError('save failed')), self.assertLogs('api.exceptions', level='ERROR'):
                 response = self.client.patch(self.link(endpoint, participant), {
-                    'venue_constraints': [{'category': self.link('api-venuecategory-detail', new), 'priority': 2}],
-                    'remove_venue_constraints': [self.link('api-venuecategory-detail', category)],
+                    'venue_constraints': [{'category': self.link('api:venuecategory-detail', new), 'priority': 2}],
+                    'remove_venue_constraints': [self.link('api:venuecategory-detail', category)],
                 })
             self.assertEqual(response.status_code, 500)
             self.assertEqual(list(participant.venue_constraints.values_list('category_id', 'priority')), [(category.pk, 1)])
-            response = self.client.patch(self.link(endpoint, participant), {'remove_venue_constraints': [self.link('api-venuecategory-detail', category)]})
+            response = self.client.patch(self.link(endpoint, participant), {'remove_venue_constraints': [self.link('api:venuecategory-detail', category)]})
             self.assertEqual(response.status_code, 200, response.data)
             self.assertTrue(type(other).objects.filter(pk=other.pk).exists())
 
@@ -233,7 +233,7 @@ class ConcurrentConflictTests(APITransactionTestCase):
             Adjudicator.objects.create(tournament=tournament, name=f'Judge {i}') for i in range(7)
         ]
         source.adjudicator_conflicts.add(existing)
-        url = reverse_tournament('api-adjudicator-detail', tournament, kwargs={'pk': source.pk})
+        url = reverse_tournament('api:adjudicator-detail', tournament, kwargs={'pk': source.pk})
         barrier, saves = Barrier(len(targets)), Lock()
         original_update = ModelSerializer.update
 
@@ -249,7 +249,7 @@ class ConcurrentConflictTests(APITransactionTestCase):
             try:
                 client = APIClient()
                 client.force_authenticate(User.objects.get(pk=user.pk))
-                target_url = reverse_tournament('api-adjudicator-detail', tournament, kwargs={'pk': target.pk})
+                target_url = reverse_tournament('api:adjudicator-detail', tournament, kwargs={'pk': target.pk})
                 return client.patch(url, {'adjudicator_conflicts': [target_url]}, format='json').status_code
             finally:
                 connections.close_all()

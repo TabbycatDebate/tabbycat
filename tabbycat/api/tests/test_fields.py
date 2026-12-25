@@ -15,7 +15,7 @@ class TournamentHyperlinkedRelatedFieldTests(SimpleTestCase):
 
     def test_adjudicator_url_tournament(self):
         class AdjudicatorLinkSerializer(Serializer):
-            adjudicator = TournamentHyperlinkedRelatedField(view_name='api-adjudicator-detail', read_only=True)
+            adjudicator = TournamentHyperlinkedRelatedField(view_name='api:adjudicator-detail', read_only=True)
 
         tournament = Tournament(slug='own-tournament')
         context_tournament = Tournament(slug='context-tournament')
