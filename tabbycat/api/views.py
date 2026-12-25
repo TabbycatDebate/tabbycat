@@ -91,7 +91,7 @@ class APIRootView(GenericAPIView):
         """API Entrypoint; info about versions"""
         return Response({
             "_links": {
-                "v1": reverse('api-v1-root', request=request, format=format),
+                "v1": reverse('api:v1-root', request=request, format=format),
             },
             "timezone": settings.TIME_ZONE,
             "version": settings.TABBYCAT_VERSION,
@@ -109,9 +109,9 @@ class APIV1RootView(GenericAPIView):
 
     def get(self, request, format=None):
         """Entrypoint for version 1 of the API"""
-        tournaments_create_url = reverse('api-tournament-list', request=request, format=format)
-        institution_create_url = reverse('api-global-institution-list', request=request, format=format)
-        users_create_url = reverse('api-user-list', request=request, format=format)
+        tournaments_create_url = reverse('api:tournament-list', request=request, format=format)
+        institution_create_url = reverse('api:global-institution-list', request=request, format=format)
+        users_create_url = reverse('api:user-list', request=request, format=format)
         return Response({
             "_links": {
                 "tournaments": tournaments_create_url,
@@ -808,7 +808,7 @@ class PersonCheckinMixin:
 )
 class AdjudicatorCheckinsView(PersonCheckinMixin, BaseCheckinsView):
     model = Adjudicator
-    object_api_view = 'api-adjudicator-detail'
+    object_api_view = 'api:adjudicator-detail'
     window_preference_pref = 'checkin_window_people'
 
 
@@ -822,7 +822,7 @@ class AdjudicatorCheckinsView(PersonCheckinMixin, BaseCheckinsView):
 )
 class SpeakerCheckinsView(PersonCheckinMixin, BaseCheckinsView):
     model = Speaker
-    object_api_view = 'api-speaker-detail'
+    object_api_view = 'api:speaker-detail'
     window_preference_pref = 'checkin_window_people'
     tournament_field = 'team__tournament'
 
@@ -837,7 +837,7 @@ class SpeakerCheckinsView(PersonCheckinMixin, BaseCheckinsView):
 )
 class VenueCheckinsView(BaseCheckinsView):
     model = Venue
-    object_api_view = 'api-venue-detail'
+    object_api_view = 'api:venue-detail'
     window_preference_pref = 'checkin_window_venues'
 
     create_permission = Permission.EDIT_ROOM_CHECKIN
@@ -855,7 +855,7 @@ class VenueCheckinsView(BaseCheckinsView):
 )
 class DebateCheckinsView(BaseCheckinsView):
     model = Debate
-    object_api_view = 'api-pairing-detail'
+    object_api_view = 'api:pairing-detail'
     window_preference_pref = False
     tournament_field = 'round__tournament'
     lookup_url_kwarg = 'debate_pk'
@@ -1573,7 +1573,7 @@ class AvailabilitiesViewSet(RoundAPIMixin, AdministratorAPIMixin, APIView):
     ]
 
     def get_field(self):
-        field = ParticipantAvailabilityForeignKeyField(many=True, view_name='api-availability-list')  # Dummy view name
+        field = ParticipantAvailabilityForeignKeyField(many=True, view_name='api:availability-list')  # Dummy view name
         field.root._context = {'request': self.request, 'tournament': self.tournament}
         return field
 
