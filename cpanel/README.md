@@ -4,6 +4,8 @@ Tabbycat 2.12.2 with the additions needed for shared hosting with CloudLinux, Li
 PostgreSQL 13. Tabbycat's own code is unchanged; everything extra is in this folder and
 `tabbycat/settings/cpanel.py`.
 
+See [GUIDE.md](GUIDE.md) for the full guide: reasons, updates, restoring and troubleshooting.
+
 | File | Purpose |
 | --- | --- |
 | `server.js` | Runs as the cPanel Node.js app. Starts Tabbycat's processes and forwards pages and WebSockets to them. |
@@ -43,8 +45,9 @@ and two cron jobs, to keep the site running and to back up nightly:
 ## Limits
 
 - Keep one copy of the database outside the server too, especially during a tournament.
-- Email is not configured. To enable it, add `EMAIL_HOST`, `EMAIL_HOST_USER`,
-  `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` to `tabbycat.env`, then restart.
+- Email is off until `EMAIL_HOST`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` are in
+  `tabbycat.env`. Optional: `EMAIL_PORT` (465 by default, or 587) and `DEFAULT_FROM_EMAIL`.
+  Restart afterwards.
 - After creating a tournament, open its admin page yourself before sharing the link. Tabbycat
   creates the tournament's settings on the first visit, and several first visitors at the same
   moment can get an error and leave duplicate settings behind.
