@@ -1,7 +1,7 @@
 import itertools
 import logging
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.utils.translation import gettext_lazy as _
 
 from standings.teams import TeamStandingsGenerator
@@ -98,14 +98,21 @@ def determine_liveness(thresholds, points):
 
 def calculate_live_thresholds(bc, tournament, round):
     total_teams = tournament.team_set.count()
-    total_rounds = tournament.prelim_rounds().count()
+    # Count rounds rather than relying on `seq`, which might not be consecutive.
+    # A round with weight 3 is worth as many points as three rounds, and one with
+    # zero weight (e.g. a mock round) isn't worth any.
+    weights = tournament.prelim_rounds().values_list('seq', 'weight')
+    total_rounds = sum(weight for seq, weight in weights)
+    current_round = sum(weight for seq, weight in weights if seq < round.seq) + 1
 
     if not bc.is_general:
         team_scores = bc.team_set.filter(
             debateteam__debate__round__seq__lt=round.seq,
             debateteam__teamscore__ballot_submission__confirmed=True,
             debateteam__teamscore__points__isnull=False,
-        ).annotate(score=Sum('debateteam__teamscore__points')).order_by('-score').values_list('score', flat=True)
+        ).annotate(
+            score=Sum(F('debateteam__teamscore__points') * F('debateteam__debate__round__weight')),
+        ).order_by('-score').values_list('score', flat=True)
         team_scores = list(team_scores)
         team_scores += [0] * (bc.team_set.count() - len(team_scores))
     else:
@@ -114,14 +121,14 @@ def calculate_live_thresholds(bc, tournament, round):
     if bc.break_size <= 1 or total_teams == 0:
         return None, None # Bad input
     elif tournament.pref('teams_in_debate') == 4:
-        safe, dead = liveness_bp(bc.is_general, round.seq, bc.break_size,
+        safe, dead = liveness_bp(bc.is_general, current_round, bc.break_size,
                             total_teams, total_rounds, team_scores)
     else:
-        safe, dead = liveness_twoteam(bc.is_general, round.seq, bc.break_size,
+        safe, dead = liveness_twoteam(bc.is_general, current_round, bc.break_size,
                               total_teams, total_rounds, team_scores)
 
     logger.info("Liveness in %s R%d/%d with break size %d, %d teams: safe at %d, dead at %d",
-        tournament.short_name, round.seq, total_rounds, bc.break_size, total_teams, safe, dead)
+        tournament.short_name, current_round, total_rounds, bc.break_size, total_teams, safe, dead)
     return safe, dead
 
 
