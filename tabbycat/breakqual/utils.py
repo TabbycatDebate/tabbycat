@@ -99,10 +99,11 @@ def determine_liveness(thresholds, points):
 def calculate_live_thresholds(bc, tournament, round):
     total_teams = tournament.team_set.count()
     # Count rounds rather than relying on `seq`, which might not be consecutive.
-    # Rounds with zero weight (e.g. mock rounds) don't give any points.
-    counted_rounds = tournament.prelim_rounds().filter(weight__gt=0)
-    total_rounds = counted_rounds.count()
-    current_round = counted_rounds.filter(seq__lt=round.seq).count() + 1
+    # A round with weight 3 is worth as many points as three rounds, and one with
+    # zero weight (e.g. a mock round) isn't worth any.
+    weights = tournament.prelim_rounds().values_list('seq', 'weight')
+    total_rounds = sum(weight for seq, weight in weights)
+    current_round = sum(weight for seq, weight in weights if seq < round.seq) + 1
 
     if not bc.is_general:
         team_scores = bc.team_set.filter(
