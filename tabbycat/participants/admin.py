@@ -10,6 +10,7 @@ from adjallocation.models import (AdjudicatorAdjudicatorConflict, AdjudicatorIns
 from adjfeedback.models import AdjudicatorBaseScoreHistory
 from availability.admin import RoundAvailabilityInline
 from breakqual.models import BreakCategory
+from checkins.admin import BarcodeAdmin, BarcodeForm
 from draw.models import TeamSideAllocation
 from registration.admin import AnswerInline
 from tournaments.models import Tournament
@@ -78,7 +79,7 @@ class TournamentInstitutionAdmin(ModelAdmin):
 
 
 @admin.register(Coach)
-class CoachAdmin(ModelAdmin):
+class CoachAdmin(BarcodeAdmin):
     list_display = (
         "name",
         "tournament_institution",
@@ -97,7 +98,7 @@ class CoachAdmin(ModelAdmin):
 # ==============================================================================
 
 
-class SpeakerAdminForm(forms.ModelForm):
+class SpeakerAdminForm(BarcodeForm):
 
     class Meta:
         model = Speaker
@@ -117,7 +118,7 @@ class SpeakerAdminForm(forms.ModelForm):
 
 
 @admin.register(Speaker)
-class SpeakerAdmin(ModelAdmin):
+class SpeakerAdmin(BarcodeAdmin):
     form = SpeakerAdminForm
     list_filter = ('team__tournament', 'team__institution')
     list_display = ('name', 'team', 'gender')
@@ -339,7 +340,7 @@ class AdjudicatorBaseScoreHistoryInline(admin.TabularInline):
     extra = 1
 
 
-class AdjudicatorForm(InstitutionConflictFormMixin, forms.ModelForm):
+class AdjudicatorForm(InstitutionConflictFormMixin, BarcodeForm):
 
     class Meta:
         model = Adjudicator
@@ -351,7 +352,7 @@ class AdjudicatorForm(InstitutionConflictFormMixin, forms.ModelForm):
 
 
 @admin.register(Adjudicator)
-class AdjudicatorAdmin(InstitutionConflictAdminMixin, ModelAdmin):
+class AdjudicatorAdmin(InstitutionConflictAdminMixin, BarcodeAdmin):
     form = AdjudicatorForm
     institution_conflict_model = AdjudicatorInstitutionConflict
     institution_conflict_object_field = 'adjudicator'

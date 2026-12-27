@@ -3,6 +3,7 @@ from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from adjallocation.models import DebateAdjudicator
+from checkins.admin import BarcodeAdmin
 from utils.admin import ModelAdmin, TabbycatModelAdminFieldsMixin
 
 from .models import Debate, DebateTeam
@@ -43,7 +44,7 @@ class DebateAdjudicatorInline(admin.TabularInline):
 
 
 @admin.register(Debate)
-class DebateAdmin(ModelAdmin):
+class DebateAdmin(BarcodeAdmin):
     list_display = ('id', 'round', 'bracket', 'matchup', 'result_status', 'sides_confirmed')
     list_filter = ('round__tournament', 'round')
     list_editable = ('result_status', 'sides_confirmed')
