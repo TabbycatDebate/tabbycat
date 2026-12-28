@@ -1,4 +1,5 @@
 from django import template
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
@@ -16,6 +17,6 @@ def team_name_for_data_entry(team, config):
         return team.code_name
     elif config == 'both':
         return mark_safe(gettext("%(code_name)s <em>(%(real_name)s)</em>") % {
-            'code_name': team.code_name, 'real_name': team.short_name})
+            'code_name': escape(team.code_name), 'real_name': escape(team.short_name)})
     elif config == 'off':
         return team.short_name
