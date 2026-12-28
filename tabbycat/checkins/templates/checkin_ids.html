@@ -31,7 +31,7 @@
               {% include "components/item-action.html" with type="primary" blank=True %}
             {% endif %}
 
-            {% if check_info.in != check_info.total and user_role == "admin" %}
+            {% if check_info.in != check_info.total and check_info.can_generate %}
               {% if check_info.in > 0 %}
                 {% trans "Generate missing identifiers" as text %}
               {% else %}
