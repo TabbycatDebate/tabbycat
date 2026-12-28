@@ -47,6 +47,7 @@ from utils.misc import get_ip_address
 from venues.models import Venue, VenueCategory, VenueConstraint
 
 from . import fields
+from .permissions import is_active_superuser
 from .utils import is_staff
 
 
@@ -2057,6 +2058,13 @@ class UserSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Tournament assignments can only be included when creating a user.')
         return tournaments
 
+    def validate(self, attrs):
+        # Account writes include global roles, credentials and unscoped tournament grants.
+        request = self.context.get('request')
+        if not is_active_superuser(getattr(request, 'user', None)):
+            raise PermissionDenied('Only superusers may change user accounts.')
+        return attrs
+
     @transaction.atomic
     def create(self, validated_data):
         tournaments = validated_data.pop('tournaments', [])
@@ -2073,6 +2081,11 @@ class UserSerializer(serializers.ModelSerializer):
         user.tournaments = get_permissions(user)
 
         return user
+
+    def update(self, instance, validated_data):
+        if 'password' in validated_data:
+            instance.set_password(validated_data.pop('password'))
+        return super().update(instance, validated_data)
 
 
 class GroupSerializer(serializers.ModelSerializer):

@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from django.conf import settings
@@ -7,6 +8,7 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.fields import DateTimeField
 from rest_framework.response import Response
 from rest_framework.test import APITestCase
@@ -28,6 +30,8 @@ from users.permissions import Permission
 from utils.misc import reverse_tournament
 from utils.tests import CompletedTournamentTestMixin, V1_ROOT_URL
 from venues.models import Venue
+
+from ..serializers import UserSerializer
 
 
 class RootTests(APITestCase):
@@ -145,13 +149,70 @@ class UserViewsetTests(APITestCase):
 
     def setUp(self):
         super().setUp()
-        self.client.force_authenticate(user=get_user_model()(is_staff=True))
+        self.superuser = get_user_model().objects.create_superuser(username='site-admin')
+        self.client.force_authenticate(user=self.superuser)
         self.tournament = Tournament.objects.create(slug='test-tournament')
         self.other_tournament = Tournament.objects.create(slug='other-tournament')
         self.tournament_url = 'http://testserver' + reverse('api:tournament-detail', kwargs={'tournament_slug': self.tournament.slug})
         self.other_tournament_url = 'http://testserver' + reverse('api:tournament-detail', kwargs={'tournament_slug': self.other_tournament.slug})
         self.group = self.tournament.group_set.create(name='Tab team')
         self.group_url = 'http://testserver' + reverse('api:group-detail', kwargs={'tournament_slug': self.tournament.slug, 'pk': self.group.pk})
+
+    def test_account_write_routes_require_active_superuser(self):
+        user_model = get_user_model()
+        list_url = reverse('api:user-list')
+        detail_url = reverse('api:user-detail', kwargs={'pk': self.superuser.pk})
+        routes = (
+            (self.client.post, list_url, 'create'),
+            (self.client.post, detail_url, 'update'),
+            (self.client.patch, detail_url, 'partial_update'),
+            (self.client.delete, detail_url, 'destroy'),
+        )
+        actors = (
+            ('anonymous', None, 401),
+            ('ordinary', user_model(), 403),
+            ('staff', user_model(is_staff=True), 403),
+            ('inactive superuser', user_model(is_staff=True, is_superuser=True, is_active=False), 403),
+            ('active superuser', self.superuser, 204),
+        )
+        # Test routing and permission dispatch without submitting account changes.
+        for role, actor, expected_status in actors:
+            self.client.force_authenticate(user=actor)
+            for request, url, action in routes:
+                with self.subTest(role=role, action=action):
+                    with patch(f'api.views.UserViewSet.{action}', return_value=Response(status=204)) as handler:
+                        self.assertEqual(request(url).status_code, expected_status)
+                        self.assertEqual(handler.call_count, int(expected_status == 204))
+
+    def test_staff_can_still_read_accounts_and_own_profile(self):
+        staff = get_user_model().objects.create_user(username='tab-staff', is_staff=True)
+        self.client.force_authenticate(user=staff)
+        response = self.client.get(reverse('api:user-list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual([user['id'] for user in response.data], [staff.pk, self.superuser.pk])
+
+        for url, user in (
+            (reverse('api:user-detail', kwargs={'pk': self.superuser.pk}), self.superuser),
+            (reverse('api:user-me'), staff),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data['id'], user.pk)
+                self.assertEqual(response.data['is_superuser'], user.is_superuser)
+                self.assertNotIn('password', response.data)
+
+    def test_serializer_validates_writes_only_for_active_superuser(self):
+        user = get_user_model().objects.create_user(username='existing-user')
+        staff = get_user_model()(is_staff=True)
+        for context in ({}, {'request': SimpleNamespace(user=staff)}):
+            with self.subTest(context=context):
+                for serializer in (
+                    UserSerializer(data={'username': 'another-user', 'password': 'test-password'}, context=context),
+                    UserSerializer(user, data={'email': 'updated@example.test'}, partial=True, context=context),
+                ):
+                    with self.assertRaises(PermissionDenied):
+                        serializer.is_valid()
 
     def test_create_user_with_tournament_assignments(self):
         response = self.client.post(reverse('api:user-list'), {
@@ -165,6 +226,11 @@ class UserViewsetTests(APITestCase):
 
         self.assertEqual(response.status_code, 201)
         user = get_user_model().objects.get(pk=response.data['id'])
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password('test-password'))
+        self.assertNotIn('password', response.data)
         self.assertEqual(list(user.group_set.all()), [self.group])
         self.assertEqual(user.userpermission_set.get().tournament, self.other_tournament)
         self.assertCountEqual(response.data['tournaments'], [
@@ -194,6 +260,45 @@ class UserViewsetTests(APITestCase):
         }, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('tournaments', response.data)
+
+    def test_superuser_can_manage_roles_and_passwords(self):
+        response = self.client.post(reverse('api:user-list'), {
+            'username': 'alternate-admin',
+            'password': 'initial-password',
+            'is_staff': True,
+            'is_superuser': True,
+        }, format='json')
+        self.assertEqual(response.status_code, 201)
+        user = get_user_model().objects.get(pk=response.data['id'])
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        url = reverse('api:user-detail', kwargs={'pk': user.pk})
+
+        response = self.client.post(url, {
+            'username': user.username,
+            'password': 'replacement-password',
+            'is_superuser': False,
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('password', response.data)
+        user.refresh_from_db()
+        self.assertFalse(user.is_superuser)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.check_password('replacement-password'))
+
+        response = self.client.patch(url, {'is_staff': False, 'email': 'updated@example.test'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        user.refresh_from_db()
+        self.assertFalse(user.is_staff)
+        self.assertEqual(user.email, 'updated@example.test')
+        self.assertTrue(user.check_password('replacement-password'))
+
+    def test_superuser_can_deactivate_without_deleting_user(self):
+        user = get_user_model().objects.create_user(username='existing-user')
+        response = self.client.delete(reverse('api:user-detail', kwargs={'pk': user.pk}))
+        self.assertEqual(response.status_code, 204)
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
 
 
 class ParticipantNameValidationTests(CompletedTournamentTestMixin, APITestCase):
