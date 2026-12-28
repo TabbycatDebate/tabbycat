@@ -6,6 +6,21 @@ from participants.models import Person
 from users.permissions import has_permission
 
 
+def is_active_superuser(user):
+    return user is not None and user.is_authenticated and user.is_active and user.is_superuser
+
+
+class UserManagementPermission(BasePermission):
+    """Only superusers may change accounts; staff retain read access."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return is_active_superuser(user) or (
+            request.method in SAFE_METHODS and
+            user is not None and user.is_authenticated and user.is_active and user.is_staff
+        )
+
+
 class URLKeyAuthentication(TokenAuthentication):
     keyword = 'Key'
     model = Person

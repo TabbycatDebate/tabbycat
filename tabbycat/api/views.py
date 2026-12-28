@@ -50,7 +50,7 @@ from venues.models import Venue, VenueCategory, VenueConstraint
 from . import serializers
 from .fields import ParticipantAvailabilityForeignKeyField
 from .mixins import AdministratorAPIMixin, APILogActionMixin, PublicAPIMixin, RoundAPIMixin, TournamentAPIMixin, TournamentPublicAPIMixin
-from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication
+from .permissions import IsAdminOrReadOnly, PerTournamentPermissionRequired, PublicPreferencePermission, URLKeyAuthentication, UserManagementPermission
 from .query_serializers import (
     AdjudicatorParamsSerializer, AvailabilitiesParamsSerializer, BallotParamsSerializer, FeedbackParamsSerializer, FeedbackQuestionParamsSerializer,
     InstitutionParamsSerializer, SpeakerRoundStandingsRoundsParamsSerializer, SpeakerStandingsParamsSerializer, StandingsParamsSerializer,
@@ -1764,15 +1764,15 @@ class PreformedPanelViewSet(RoundAPIMixin, AdministratorAPIMixin, ModelViewSet):
 @extend_schema(tags=['users'])
 @extend_schema_view(
     list=extend_schema(summary="List all users"),
-    create=extend_schema(summary="Create user"),
+    create=extend_schema(summary="Create user", description="Requires a superuser."),
     retrieve=extend_schema(summary="Get user", parameters=[id_parameter]),
-    update=extend_schema(summary="Update user", parameters=[id_parameter]),
-    partial_update=extend_schema(summary="Patch user", parameters=[id_parameter]),
-    destroy=extend_schema(summary="Deactivate user", parameters=[id_parameter]),
+    update=extend_schema(summary="Update user", description="Requires a superuser.", parameters=[id_parameter]),
+    partial_update=extend_schema(summary="Patch user", description="Requires a superuser.", parameters=[id_parameter]),
+    destroy=extend_schema(summary="Deactivate user", description="Requires a superuser.", parameters=[id_parameter]),
 )
 class UserViewSet(ModelViewSet):
     serializer_class = serializers.UserSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [UserManagementPermission]
 
     def get_queryset(self):
         qs = get_user_model().objects.prefetch_related('membership_set__group__tournament', 'userpermission_set__tournament')
@@ -1787,7 +1787,7 @@ class UserViewSet(ModelViewSet):
 
     def perform_destroy(self, instance):
         instance.is_active = False
-        instance.save()
+        instance.save(update_fields=['is_active'])
 
 
 @extend_schema(tags=['users'])
