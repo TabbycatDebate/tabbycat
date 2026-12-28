@@ -66,6 +66,21 @@ test('present counts and filters include viable partial teams for two and three 
   assert.match(view.getEntityStatusClass(view.annotatedTeams.value[0]), /bg-success/)
 })
 
+test('teams with fewer speakers than usual are green once all of them are checked in', () => {
+  const statusClass = (props) => {
+    const view = create(props)
+    return view.getEntityStatusClass(view.annotatedTeams.value[0]).trim()
+  }
+  const alone = [speaker(1)]
+  const pair = [speaker(1), speaker(2)]
+  for (const teamSize of [2, 3]) {
+    assert.equal(statusClass({ teamSize, speakers: alone, initialEvents: [event(1)] }), 'text-uppercase text-bg-success')
+    assert.equal(statusClass({ teamSize, speakers: alone }), 'text-uppercase text-bg-secondary')
+  }
+  assert.equal(statusClass({ teamSize: 3, speakers: pair, initialEvents: [event(1), event(2)] }), 'text-uppercase text-bg-success')
+  assert.equal(statusClass({ teamSize: 3, speakers: pair, initialEvents: [event(1)] }), 'text-uppercase not-viable-checkins-team')
+})
+
 test('copy lists absent individuals from partial teams and honours participant filters', async () => {
   const view = create({ speakers: [speaker(1), speaker(2)], adjudicators: [person(3, 'Adjudicator')], initialEvents: [event(1)] })
   assert.equal(view.absentParticipantsText.value, 'Adjudicator 3 (Adjudicator, UNI)\nSpeaker 2 (Speaker, Team A)')

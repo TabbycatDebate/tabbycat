@@ -424,7 +424,7 @@ const getEntityStatusClass = (entity) => {
   }
   if (entity.type !== 'Team' && entity.status !== false) {
     css += 'text-bg-success '
-  } else if (entity.speakersIn >= props.teamSize && entity.speakersIn !== 0) {
+  } else if (entity.speakersIn > 0 && entity.speakersIn >= Math.min(props.teamSize, entity.speakers.length)) {
     css += 'text-bg-success '
   } else if (props.teamSize === 2 && entity.speakersIn === 1) {
     css += 'viable-checkins-team '
