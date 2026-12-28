@@ -24,6 +24,13 @@ from .models import Event, PersonIdentifier, VenueIdentifier
 from .utils import create_identifiers, get_unexpired_checkins
 
 
+IDENTIFIER_GENERATION_PERMISSIONS = {
+    'speakers': Permission.EDIT_PARTICIPANT_CHECKIN,
+    'adjudicators': Permission.EDIT_PARTICIPANT_CHECKIN,
+    'venues': Permission.EDIT_ROOM_CHECKIN,
+}
+
+
 class CheckInPreScanView(TournamentMixin, TemplateView):
     template_name = 'checkin_scan.html'
     page_title = _('Scan Identifiers')
@@ -231,6 +238,13 @@ class CheckInIdentifiersView(SegregatedCheckinsMixin, TemplateView):
 class AdminCheckInIdentifiersView(AdministratorMixin, CheckInIdentifiersView):
     view_permission = Permission.VIEW_CHECKIN
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for kind, info in context['check_in_info'].items():
+            info['can_generate'] = has_permission(
+                self.request.user, IDENTIFIER_GENERATION_PERMISSIONS[kind], self.tournament)
+        return context
+
 
 class AssistantCheckInIdentifiersView(AssistantMixin, CheckInIdentifiersView):
     pass
@@ -238,7 +252,8 @@ class AssistantCheckInIdentifiersView(AssistantMixin, CheckInIdentifiersView):
 
 class AdminCheckInGenerateView(AdministratorMixin, LogActionMixin,
                                TournamentMixin, PostOnlyRedirectView):
-    edit_permission = Permission.VIEW_CHECKIN
+    def get_edit_permission(self):
+        return IDENTIFIER_GENERATION_PERMISSIONS.get(self.kwargs['kind'], False)
 
     def get_action_log_type(self):
         if self.kwargs["kind"] == "speakers":
