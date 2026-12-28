@@ -88,7 +88,13 @@ class Exporter:
             motion = round.motion_set.first()
 
             for debate in round.debate_set.all():
-                self.add_debates(round_tag, motion, debate)
+                if not debate.is_bye:
+                    self.add_debates(round_tag, motion, debate)
+
+            # The Debate XML schema lists byes after the debates, by team ID
+            for debate in round.debate_set.all():
+                if debate.is_bye:
+                    SubElement(round_tag, 'bye').text = TEAM_PREFIX + str(debate.teams[0].id)
 
     def add_debates(self, round_tag, motion, debate):
         debate_tag = SubElement(round_tag, 'debate', {
@@ -100,8 +106,9 @@ class Exporter:
         if adjs != "":
             debate_tag.set('adjudicators', adjs)
 
-            chair = debate.debateadjudicator_set.get(type=DebateAdjudicator.TYPE_CHAIR).adjudicator_id
-            debate_tag.set('chair', ADJ_PREFIX + str(chair))
+            chair = debate.debateadjudicator_set.filter(type=DebateAdjudicator.TYPE_CHAIR).first()
+            if chair is not None:
+                debate_tag.set('chair', ADJ_PREFIX + str(chair.adjudicator_id))
 
         # Venue
         if debate.venue_id is not None:
