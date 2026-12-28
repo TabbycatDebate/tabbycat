@@ -229,7 +229,7 @@
         body: JSON.stringify(data),
       };
 
-      return fetch('{% tournamenturl "api-webpush-register" %}', requestOptions)
+      return fetch('{% tournamenturl "api:webpush-register" %}', requestOptions)
         .then(function(response) {
           if (response.ok) {
             return response.json();

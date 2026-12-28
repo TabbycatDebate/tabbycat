@@ -285,7 +285,7 @@ class TestCriterionStandings(TestCase):
         self.tournament.preferences['tab_release__speaker_tab_released'] = True
         key = AverageCriterionScoreMetricAnnotator.build_key(self.style.seq)
 
-        url = reverse('api-substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
+        url = reverse('api:substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
         with suppress_logs('standings.metrics', logging.INFO):
             response = self.client.get(url, {'metrics': key})
         self.assertEqual(response.status_code, 200, response.data)
@@ -299,14 +299,14 @@ class TestCriterionStandings(TestCase):
     def test_api_standings_rejects_unknown_criterion_metric(self):
         self.tournament.preferences['tab_release__speaker_tab_released'] = True
 
-        url = reverse('api-substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
+        url = reverse('api:substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
         with suppress_logs('django.request', logging.WARNING):
             response = self.client.get(url, {'metrics': 'criterion_avg_99'})
         self.assertEqual(response.status_code, 400)
 
     def assert_stale_criterion_metric_reported(self):
         self.tournament.preferences['tab_release__speaker_tab_released'] = True
-        url = reverse('api-substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
+        url = reverse('api:substantive-speaker-standings', kwargs={'tournament_slug': self.tournament.slug})
         tab_url = reverse_tournament('standings-public-tab-speaker', self.tournament)
         stale = 'criterion_avg_1'
         admin_url = reverse_round('standings-speaker', self.tournament.round_set.get(seq=2))

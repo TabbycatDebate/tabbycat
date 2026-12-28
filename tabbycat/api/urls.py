@@ -4,6 +4,8 @@ from rest_framework.routers import SimpleRouter
 
 from . import views
 
+app_name = 'api'
+
 pref_router = SimpleRouter(trailing_slash=False)
 pref_router.register('preferences', views.TournamentPreferenceViewSet)
 
@@ -14,126 +16,126 @@ urlpatterns = [
 
     path('',
         views.APIRootView.as_view(),
-        name='api-root'),
+        name='root'),
 
     path('/schema', include([
-        path('.yml', SpectacularAPIView.as_view(), name='api-schema'),
-        path('/redoc/', SpectacularRedocView.as_view(url_name='api-schema'), name='redoc'),
+        path('.yml', SpectacularAPIView.as_view(), name='schema'),
+        path('/redoc/', SpectacularRedocView.as_view(url_name='api:schema'), name='redoc'),
     ])),
 
     path('/v1', include([
         path('',
             views.APIV1RootView.as_view(),
-            name='api-v1-root'),
+            name='v1-root'),
 
         path('/tournaments', include([
 
             path('',
                 views.TournamentViewSet.as_view(list_methods),
-                name='api-tournament-list'),
+                name='tournament-list'),
 
             path('/<slug:tournament_slug>', include([
 
                 path('',
                     views.TournamentViewSet.as_view(detail_methods),
-                    name='api-tournament-detail'),
+                    name='tournament-detail'),
 
                 path('/motions', include([
                     path('',
                         views.MotionViewSet.as_view(list_methods),
-                        name='api-motion-list'),
+                        name='motion-list'),
                     path('/<int:pk>',
                         views.MotionViewSet.as_view(detail_methods),
-                        name='api-motion-detail'),
+                        name='motion-detail'),
                 ])),
 
                 path('/feedback-questions', include([
                     path('',
                         views.FeedbackQuestionViewSet.as_view(list_methods),
-                        name='api-feedbackquestion-list'),
+                        name='feedbackquestion-list'),
                     path('/<int:pk>',
                         views.FeedbackQuestionViewSet.as_view(detail_methods),
-                        name='api-feedbackquestion-detail'),
+                        name='feedbackquestion-detail'),
                 ])),
 
                 path('/feedback', include([
                     path('',
                         views.FeedbackViewSet.as_view(list_methods),
-                        name='api-feedback-list'),
+                        name='feedback-list'),
                     path('/<int:pk>',
                         views.FeedbackViewSet.as_view(detail_methods),
-                        name='api-feedback-detail'),
+                        name='feedback-detail'),
                 ])),
 
                 path('/score-criteria', include([
                     path('',
                         views.ScoreCriterionViewSet.as_view(list_methods),
-                        name='api-score-criteria-list'),
+                        name='score-criteria-list'),
                     path('/<int:pk>',
                         views.ScoreCriterionViewSet.as_view(detail_methods),
-                        name='api-score-criteria-detail'),
+                        name='score-criteria-detail'),
                 ])),
 
                 path('/questions', include([
                     path('',
                         views.QuestionViewSet.as_view(list_methods),
-                        name='api-question-list'),
+                        name='question-list'),
                     path('/<int:pk>',
                         views.QuestionViewSet.as_view(detail_methods),
-                        name='api-question-detail'),
+                        name='question-detail'),
                 ])),
 
                 path('/rounds', include([
                     path('',
                         views.RoundViewSet.as_view(list_methods),
-                        name='api-round-list'),
+                        name='round-list'),
 
                     path('/<int:round_seq>', include([
                         path('',
                             views.RoundViewSet.as_view(detail_methods),
-                            name='api-round-detail'),
+                            name='round-detail'),
 
                         path('/availabilities',
                             views.AvailabilitiesViewSet.as_view(),
-                            name='api-availability-list'),
+                            name='availability-list'),
 
                         path('/side-allocations',
                             views.SideAllocationsView.as_view(),
-                            name='api-sideallocation-list'),
+                            name='sideallocation-list'),
 
                         path('/pairings', include([
                             path('',
                                 views.PairingViewSet.as_view({'get': 'list', 'post': 'create', 'delete': 'delete_all'}),
-                                name='api-pairing-list'),
+                                name='pairing-list'),
                             path('/generate-draw',
                                 views.GeneratePairingView.as_view(),
-                                name='api-generate-pairing'),
+                                name='generate-pairing'),
                             path('/<int:debate_pk>', include([
                                 path('',
                                     views.PairingViewSet.as_view(detail_methods),
-                                    name='api-pairing-detail'),
+                                    name='pairing-detail'),
 
                                 path('/ballots', include([
                                     path('',
                                         views.BallotViewSet.as_view(list_methods),
-                                        name='api-ballot-list'),
+                                        name='ballot-list'),
                                     path('/<int:pk>',
                                         views.BallotViewSet.as_view(detail_methods),
-                                        name='api-ballot-detail'),
+                                        name='ballot-detail'),
                                 ])),
                                 path('/checkin',
                                     views.DebateCheckinsView.as_view(),
-                                    name='api-debate-checkin'),
+                                    name='debate-checkin'),
                             ])),
                         ])),
 
                         path('/preformed-panels', include([
                             path('',
                                 views.PreformedPanelViewSet.as_view({'get': 'list', 'post': 'create', 'delete': 'delete_all', 'put': 'add_blank'}),
-                                name='api-preformedpanel-list'),
+                                name='preformedpanel-list'),
                             path('/<int:debate_pk>',
                                 views.PreformedPanelViewSet.as_view(detail_methods),
-                                name='api-preformedpanel-detail'),
+                                name='preformedpanel-detail'),
                         ])),
                     ])),
                 ])),
@@ -142,20 +144,20 @@ urlpatterns = [
 
                     path('',
                         views.BreakCategoryViewSet.as_view(list_methods),
-                        name='api-breakcategory-list'),
+                        name='breakcategory-list'),
 
                     path('/<int:pk>', include([
                         path('',
                             views.BreakCategoryViewSet.as_view(detail_methods),
-                            name='api-breakcategory-detail'),
+                            name='breakcategory-detail'),
                         path('/eligibility',
                             views.BreakEligibilityView.as_view(),
-                            name='api-breakcategory-eligibility'),
+                            name='breakcategory-eligibility'),
                         path('/break',
                             views.BreakingTeamsView.as_view(
                                 {'get': 'list', 'post': 'create', 'delete': 'destroy', 'patch': 'update'},
                             ),
-                            name='api-breakcategory-break'),
+                            name='breakcategory-break'),
                     ])),
                 ])),
 
@@ -163,136 +165,136 @@ urlpatterns = [
 
                     path('',
                         views.SpeakerCategoryViewSet.as_view(list_methods),
-                        name='api-speakercategory-list'),
+                        name='speakercategory-list'),
 
                     path('/<int:pk>', include([
                         path('',
                             views.SpeakerCategoryViewSet.as_view(detail_methods),
-                            name='api-speakercategory-detail'),
+                            name='speakercategory-detail'),
                         path('/eligibility',
                             views.SpeakerEligibilityView.as_view(),
-                            name='api-speakercategory-eligibility'),
+                            name='speakercategory-eligibility'),
                     ])),
                 ])),
 
                 path('/institutions',
                     views.InstitutionViewSet.as_view({'get': 'list'}),
-                    name='api-institution-list'),
+                    name='institution-list'),
                 path('/teams', include([
                     path('',
                          views.TeamViewSet.as_view(list_methods),
-                         name='api-team-list'),
+                         name='team-list'),
                     path('/<int:pk>',
                          views.TeamViewSet.as_view(detail_methods),
-                         name='api-team-detail'),
+                         name='team-detail'),
                     path('/standings', include([
                         path('',
                             views.TeamStandingsView.as_view(),
-                             name='api-team-standings'),
+                             name='team-standings'),
                         path('/rounds',
                             views.TeamRoundStandingsRoundsView.as_view({'get': 'list'}),
-                            name='api-team-round-standings'),
+                            name='team-round-standings'),
                         path('/current-rounds',
                             views.TeamCurrentStandingsView.as_view({'get': 'list'}),
-                            name='api-team-current-standings'),
+                            name='team-current-standings'),
                     ])),
                 ])),
                 path('/adjudicators', include([
                     path('',
                         views.AdjudicatorViewSet.as_view(list_methods),
-                        name='api-adjudicator-list'),
+                        name='adjudicator-list'),
                     path('/standings',
                         views.AdjudicatorStandingsView.as_view(),
-                        name='api-adjudicator-standings'),
+                        name='adjudicator-standings'),
                     path('/<int:pk>', include([
                         path('',
                             views.AdjudicatorViewSet.as_view(detail_methods),
-                            name='api-adjudicator-detail'),
+                            name='adjudicator-detail'),
                         path('/checkin',
                             views.AdjudicatorCheckinsView.as_view(),
-                            name='api-adjudicator-checkin'),
+                            name='adjudicator-checkin'),
                     ])),
                 ])),
                 path('/speakers', include([
                     path('',
                          views.SpeakerViewSet.as_view(list_methods),
-                         name='api-speaker-list'),
+                         name='speaker-list'),
                     path('/<int:pk>', include([
                         path('',
                             views.SpeakerViewSet.as_view(detail_methods),
-                            name='api-speaker-detail'),
+                            name='speaker-detail'),
                         path('/checkin',
                             views.SpeakerCheckinsView.as_view(),
-                            name='api-speaker-checkin'),
+                            name='speaker-checkin'),
                     ])),
                     path('/standings', include([
                         path('',
                             views.SubstantiveSpeakerStandingsView.as_view(),
-                            name='api-substantive-speaker-standings'),
+                            name='substantive-speaker-standings'),
                         path('/replies',
                             views.ReplySpeakerStandingsView.as_view(),
-                            name='api-reply-speaker-standings'),
+                            name='reply-speaker-standings'),
                         path('/rounds',
                             views.SpeakerRoundStandingsRoundsView.as_view({'get': 'list'}),
-                            name='api-speaker-round-standings'),
+                            name='speaker-round-standings'),
                     ])),
                 ])),
                 path('/venues', include([
                     path('',
                         views.VenueViewSet.as_view(list_methods),
-                        name='api-venue-list'),
+                        name='venue-list'),
                     path('/<int:pk>', include([
                         path('',
                             views.VenueViewSet.as_view(detail_methods),
-                            name='api-venue-detail'),
+                            name='venue-detail'),
                         path('/checkin',
                             views.VenueCheckinsView.as_view(),
-                            name='api-venue-checkin'),
+                            name='venue-checkin'),
                     ])),
                 ])),
                 path('/venue-categories', include([
                     path('',
                         views.VenueCategoryViewSet.as_view(list_methods),
-                        name='api-venuecategory-list'),
+                        name='venuecategory-list'),
                     path('/<int:pk>',
                         views.VenueCategoryViewSet.as_view(detail_methods),
-                        name='api-venuecategory-detail'),
+                        name='venuecategory-detail'),
                 ])),
 
                 path('/schedule-events', include([
                     path('',
                         views.ScheduleEventViewSet.as_view(list_methods),
-                        name='api-scheduleevent-list'),
+                        name='scheduleevent-list'),
                     path('/<int:pk>',
                         views.ScheduleEventViewSet.as_view(detail_methods),
-                        name='api-scheduleevent-detail'),
+                        name='scheduleevent-detail'),
                 ])),
 
                 path('/action-log', include([
                     path('',
                         views.ActionLogEntryViewSet.as_view({'get': 'list'}),
-                        name='api-actionlogentry-list'),
+                        name='actionlogentry-list'),
                     path('/<int:pk>',
                         views.ActionLogEntryViewSet.as_view({'get': 'retrieve'}),
-                        name='api-actionlogentry-detail'),
+                        name='actionlogentry-detail'),
                 ])),
 
                 path('/user-groups', include([
                     path('',
                         views.GroupViewSet.as_view(list_methods),
-                        name='api-group-list'),
+                        name='group-list'),
                     path('/<int:pk>',
                         views.GroupViewSet.as_view(detail_methods),
-                        name='api-group-detail'),
+                        name='group-detail'),
                 ])),
 
                 path('/me',
                     views.ParticipantIdentificationView.as_view({'get': 'retrieve'}),
-                    name='api-participant-me'),
+                    name='participant-me'),
 
                 path('/webpush/register',
                     views.ParticipantWebPushDeviceViewSet.as_view({'post': 'create'}),
-                    name='api-webpush-register'),
+                    name='webpush-register'),
 
                 path('/', include(pref_router.urls)),  # Preferences
             ])),
@@ -300,22 +302,22 @@ urlpatterns = [
         path('/institutions', include([
             path('',
                  views.GlobalInstitutionViewSet.as_view(list_methods),
-                 name='api-global-institution-list'),
+                 name='global-institution-list'),
             path('/<int:pk>',
                  views.GlobalInstitutionViewSet.as_view(detail_methods),
-                 name='api-global-institution-detail'),
+                 name='global-institution-detail'),
         ])),
 
         path('/users', include([
             path('',
                 views.UserViewSet.as_view(list_methods),
-                name='api-user-list'),
+                name='user-list'),
             path('/me',
                 views.OwnUserViewSet.as_view({'get': 'retrieve'}),
-                name='api-user-me'),
+                name='user-me'),
             path('/<int:pk>',
                 views.UserViewSet.as_view(detail_methods),
-                name='api-user-detail'),
+                name='user-detail'),
         ])),
     ])),
 ]

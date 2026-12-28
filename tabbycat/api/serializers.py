@@ -83,7 +83,7 @@ def handle_update_barcode(instance, validated_data):
 
 class AnswerSerializer(serializers.ModelSerializer):
     question = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-question-detail',
+        view_name='api:question-detail',
         queryset=Question.objects,
     )
     answer = fields.AnyField()
@@ -124,14 +124,14 @@ class AnswerSerializer(serializers.ModelSerializer):
 
 class AdjAnswerSerializer(AnswerSerializer):
     question = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-feedbackquestion-detail',
+        view_name='api:feedbackquestion-detail',
         queryset=AdjudicatorFeedbackQuestion.objects,
     )
 
 
 class RootSerializer(serializers.Serializer):
     class RootLinksSerializer(serializers.Serializer):
-        v1 = serializers.HyperlinkedIdentityField(view_name='api-v1-root')
+        v1 = serializers.HyperlinkedIdentityField(view_name='api:v1-root')
 
     _links = RootLinksSerializer(source='*', read_only=True)
     timezone = serializers.CharField(allow_blank=False, read_only=True)
@@ -141,22 +141,22 @@ class RootSerializer(serializers.Serializer):
 
 class V1RootSerializer(serializers.Serializer):
     class V1LinksSerializer(serializers.Serializer):
-        tournaments = serializers.HyperlinkedIdentityField(view_name='api-tournament-list')
-        institutions = serializers.HyperlinkedIdentityField(view_name='api-global-institution-list')
-        users = serializers.HyperlinkedIdentityField(view_name='api-user-list')
+        tournaments = serializers.HyperlinkedIdentityField(view_name='api:tournament-list')
+        institutions = serializers.HyperlinkedIdentityField(view_name='api:global-institution-list')
+        users = serializers.HyperlinkedIdentityField(view_name='api:user-list')
 
     _links = V1LinksSerializer(source='*', read_only=True)
 
 
 class CheckinSerializer(serializers.Serializer):
-    object = serializers.HyperlinkedIdentityField(view_name='api-root')
+    object = serializers.HyperlinkedIdentityField(view_name='api:root')
     barcode = serializers.CharField()
     checked = serializers.BooleanField()
     timestamp = serializers.DateTimeField()
 
 
 class AvailabilitiesSerializer(serializers.ListSerializer):
-    child = fields.ParticipantAvailabilityForeignKeyField(view_name='api-availability-list')
+    child = fields.ParticipantAvailabilityForeignKeyField(view_name='api:availability-list')
 
 
 class TeamSideAllocationListSerializer(serializers.ListSerializer):
@@ -168,7 +168,7 @@ class TeamSideAllocationListSerializer(serializers.ListSerializer):
 
 
 class TeamSideAllocationSerializer(serializers.ModelSerializer):
-    team = fields.TournamentHyperlinkedRelatedField(view_name='api-team-detail', queryset=Team.objects.all())
+    team = fields.TournamentHyperlinkedRelatedField(view_name='api:team-detail', queryset=Team.objects.all())
     side = fields.SideChoiceField(allow_null=True,
         help_text="The side the team is pre-allocated, or null for no pre-allocation")
 
@@ -190,7 +190,7 @@ class VenueConstraintCategoryField(fields.TournamentHyperlinkedRelatedField):
 
 
 class VenueConstraintSerializer(serializers.ModelSerializer):
-    category = VenueConstraintCategoryField(view_name='api-venuecategory-detail', queryset=VenueCategory.objects.all())
+    category = VenueConstraintCategoryField(view_name='api:venuecategory-detail', queryset=VenueCategory.objects.all())
 
     class Meta:
         model = VenueConstraint
@@ -200,59 +200,59 @@ class VenueConstraintSerializer(serializers.ModelSerializer):
 class TournamentSerializer(serializers.ModelSerializer):
 
     url = serializers.HyperlinkedIdentityField(
-        view_name='api-tournament-detail',
+        view_name='api:tournament-detail',
         lookup_field='slug', lookup_url_kwarg='tournament_slug')
 
     current_rounds = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-round-detail', read_only=True, many=True,
+        view_name='api:round-detail', read_only=True, many=True,
         lookup_field='seq', lookup_url_kwarg='round_seq',
     )
 
     class TournamentLinksSerializer(serializers.Serializer):
         rounds = serializers.HyperlinkedIdentityField(
-            view_name='api-round-list',
+            view_name='api:round-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         break_categories = serializers.HyperlinkedIdentityField(
-            view_name='api-breakcategory-list',
+            view_name='api:breakcategory-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         speaker_categories = serializers.HyperlinkedIdentityField(
-            view_name='api-speakercategory-list',
+            view_name='api:speakercategory-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         institutions = serializers.HyperlinkedIdentityField(
-            view_name='api-institution-list',
+            view_name='api:institution-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         teams = serializers.HyperlinkedIdentityField(
-            view_name='api-team-list',
+            view_name='api:team-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         adjudicators = serializers.HyperlinkedIdentityField(
-            view_name='api-adjudicator-list',
+            view_name='api:adjudicator-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         speakers = serializers.HyperlinkedIdentityField(
-            view_name='api-speaker-list',
+            view_name='api:speaker-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         venues = serializers.HyperlinkedIdentityField(
-            view_name='api-venue-list',
+            view_name='api:venue-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         venue_categories = serializers.HyperlinkedIdentityField(
-            view_name='api-venuecategory-list',
+            view_name='api:venuecategory-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         motions = serializers.HyperlinkedIdentityField(
-            view_name='api-motion-list',
+            view_name='api:motion-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         feedback = serializers.HyperlinkedIdentityField(
-            view_name='api-feedback-list',
+            view_name='api:feedback-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         feedback_questions = serializers.HyperlinkedIdentityField(
-            view_name='api-feedbackquestion-list',
+            view_name='api:feedbackquestion-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         preferences = serializers.HyperlinkedIdentityField(
-            view_name='tournamentpreferencemodel-list',
+            view_name='api:tournamentpreferencemodel-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         schedule_events = serializers.HyperlinkedIdentityField(
-            view_name='api-scheduleevent-list',
+            view_name='api:scheduleevent-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
         action_log = serializers.HyperlinkedIdentityField(
-            view_name='api-actionlogentry-list',
+            view_name='api:actionlogentry-list',
             lookup_field='slug', lookup_url_kwarg='tournament_slug')
 
     _links = TournamentLinksSerializer(source='*', read_only=True)
@@ -266,7 +266,7 @@ class RoundSerializer(serializers.ModelSerializer):
     class RoundMotionSerializer(serializers.ModelSerializer):
         id = serializers.IntegerField(source='motion.pk', read_only=True)
         url = fields.TournamentHyperlinkedRelatedField(required=False,
-            view_name='api-motion-detail', queryset=Motion.objects, source='motion')
+            view_name='api:motion-detail', queryset=Motion.objects, source='motion')
         text = serializers.CharField(source='motion.text', max_length=500, required=False)
         reference = serializers.CharField(source='motion.reference', max_length=100, required=False)
         info_slide = serializers.CharField(source='motion.info_slide', required=False)
@@ -294,11 +294,11 @@ class RoundSerializer(serializers.ModelSerializer):
 
     class RoundLinksSerializer(serializers.Serializer):
         pairing = fields.TournamentHyperlinkedIdentityField(
-            view_name='api-pairing-list',
+            view_name='api:pairing-list',
             lookup_field='seq', lookup_url_kwarg='round_seq')
-        availabilities = fields.TournamentHyperlinkedIdentityField(view_name='api-availability-list', lookup_field='seq', lookup_url_kwarg='round_seq')
-        preformed_panels = fields.TournamentHyperlinkedIdentityField(view_name='api-preformedpanel-list', lookup_field='seq', lookup_url_kwarg='round_seq')
-        side_allocations = fields.TournamentHyperlinkedIdentityField(view_name='api-sideallocation-list', lookup_field='seq', lookup_url_kwarg='round_seq')
+        availabilities = fields.TournamentHyperlinkedIdentityField(view_name='api:availability-list', lookup_field='seq', lookup_url_kwarg='round_seq')
+        preformed_panels = fields.TournamentHyperlinkedIdentityField(view_name='api:preformedpanel-list', lookup_field='seq', lookup_url_kwarg='round_seq')
+        side_allocations = fields.TournamentHyperlinkedIdentityField(view_name='api:sideallocation-list', lookup_field='seq', lookup_url_kwarg='round_seq')
 
     class TimeOrDateTimeField(serializers.DateTimeField):
         def to_internal_value(self, value):
@@ -321,10 +321,10 @@ class RoundSerializer(serializers.ModelSerializer):
                 return Round.MotionsStatus.NOT_RELEASED
 
     url = fields.TournamentHyperlinkedIdentityField(
-        view_name='api-round-detail',
+        view_name='api:round-detail',
         lookup_field='seq', lookup_url_kwarg='round_seq')
     break_category = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-breakcategory-detail',
+        view_name='api:breakcategory-detail',
         queryset=BreakCategory.objects,
         allow_null=True, required=False)
     motions = RoundMotionSerializer(many=True, source='roundmotion_set', required=False)
@@ -464,7 +464,7 @@ class RoundSerializer(serializers.ModelSerializer):
 class MotionSerializer(serializers.ModelSerializer):
     class RoundsSerializer(serializers.ModelSerializer):
         # Should these be filtered if unreleased?
-        round = fields.TournamentHyperlinkedRelatedField(view_name='api-round-detail',
+        round = fields.TournamentHyperlinkedRelatedField(view_name='api:round-detail',
             lookup_field='seq', lookup_url_kwarg='round_seq',
             queryset=Round.objects)
 
@@ -472,7 +472,7 @@ class MotionSerializer(serializers.ModelSerializer):
             model = RoundMotion
             fields = ('round', 'seq')
 
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-motion-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:motion-detail')
     rounds = RoundsSerializer(many=True, source='roundmotion_set')
     info_slide_plain = serializers.CharField(read_only=True)
 
@@ -493,12 +493,12 @@ class BreakCategorySerializer(serializers.ModelSerializer):
 
     class BreakCategoryLinksSerializer(serializers.Serializer):
         eligibility = fields.TournamentHyperlinkedIdentityField(
-            view_name='api-breakcategory-eligibility')
+            view_name='api:breakcategory-eligibility')
         breaking_teams = fields.TournamentHyperlinkedIdentityField(
-            view_name='api-breakcategory-break')
+            view_name='api:breakcategory-break')
 
     url = fields.TournamentHyperlinkedIdentityField(
-        view_name='api-breakcategory-detail')
+        view_name='api:breakcategory-detail')
 
     _links = BreakCategoryLinksSerializer(source='*', read_only=True)
 
@@ -514,10 +514,10 @@ class SpeakerCategorySerializer(serializers.ModelSerializer):
 
     class SpeakerCategoryLinksSerializer(serializers.Serializer):
         eligibility = fields.TournamentHyperlinkedIdentityField(
-            view_name='api-speakercategory-eligibility', lookup_field='pk')
+            view_name='api:speakercategory-eligibility', lookup_field='pk')
 
     url = fields.TournamentHyperlinkedIdentityField(
-        view_name='api-speakercategory-detail', lookup_field='pk')
+        view_name='api:speakercategory-detail', lookup_field='pk')
     _links = SpeakerCategoryLinksSerializer(source='*', read_only=True)
 
     class Meta:
@@ -549,7 +549,7 @@ class BreakEligibilitySerializer(BaseEligibilitySerializer):
     team_set = fields.TournamentHyperlinkedRelatedField(
         many=True,
         queryset=Team.objects,
-        view_name='api-team-detail',
+        view_name='api:team-detail',
     )
 
     class Meta(BaseEligibilitySerializer.Meta):
@@ -563,7 +563,7 @@ class SpeakerEligibilitySerializer(BaseEligibilitySerializer):
     speaker_set = fields.TournamentHyperlinkedRelatedField(
         many=True,
         queryset=Speaker.objects,
-        view_name='api-speaker-detail',
+        view_name='api:speaker-detail',
         tournament_field='team__tournament',
     )
 
@@ -574,7 +574,7 @@ class SpeakerEligibilitySerializer(BaseEligibilitySerializer):
 
 
 class BreakingTeamSerializer(serializers.ModelSerializer):
-    team = fields.TournamentHyperlinkedRelatedField(view_name='api-team-detail', queryset=Team.objects)
+    team = fields.TournamentHyperlinkedRelatedField(view_name='api:team-detail', queryset=Team.objects)
 
     class Meta:
         model = BreakingTeam
@@ -609,15 +609,15 @@ class PartialBreakingTeamSerializer(BreakingTeamSerializer):
 class SpeakerSerializer(serializers.ModelSerializer):
 
     class SpeakerLinksSerializer(serializers.Serializer):
-        checkin = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api-speaker-checkin')
+        checkin = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api:speaker-checkin')
 
-    url = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api-speaker-detail')
+    url = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api:speaker-detail')
     name = fields.AnonymisingParticipantNameField(max_length=Person._meta.get_field('name').max_length)
-    team = fields.TournamentHyperlinkedRelatedField(view_name='api-team-detail', queryset=Team.objects)
+    team = fields.TournamentHyperlinkedRelatedField(view_name='api:team-detail', queryset=Team.objects)
     categories = fields.TournamentHyperlinkedRelatedField(
         many=True,
         default=list,
-        view_name='api-speakercategory-detail',
+        view_name='api:speakercategory-detail',
         queryset=SpeakerCategory.objects,
     )
     _links = SpeakerLinksSerializer(source='*', read_only=True)
@@ -759,32 +759,32 @@ class AdjudicatorSerializer(ConflictSerializerMixin, VenueConstraintSerializerMi
     conflict_fields = ('institution_conflicts', 'adjudicator_conflicts', 'team_conflicts')
 
     class AdjudicatorLinksSerializer(serializers.Serializer):
-        checkin = fields.TournamentHyperlinkedIdentityField(view_name='api-adjudicator-checkin')
+        checkin = fields.TournamentHyperlinkedIdentityField(view_name='api:adjudicator-checkin')
 
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-adjudicator-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:adjudicator-detail')
     name = fields.AnonymisingParticipantNameField(max_length=Person._meta.get_field('name').max_length)
     institution = serializers.HyperlinkedRelatedField(
         allow_null=True,
-        view_name='api-global-institution-detail',
+        view_name='api:global-institution-detail',
         queryset=Institution.objects,
     )
 
     institution_conflicts = serializers.HyperlinkedRelatedField(
         many=True,
         default=list,
-        view_name='api-global-institution-detail',
+        view_name='api:global-institution-detail',
         queryset=Institution.objects,
     )
     team_conflicts = fields.TournamentHyperlinkedRelatedField(
         many=True,
         default=list,
-        view_name='api-team-detail',
+        view_name='api:team-detail',
         queryset=Team.objects,
     )
     adjudicator_conflicts = fields.TournamentHyperlinkedRelatedField(
         many=True,
         default=list,
-        view_name='api-adjudicator-detail',
+        view_name='api:adjudicator-detail',
         queryset=Adjudicator.objects,
     )
     venue_constraints = VenueConstraintSerializer(many=True, required=False)
@@ -909,23 +909,23 @@ class TeamSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, se
             model = Speaker
             exclude = ('team',)
 
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-team-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:team-detail')
     institution = serializers.HyperlinkedRelatedField(
         allow_null=True,
-        view_name='api-global-institution-detail',
+        view_name='api:global-institution-detail',
         queryset=Institution.objects,
         required=False,
     )
     break_categories = fields.TournamentHyperlinkedRelatedField(
         many=True,
-        view_name='api-breakcategory-detail',
+        view_name='api:breakcategory-detail',
         queryset=BreakCategory.objects,
         required=False,
     )
 
     institution_conflicts = serializers.HyperlinkedRelatedField(
         many=True,
-        view_name='api-global-institution-detail',
+        view_name='api:global-institution-detail',
         queryset=Institution.objects,
         required=False,
     )
@@ -1051,7 +1051,7 @@ class TeamSerializer(ConflictSerializerMixin, VenueConstraintSerializerMixin, se
 
 
 class InstitutionSerializer(VenueConstraintSerializerMixin, serializers.ModelSerializer):
-    url = serializers.HyperlinkedIdentityField(view_name='api-global-institution-detail')
+    url = serializers.HyperlinkedIdentityField(view_name='api:global-institution-detail')
     region = fields.CreatableSlugRelatedField(slug_field='name', queryset=Region.objects, required=False, allow_null=True)
 
     class Meta:
@@ -1098,13 +1098,13 @@ class PerTournamentInstitutionSerializer(InstitutionSerializer):
     teams = fields.TournamentHyperlinkedRelatedField(
         source='team_set',
         many=True,
-        view_name='api-team-detail',
+        view_name='api:team-detail',
         required=False,
     )
     adjudicators = fields.TournamentHyperlinkedRelatedField(
         source='adjudicator_set',
         many=True,
-        view_name='api-adjudicator-detail',
+        view_name='api:adjudicator-detail',
         required=False,
     )
     answers = AnswerSerializer(many=True, required=False, allow_null=True, source='tournament.answers')
@@ -1132,13 +1132,13 @@ class PerTournamentInstitutionSerializer(InstitutionSerializer):
 class VenueSerializer(serializers.ModelSerializer):
 
     class VenueLinksSerializer(serializers.Serializer):
-        checkin = fields.TournamentHyperlinkedIdentityField(view_name='api-venue-checkin')
+        checkin = fields.TournamentHyperlinkedIdentityField(view_name='api:venue-checkin')
 
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-venue-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:venue-detail')
     categories = fields.TournamentHyperlinkedRelatedField(
         source='venuecategory_set', many=True,
         default=list,
-        view_name='api-venuecategory-detail',
+        view_name='api:venuecategory-detail',
         queryset=VenueCategory.objects,
     )
     display_name = serializers.ReadOnlyField()
@@ -1165,11 +1165,11 @@ class VenueSerializer(serializers.ModelSerializer):
 
 
 class VenueCategorySerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-venuecategory-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:venuecategory-detail')
     venues = fields.TournamentHyperlinkedRelatedField(
         many=True,
         default=list,
-        view_name='api-venue-detail',
+        view_name='api:venue-detail',
         queryset=Venue.objects,
     )
 
@@ -1179,10 +1179,10 @@ class VenueCategorySerializer(serializers.ModelSerializer):
 
 
 class ScheduleEventSerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-scheduleevent-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:scheduleevent-detail')
     display_title = serializers.CharField(read_only=True)
     round = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-round-detail',
+        view_name='api:round-detail',
         lookup_field='seq',
         lookup_url_kwarg='round_seq',
         queryset=Round.objects,
@@ -1196,9 +1196,9 @@ class ScheduleEventSerializer(serializers.ModelSerializer):
 
 
 class ActionLogEntrySerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-actionlogentry-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:actionlogentry-detail')
     round = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-round-detail', lookup_field='seq', lookup_url_kwarg='round_seq', read_only=True, allow_null=True)
+        view_name='api:round-detail', lookup_field='seq', lookup_url_kwarg='round_seq', read_only=True, allow_null=True)
     object = fields.ActionLogContentObjectField(source='content_object')
 
     class Meta:
@@ -1247,7 +1247,7 @@ class BaseStandingsSerializer(serializers.Serializer):
 
 
 class TeamStandingsSerializer(BaseStandingsSerializer):
-    team = fields.TournamentHyperlinkedRelatedField(view_name='api-team-detail', queryset=Team.objects)
+    team = fields.TournamentHyperlinkedRelatedField(view_name='api:team-detail', queryset=Team.objects)
 
     @extend_schema_field(get_metrics_field_type(TeamStandingsGenerator))
     def get_metrics(self, obj) -> list:
@@ -1255,7 +1255,7 @@ class TeamStandingsSerializer(BaseStandingsSerializer):
 
 
 class SpeakerStandingsSerializer(BaseStandingsSerializer):
-    speaker = fields.AnonymisingHyperlinkedTournamentRelatedField(view_name='api-speaker-detail', anonymous_source='anonymous')
+    speaker = fields.AnonymisingHyperlinkedTournamentRelatedField(view_name='api:speaker-detail', anonymous_source='anonymous')
 
     @extend_schema_field(get_metrics_field_type(SpeakerStandingsGenerator))
     def get_metrics(self, obj) -> list:
@@ -1265,7 +1265,7 @@ class SpeakerStandingsSerializer(BaseStandingsSerializer):
 class AdjudicatorStandingsRoundSerializer(serializers.Serializer):
     """One round's score in adjudicator standings."""
     round = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-round-detail',
+        view_name='api:round-detail',
         lookup_field='seq', lookup_url_kwarg='round_seq',
         queryset=Round.objects,
         source='debate.round',
@@ -1277,7 +1277,7 @@ class AdjudicatorStandingsRoundSerializer(serializers.Serializer):
 class AdjudicatorStandingsSerializer(serializers.Serializer):
     """Adjudicator standings with per-round scores. Field visibility for public is conditioned on adjudicators_tab_released and adjudicators_tab_shows."""
     adjudicator = fields.TournamentHyperlinkedRelatedField(
-        view_name='api-adjudicator-detail',
+        view_name='api:adjudicator-detail',
         queryset=Adjudicator.objects,
         source='*',
     )
@@ -1303,9 +1303,9 @@ class AdjudicatorStandingsSerializer(serializers.Serializer):
 
 class DebateAdjudicatorSerializer(serializers.Serializer):
     adjudicators = Adjudicator.objects
-    chair = fields.TournamentHyperlinkedRelatedField(view_name='api-adjudicator-detail', queryset=adjudicators)
-    panellists = fields.TournamentHyperlinkedRelatedField(many=True, view_name='api-adjudicator-detail', queryset=adjudicators)
-    trainees = fields.TournamentHyperlinkedRelatedField(many=True, view_name='api-adjudicator-detail', queryset=adjudicators)
+    chair = fields.TournamentHyperlinkedRelatedField(view_name='api:adjudicator-detail', queryset=adjudicators)
+    panellists = fields.TournamentHyperlinkedRelatedField(many=True, view_name='api:adjudicator-detail', queryset=adjudicators)
+    trainees = fields.TournamentHyperlinkedRelatedField(many=True, view_name='api:adjudicator-detail', queryset=adjudicators)
 
     def save(self, **kwargs):
         aa = kwargs['debate'].adjudicators
@@ -1318,7 +1318,7 @@ class DebateAdjudicatorSerializer(serializers.Serializer):
 
 class RoundPairingSerializer(serializers.ModelSerializer):
     class DebateTeamSerializer(serializers.ModelSerializer):
-        team = fields.TournamentHyperlinkedRelatedField(view_name='api-team-detail', queryset=Team.objects)
+        team = fields.TournamentHyperlinkedRelatedField(view_name='api:team-detail', queryset=Team.objects)
         side = fields.SideChoiceField(required=False)
 
         def get_fields(self):
@@ -1340,14 +1340,14 @@ class RoundPairingSerializer(serializers.ModelSerializer):
 
     class PairingLinksSerializer(serializers.Serializer):
         ballots = fields.RoundHyperlinkedIdentityField(
-            view_name='api-ballot-list',
+            view_name='api:ballot-list',
             lookup_field='pk', lookup_url_kwarg='debate_pk')
         checkin = fields.RoundHyperlinkedIdentityField(
-            view_name='api-debate-checkin',
+            view_name='api:debate-checkin',
             lookup_field='pk', lookup_url_kwarg='debate_pk')
 
-    url = fields.RoundHyperlinkedIdentityField(view_name='api-pairing-detail', lookup_url_kwarg='debate_pk')
-    venue = fields.TournamentHyperlinkedRelatedField(view_name='api-venue-detail', queryset=Venue.objects,
+    url = fields.RoundHyperlinkedIdentityField(view_name='api:pairing-detail', lookup_url_kwarg='debate_pk')
+    venue = fields.TournamentHyperlinkedRelatedField(view_name='api:venue-detail', queryset=Venue.objects,
         required=False, allow_null=True)
     teams = DebateTeamSerializer(many=True, source='debateteam_set')
     adjudicators = DebateAdjudicatorSerializer(required=False, allow_null=True)
@@ -1472,8 +1472,8 @@ class DrawGenerationSerializer(serializers.Serializer):
 
 
 class FeedbackQuestionSerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-feedbackquestion-detail')
-    question = fields.TournamentHyperlinkedIdentityField(view_name='api-question-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:feedbackquestion-detail')
+    question = fields.TournamentHyperlinkedIdentityField(view_name='api:question-detail')
 
     class Meta:
         model = AdjudicatorFeedbackQuestion
@@ -1484,7 +1484,7 @@ class FeedbackQuestionSerializer(serializers.ModelSerializer):
 
 
 class QuestionSerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-question-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:question-detail')
 
     class Meta:
         model = Question
@@ -1499,8 +1499,8 @@ class FeedbackSerializer(serializers.ModelSerializer):
     class SubmitterSourceField(fields.BaseSourceField):
         field_source_name = 'source'
         models = {
-            'api-adjudicator-detail': (Adjudicator, 'source_adjudicator'),
-            'api-team-detail': (Team, 'source_team'),
+            'api:adjudicator-detail': (Adjudicator, 'source_adjudicator'),
+            'api:team-detail': (Team, 'source_team'),
         }
 
         def get_url_options(self, value, format):
@@ -1514,11 +1514,11 @@ class FeedbackSerializer(serializers.ModelSerializer):
         def lookup_kwargs(self):
             return {self.tournament_field: self.context['tournament']}
 
-    url = fields.AdjudicatorFeedbackIdentityField(view_name='api-feedback-detail')
-    adjudicator = fields.TournamentHyperlinkedRelatedField(view_name='api-adjudicator-detail', queryset=Adjudicator.objects)
+    url = fields.AdjudicatorFeedbackIdentityField(view_name='api:feedback-detail')
+    adjudicator = fields.TournamentHyperlinkedRelatedField(view_name='api:adjudicator-detail', queryset=Adjudicator.objects)
     source = SubmitterSourceField(source='*')
     participant_submitter = fields.ParticipantSourceField(allow_null=True, required=False)
-    debate = DebateHyperlinkedRelatedField(view_name='api-pairing-detail', queryset=Debate.objects, lookup_url_kwarg='debate_pk')
+    debate = DebateHyperlinkedRelatedField(view_name='api:pairing-detail', queryset=Debate.objects, lookup_url_kwarg='debate_pk')
     answers = AdjAnswerSerializer(many=True, required=False)
 
     class Meta:
@@ -1622,14 +1622,14 @@ class BallotSerializer(serializers.ModelSerializer):
                 score = serializers.FloatField(required=False, allow_null=True)
 
                 team = fields.TournamentHyperlinkedRelatedField(
-                    view_name='api-team-detail',
+                    view_name='api:team-detail',
                     queryset=Team.objects,
                 )
 
                 class SpeechSerializer(serializers.Serializer):
                     class CriteriaSerializer(serializers.Serializer):
                         criterion = fields.TournamentHyperlinkedRelatedField(
-                            view_name='api-score-criteria-detail',
+                            view_name='api:score-criteria-detail',
                             queryset=ScoreCriterion.objects,
                         )
                         score = serializers.FloatField()
@@ -1639,7 +1639,7 @@ class BallotSerializer(serializers.ModelSerializer):
                     rank = serializers.IntegerField(required=False)
 
                     speaker = fields.TournamentHyperlinkedRelatedField(
-                        view_name='api-speaker-detail',
+                        view_name='api:speaker-detail',
                         queryset=Speaker.objects,
                         tournament_field='team__tournament',
                     )
@@ -1719,7 +1719,7 @@ class BallotSerializer(serializers.ModelSerializer):
 
             teams = TeamResultSerializer(many=True)
             adjudicator = fields.TournamentHyperlinkedRelatedField(
-                view_name='api-adjudicator-detail',
+                view_name='api:adjudicator-detail',
                 queryset=Adjudicator.objects,
                 required=False, allow_null=True,
             )
@@ -1780,8 +1780,8 @@ class BallotSerializer(serializers.ModelSerializer):
 
     class VetoSerializer(serializers.ModelSerializer):
         team = fields.TournamentHyperlinkedRelatedField(
-            source='debate_team.team', view_name='api-team-detail', queryset=Team.objects)
-        motion = fields.TournamentHyperlinkedRelatedField(view_name='api-motion-detail', queryset=Motion.objects)
+            source='debate_team.team', view_name='api:team-detail', queryset=Team.objects)
+        motion = fields.TournamentHyperlinkedRelatedField(view_name='api:motion-detail', queryset=Motion.objects)
 
         class Meta:
             model = DebateTeamMotionPreference
@@ -1796,8 +1796,8 @@ class BallotSerializer(serializers.ModelSerializer):
             return super().create(validated_data)
 
     result = ResultSerializer(source='result.get_result_info')
-    motion = fields.TournamentHyperlinkedRelatedField(view_name='api-motion-detail', required=False, queryset=Motion.objects)
-    url = fields.DebateHyperlinkedIdentityField(view_name='api-ballot-detail')
+    motion = fields.TournamentHyperlinkedRelatedField(view_name='api:motion-detail', required=False, queryset=Motion.objects)
+    url = fields.DebateHyperlinkedIdentityField(view_name='api:ballot-detail')
     participant_submitter = fields.ParticipantSourceField(allow_null=True, required=False)
     vetos = VetoSerializer(many=True, source='debateteammotionpreference_set', required=False, allow_null=True)
 
@@ -1922,7 +1922,7 @@ class UpdateBallotSerializer(serializers.ModelSerializer):
 
 
 class PreformedPanelSerializer(serializers.ModelSerializer):
-    url = fields.RoundHyperlinkedIdentityField(view_name='api-preformedpanel-detail', lookup_url_kwarg='debate_pk')
+    url = fields.RoundHyperlinkedIdentityField(view_name='api:preformedpanel-detail', lookup_url_kwarg='debate_pk')
     adjudicators = DebateAdjudicatorSerializer(required=False, allow_null=True)
 
     class Meta:
@@ -1950,13 +1950,13 @@ class PreformedPanelSerializer(serializers.ModelSerializer):
 class SpeakerRoundScoresSerializer(serializers.ModelSerializer):
     class RoundScoresSerializer(serializers.ModelSerializer):
         class RoundSpeechSerializer(serializers.ModelSerializer):
-            ballot_url = fields.DebateHyperlinkedRelatedField(view_name='api-ballot-detail', source='ballot_submission', queryset=BallotSubmission.objects, allow_null=True)
+            ballot_url = fields.DebateHyperlinkedRelatedField(view_name='api:ballot-detail', source='ballot_submission', queryset=BallotSubmission.objects, allow_null=True)
 
             class Meta:
                 model = SpeakerScore
                 fields = ('score', 'position', 'ghost', 'rank', 'ballot_url')
 
-        round = fields.TournamentHyperlinkedRelatedField(view_name='api-round-detail', source='debate.round',
+        round = fields.TournamentHyperlinkedRelatedField(view_name='api:round-detail', source='debate.round',
             lookup_field='seq', lookup_url_kwarg='round_seq',
             queryset=Round.objects)
 
@@ -1966,7 +1966,7 @@ class SpeakerRoundScoresSerializer(serializers.ModelSerializer):
             model = DebateTeam
             fields = ('round', 'speeches')
 
-    speaker = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api-speaker-detail')
+    speaker = fields.TournamentHyperlinkedIdentityField(tournament_field='team__tournament', view_name='api:speaker-detail')
     rounds = RoundScoresSerializer(many=True, source="debateteams")
 
     class Meta:
@@ -1977,11 +1977,11 @@ class SpeakerRoundScoresSerializer(serializers.ModelSerializer):
 class TeamRoundScoresSerializer(serializers.ModelSerializer):
 
     class ScoreSerializer(serializers.ModelSerializer):
-        round = fields.TournamentHyperlinkedRelatedField(view_name='api-round-detail', source='debate.round',
+        round = fields.TournamentHyperlinkedRelatedField(view_name='api:round-detail', source='debate.round',
             lookup_field='seq', lookup_url_kwarg='round_seq',
             queryset=Round.objects)
 
-        ballot_url = fields.DebateHyperlinkedRelatedField(view_name='api-ballot-detail', source='ballot.ballot_submission', queryset=BallotSubmission.objects, allow_null=True)
+        ballot_url = fields.DebateHyperlinkedRelatedField(view_name='api:ballot-detail', source='ballot.ballot_submission', queryset=BallotSubmission.objects, allow_null=True)
         points = serializers.IntegerField(source='ballot.points')
         score = serializers.FloatField(source='ballot.score')
         has_ghost = serializers.BooleanField(source='ballot.has_ghost')
@@ -1992,7 +1992,7 @@ class TeamRoundScoresSerializer(serializers.ModelSerializer):
             model = TeamScore
             fields = ('round', 'ballot_url', 'points', 'score', 'has_ghost', 'win', 'side')
 
-    team = fields.TournamentHyperlinkedIdentityField(view_name='api-team-detail')
+    team = fields.TournamentHyperlinkedIdentityField(view_name='api:team-detail')
     rounds = ScoreSerializer(many=True, source="debateteam_set")
 
     class Meta:
@@ -2023,9 +2023,9 @@ class UserSerializer(serializers.ModelSerializer):
                 )
 
         tournament = serializers.HyperlinkedRelatedField(
-            view_name='api-tournament-detail', lookup_field='slug', lookup_url_kwarg='tournament_slug', queryset=Tournament.objects,
+            view_name='api:tournament-detail', lookup_field='slug', lookup_url_kwarg='tournament_slug', queryset=Tournament.objects,
         )
-        groups = GroupLinkField(many=True, view_name='api-group-detail', queryset=Group.objects, default=[])
+        groups = GroupLinkField(many=True, view_name='api:group-detail', queryset=Group.objects, default=[])
         permissions = serializers.ListField(child=serializers.ChoiceField(choices=Permission.choices), required=False)
 
         def to_representation(self, tournament):
@@ -2041,7 +2041,7 @@ class UserSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'groups': 'Group must be within the specified tournament'})
             return attrs
 
-    url = serializers.HyperlinkedIdentityField(view_name='api-user-detail')
+    url = serializers.HyperlinkedIdentityField(view_name='api:user-detail')
     tournaments = TournamentPermissionsSerializer(many=True, required=False)
 
     class Meta:
@@ -2076,7 +2076,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class GroupSerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-group-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:group-detail')
 
     class Meta:
         model = Group
@@ -2084,7 +2084,7 @@ class GroupSerializer(serializers.ModelSerializer):
 
 
 class ScoreCriterionSerializer(serializers.ModelSerializer):
-    url = fields.TournamentHyperlinkedIdentityField(view_name='api-score-criteria-detail')
+    url = fields.TournamentHyperlinkedIdentityField(view_name='api:score-criteria-detail')
 
     class Meta:
         model = ScoreCriterion
@@ -2095,8 +2095,8 @@ class ParticipantIdentificationSerializer(serializers.ModelSerializer):
     class ParticipantIdField(fields.BaseSourceField):
         field_source_name = 'pk'
         models = {
-            'api-speaker-detail': (Speaker, 'pk'),
-            'api-adjudicator-detail': (Adjudicator, 'pk'),
+            'api:speaker-detail': (Speaker, 'pk'),
+            'api:adjudicator-detail': (Adjudicator, 'pk'),
         }
 
     url = ParticipantIdField()
@@ -2114,8 +2114,8 @@ class ParticipantWebPushDeviceSerializer(WebPushDeviceSerializer):
     class ParticipantIdField(fields.BaseSourceField):
         field_source_name = 'participant'
         models = {
-            'api-speaker-detail': (Speaker, 'pk'),
-            'api-adjudicator-detail': (Adjudicator, 'pk'),
+            'api:speaker-detail': (Speaker, 'pk'),
+            'api:adjudicator-detail': (Adjudicator, 'pk'),
         }
 
     participant = ParticipantIdField(required=False, allow_null=True)

@@ -57,7 +57,7 @@ class TournamentSerializerTests(CompletedTournamentTestMixin, APITestCase):
             "active": self.tournament.active,
         }
 
-        response = self.client.get(self.reverse_url('api-tournament-detail'))
+        response = self.client.get(self.reverse_url('api:tournament-detail'))
         self.assertEqual(response.data, expected)
 
 
@@ -93,12 +93,12 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         }
 
         self.round_seq = 1
-        response = self.client.get(self.reverse_url('api-round-detail'))
+        response = self.client.get(self.reverse_url('api:round-detail'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, expected)
 
     def test_exclude_motions_if_list(self):
-        response = self.client.get(reverse_tournament('api-round-list', self.tournament))
+        response = self.client.get(reverse_tournament('api:round-list', self.tournament))
         self.assertIsNone(response.data[0].get('motions'))
 
     def test_include_motions_if_released(self):
@@ -106,22 +106,22 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         round.motions_status = Round.MotionsStatus.MOTIONS_RELEASED
         round.save()
 
-        response = self.client.get(reverse_round('api-round-detail', self.tournament.round_set.first()))
+        response = self.client.get(reverse_round('api:round-detail', self.tournament.round_set.first()))
         self.assertEqual(len(response.data.get('motions')), 3)
 
     def test_exclude_feedback_weight_public(self):
-        response = self.client.get(reverse_tournament('api-round-list', self.tournament))
+        response = self.client.get(reverse_tournament('api:round-list', self.tournament))
         self.assertIsNone(response.data[0].get('feedback_weight'))
 
     def test_include_feedback_weight_admin(self):
         self.client.login(username="admin", password="admin")
-        response = self.client.get(reverse_tournament('api-round-list', self.tournament))
+        response = self.client.get(reverse_tournament('api:round-list', self.tournament))
         self.assertIsNotNone(response.data[0].get('feedback_weight'))
 
     def test_seq_validation(self):
         client = APIClient()
         client.login(username="admin", password="admin")
-        response = client.post(reverse_tournament('api-round-list', self.tournament), {
+        response = client.post(reverse_tournament('api:round-list', self.tournament), {
             'motions': [],
             'seq': 1,
             'name': 'Round 1',
@@ -135,7 +135,7 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         client = APIClient()
         client.login(username="admin", password="admin")
         round = self.tournament.round_set.filter(stage=Round.Stage.ELIMINATION).first()
-        response = client.patch(reverse_round('api-round-detail', round), {
+        response = client.patch(reverse_round('api:round-detail', round), {
             'break_category': None,
         })
         self.assertEqual(response.status_code, 400)
@@ -145,7 +145,7 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         client = APIClient()
         client.login(username="admin", password="admin")
         self.tournament.round_set.get(seq=5).delete()
-        response = client.post(reverse_tournament('api-round-list', self.tournament), {
+        response = client.post(reverse_tournament('api:round-list', self.tournament), {
             'motions': [{
                 'text': 'THW test code',
                 'reference': 'Test',
@@ -165,7 +165,7 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         round = self.tournament.round_set.get(seq=5)
         round.roundmotion_set.all().delete()
         motion = round.prev.motion_set.first()
-        response = client.patch(reverse_round('api-round-detail', round), {
+        response = client.patch(reverse_round('api:round-detail', round), {
             'motions': [
                 {
                     'pk': motion.id,
@@ -186,7 +186,7 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         client = APIClient()
         client.login(username="admin", password="admin")
         self.tournament.round_set.get(seq=5).delete()
-        response = client.post(reverse_tournament('api-round-list', self.tournament), {
+        response = client.post(reverse_tournament('api:round-list', self.tournament), {
             'motions': [],
             'seq': 5,
             'name': 'Round 5',
@@ -201,7 +201,7 @@ class RoundSerializerTests(CompletedTournamentTestMixin, APITestCase):
         client = APIClient()
         client.login(username="admin", password="admin")
         self.tournament.round_set.get(seq=5).delete()
-        response = client.post(reverse_tournament('api-round-list', self.tournament), {
+        response = client.post(reverse_tournament('api:round-list', self.tournament), {
             'motions': [],
             'seq': 5,
             'name': 'Round 5',
@@ -218,7 +218,7 @@ class MotionSerializerTests(CompletedTournamentTestMixin, APITestCase):
     def test_create_motion_with_round(self):
         client = APIClient()
         client.login(username="admin", password="admin")
-        response = client.post(reverse_tournament('api-motion-list', self.tournament), {
+        response = client.post(reverse_tournament('api:motion-list', self.tournament), {
             'text': 'This House would straighten all bananas',
             'reference': 'Bananas',
             'info_slide': 'Get bent',
@@ -233,7 +233,7 @@ class AdjudicatorSerializerTests(CompletedTournamentTestMixin, APITestCase):
     def test_create_adj_null_institution(self):
         client = APIClient()
         client.login(username="admin", password="admin")
-        response = client.post(reverse_tournament('api-adjudicator-list', self.tournament), {
+        response = client.post(reverse_tournament('api:adjudicator-list', self.tournament), {
             "name": "string",
             "gender": "M",
             "email": "user@example.com",
@@ -255,7 +255,7 @@ class AdjudicatorSerializerTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_create_adj_without_conflicts(self):
         self.client.login(username="admin", password="admin")
-        response = self.client.post(reverse_tournament('api-adjudicator-list', self.tournament), {
+        response = self.client.post(reverse_tournament('api:adjudicator-list', self.tournament), {
             'name': 'No conflicts',
             'institution': None,
         })
@@ -268,9 +268,9 @@ class SpeakerSerializerTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_create_speaker_without_categories(self):
         self.client.login(username="admin", password="admin")
-        response = self.client.post(reverse_tournament('api-speaker-list', self.tournament), {
+        response = self.client.post(reverse_tournament('api:speaker-list', self.tournament), {
             'name': 'No categories',
-            'team': reverse_tournament('api-team-detail', self.tournament,
+            'team': reverse_tournament('api:team-detail', self.tournament,
                                        kwargs={'pk': self.tournament.team_set.first().pk}),
         })
         self.assertEqual(response.status_code, 201, response.data)
@@ -282,8 +282,8 @@ class PrivateUrlUpdateTests(CompletedTournamentTestMixin, APITestCase):
     def test_clear_private_urls(self):
         self.client.login(username="admin", password="admin")
         participants = (
-            (Speaker.objects.filter(team__tournament=self.tournament), 'api-speaker-detail'),
-            (Adjudicator.objects.filter(tournament=self.tournament), 'api-adjudicator-detail'),
+            (Speaker.objects.filter(team__tournament=self.tournament), 'api:speaker-detail'),
+            (Adjudicator.objects.filter(tournament=self.tournament), 'api:adjudicator-detail'),
         )
         for queryset, endpoint in participants:
             people = list(queryset.order_by('pk')[:2])
@@ -324,7 +324,7 @@ class VenueSerializerTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_create_room_without_categories(self):
         self.client.login(username="admin", password="admin")
-        response = self.client.post(reverse_tournament('api-venue-list', self.tournament), {
+        response = self.client.post(reverse_tournament('api:venue-list', self.tournament), {
             'name': 'Uncategorised room',
             'priority': 10,
         })
@@ -333,7 +333,7 @@ class VenueSerializerTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_create_room_category_without_venues(self):
         self.client.login(username="admin", password="admin")
-        response = self.client.post(reverse_tournament('api-venuecategory-list', self.tournament), {
+        response = self.client.post(reverse_tournament('api:venuecategory-list', self.tournament), {
             'name': 'Empty room category',
         })
         self.assertEqual(response.status_code, 201, response.data)
@@ -387,39 +387,39 @@ class BallotSerializerTests(APITestCase):
     def test_can_create_consensus_ballot_scores_with_ghost(self):
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'speeches': [
                                 {
                                     'ghost': True,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                 },
                             ],
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'speeches': [
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                 },
                             ],
                         },
@@ -445,53 +445,53 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'speeches': [
                                 {
                                     'ghost': False,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                     'criteria': [{
-                                        'criterion': reverse_tournament('api-score-criteria-detail', self.tournament, kwargs={'pk': criterion.pk}),
+                                        'criterion': reverse_tournament('api:score-criteria-detail', self.tournament, kwargs={'pk': criterion.pk}),
                                         'score': 40,
                                     }],
                                 },
                                 {
                                     'ghost': False,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 40,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                 },
                             ],
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'speeches': [
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 39,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                 },
                             ],
                         },
@@ -511,78 +511,78 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                     },
                                 ],
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                     },
                                 ],
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                     },
                                 ],
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                     },
                                 ],
                             },
@@ -598,18 +598,18 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -620,13 +620,13 @@ class BallotSerializerTests(APITestCase):
 
     def submit_winner_for_auto_confirmation(self, adjudicator=None):
         sheet = {'teams': [
-            {'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': team.pk}),
+            {'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': team.pk}),
              'win': team == self.t1}
             for team in (self.t1, self.t2)
         ]}
         headers = {'Authorization': f'Key {adjudicator.url_key}'} if adjudicator else {}
         response = self.client.post(
-            reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}),
+            reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}),
             {'result': {'sheets': [sheet]}},
             headers=headers,
         )
@@ -681,35 +681,35 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': True,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': False,
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': False,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': True,
                             },
                         ],
@@ -725,18 +725,18 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -744,12 +744,12 @@ class BallotSerializerTests(APITestCase):
             },
             'vetos': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
-                    'motion': reverse_tournament('api-motion-detail', self.tournament, kwargs={'pk': self.m1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                    'motion': reverse_tournament('api:motion-detail', self.tournament, kwargs={'pk': self.m1.pk}),
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
-                    'motion': reverse_tournament('api-motion-detail', self.tournament, kwargs={'pk': self.m2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'motion': reverse_tournament('api:motion-detail', self.tournament, kwargs={'pk': self.m2.pk}),
                 },
             ],
         })
@@ -761,19 +761,19 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
-                    'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                    'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -787,18 +787,18 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t3.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t3.pk}),
                             'win': False,
                         },
                     ],
@@ -813,18 +813,18 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': False,
                         },
                     ],
@@ -840,18 +840,18 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -859,12 +859,12 @@ class BallotSerializerTests(APITestCase):
             },
             'vetos': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t3.pk}),
-                    'motion': reverse_tournament('api-motion-detail', self.tournament, kwargs={'pk': self.m1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t3.pk}),
+                    'motion': reverse_tournament('api:motion-detail', self.tournament, kwargs={'pk': self.m1.pk}),
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
-                    'motion': reverse_tournament('api-motion-detail', self.tournament, kwargs={'pk': self.m2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'motion': reverse_tournament('api:motion-detail', self.tournament, kwargs={'pk': self.m2.pk}),
                 },
             ],
         })
@@ -877,19 +877,19 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
-                    'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a3.pk}),
+                    'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a3.pk}),
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -905,19 +905,19 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'adjudicator': None,
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                         },
                     ],
@@ -932,36 +932,36 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'single_adj': True,
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': True,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': False,
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': False,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': True,
                             },
                         ],
@@ -979,35 +979,35 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': True,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': False,
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': False,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': True,
                             },
                         ],
@@ -1023,35 +1023,35 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': True,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': False,
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'win': False,
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'win': True,
                             },
                         ],
@@ -1067,78 +1067,78 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                     },
                                 ],
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                     },
                                 ],
                             },
                         ],
                     },
                     {
-                        'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                        'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
                         'teams': [
                             {
                                 'side': 'aff',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 79,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                     },
                                 ],
                             },
                             {
                                 'side': 'neg',
-                                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                                 'speeches': [
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                     },
                                     {
                                         'ghost': False,
                                         'score': 80,
-                                        'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                        'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                     },
                                 ],
                             },
@@ -1155,19 +1155,19 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                             'score': 1,
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                             'score': 0,
                         },
@@ -1183,43 +1183,43 @@ class BallotSerializerTests(APITestCase):
 
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
+        response = client.post(reverse_round('api:ballot-list', self.round, kwargs={'debate_pk': self.debate.pk}), {
             'result': {
                 'sheets': [{
                     'teams': [
                         {
                             'side': 'aff',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                             'win': True,
                             'score': 1,
                             'speeches': [
                                 {
                                     'ghost': False,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s1.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 80,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s2.pk}),
                                 },
                             ],
                         },
                         {
                             'side': 'neg',
-                            'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                            'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                             'win': False,
                             'score': 0,
                             'speeches': [
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s3.pk}),
                                 },
                                 {
                                     'ghost': False,
                                     'score': 79,
-                                    'speaker': reverse_tournament('api-speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
+                                    'speaker': reverse_tournament('api:speaker-detail', self.tournament, kwargs={'pk': self.s4.pk}),
                                 },
                             ],
                         },
@@ -1259,13 +1259,13 @@ class PairingSerializerTests(APITestCase):
     def test_can_create_pairing_no_sides(self):
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-pairing-list', self.round), {
+        response = client.post(reverse_round('api:pairing-list', self.round), {
             'teams': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                 },
             ],
         })
@@ -1275,15 +1275,15 @@ class PairingSerializerTests(APITestCase):
     def test_can_create_and_update_pairing_flags(self):
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-pairing-list', self.round), {
+        response = client.post(reverse_round('api:pairing-list', self.round), {
             'flags': ['max_swapped'],
             'teams': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                     'flags': ['1u1d_hist'],
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                 },
             ],
         })
@@ -1292,10 +1292,10 @@ class PairingSerializerTests(APITestCase):
         self.assertEqual(debate.flags, ['max_swapped'])
         self.assertEqual(debate.debateteam_set.get(side=0).flags, ['1u1d_hist'])
 
-        response = client.patch(reverse_round('api-pairing-detail', self.round, kwargs={'debate_pk': debate.pk}), {
+        response = client.patch(reverse_round('api:pairing-detail', self.round, kwargs={'debate_pk': debate.pk}), {
             'flags': ['bub_up_hist'],
             'teams': [{
-                'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                 'side': 'aff',
                 'flags': ['1u1d_inst'],
             }],
@@ -1308,14 +1308,14 @@ class PairingSerializerTests(APITestCase):
     def test_can_create_pairing_sides_precedence(self):
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-pairing-list', self.round), {
+        response = client.post(reverse_round('api:pairing-list', self.round), {
             'teams': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                     'side': 'neg',
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                     'side': 'aff',
                 },
             ],
@@ -1326,20 +1326,20 @@ class PairingSerializerTests(APITestCase):
     def test_can_create_pairing_adjudicators(self):
         client = APIClient()
         client.force_authenticate(user=self.user)
-        response = client.post(reverse_round('api-pairing-list', self.round), {
+        response = client.post(reverse_round('api:pairing-list', self.round), {
             'teams': [
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
                 },
                 {
-                    'team': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
+                    'team': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t2.pk}),
                 },
             ],
             'adjudicators': {
-                'chair': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+                'chair': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
                 'panellists': [
-                    reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
-                    reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a3.pk}),
+                    reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a2.pk}),
+                    reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a3.pk}),
                 ],
                 'trainees': [],
             },
@@ -1392,10 +1392,10 @@ class FeedbackSerializerTests(APITestCase):
 
         self.tournament.preferences['data_entry__participant_feedback'] = 'private-urls'
         speaker = Speaker.objects.create(name='Test Speaker', team=self.t1, url_key='test-key')
-        response = self.client.post(reverse_tournament('api-feedback-list', self.tournament), {
-            'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
-            'source': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
-            'debate': reverse_round('api-pairing-detail', self.round, kwargs={'debate_pk': self.debate.pk}),
+        response = self.client.post(reverse_tournament('api:feedback-list', self.tournament), {
+            'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+            'source': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+            'debate': reverse_round('api:pairing-detail', self.round, kwargs={'debate_pk': self.debate.pk}),
             'answers': [],
             'score': 10,
         }, HTTP_AUTHORIZATION=f'Key {speaker.url_key}')
@@ -1414,12 +1414,12 @@ class FeedbackSerializerTests(APITestCase):
         )
 
         self.client.login(username="admin1", password="admin")
-        response = self.client.post(reverse_tournament('api-feedback-list', self.tournament), {
-            'adjudicator': reverse_tournament('api-adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
-            'source': reverse_tournament('api-team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
-            'debate': reverse_round('api-pairing-detail', self.round, kwargs={'debate_pk': self.debate.pk}),
+        response = self.client.post(reverse_tournament('api:feedback-list', self.tournament), {
+            'adjudicator': reverse_tournament('api:adjudicator-detail', self.tournament, kwargs={'pk': self.a1.pk}),
+            'source': reverse_tournament('api:team-detail', self.tournament, kwargs={'pk': self.t1.pk}),
+            'debate': reverse_round('api:pairing-detail', self.round, kwargs={'debate_pk': self.debate.pk}),
             'answers': [{
-                'question': reverse_tournament('api-feedbackquestion-detail', self.tournament, kwargs={'pk': question.pk}),
+                'question': reverse_tournament('api:feedbackquestion-detail', self.tournament, kwargs={'pk': question.pk}),
                 'answer': 'Awesome!',
             }],
             'score': 10,

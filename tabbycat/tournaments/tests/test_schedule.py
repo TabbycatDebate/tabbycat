@@ -182,7 +182,7 @@ class SetTournamentScheduleViewTest(TestCase):
             start_time=timezone.make_aware(datetime(2026, 8, 15, 9)),
         )
 
-        response = self.client.get(reverse_tournament('api-scheduleevent-list', self.tournament))
+        response = self.client.get(reverse_tournament('api:scheduleevent-list', self.tournament))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()[0]['title'], '')
