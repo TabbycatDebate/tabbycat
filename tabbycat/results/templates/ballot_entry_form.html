@@ -49,8 +49,9 @@
     <div data-type="sheet" data-id="" data-title="{{ title }}" data-subtitle="{{ subtitle }}">
 
       {% for team in sheet.teams %}
+        {% team_name_for_data_entry team.team use_team_code_names as team_label %}
         <div data-type="team" data-id="{{ team.team.id }}" data-side="{{ team.side_code }}"
-              data-name="{% team_name_for_data_entry team.team use_team_code_names %}">
+              data-name="{{ team_label|escape|force_escape }}">
           {% for position in team.speakers %}
 
             <div hidden data-type="speaker" data-position="{{ position.name }}" >

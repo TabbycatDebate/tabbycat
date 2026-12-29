@@ -1,4 +1,5 @@
 from django import template
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
 from options.utils import use_team_code_names
@@ -32,9 +33,9 @@ def team_record_link(context, team, admin, style=True):
     else:
         url = reverse_tournament('participants-public-team-record', context['tournament'], kwargs={'pk': team.pk})
 
-    classes = 'class="list-group-item-text alert-link"' if style else ''
-
-    return mark_safe("""<a href="%(url)s" %(style)s>%(name)s</a>""" % {'url': url, 'style': classes, 'name': name})
+    name = escape(name)
+    classes = ' class="list-group-item-text alert-link"' if style else ''
+    return mark_safe(f'<a href="{escape(url)}"{classes}>{name}</a>')
 
 
 @register.simple_tag(takes_context=True)
