@@ -990,9 +990,9 @@ class TabbycatTableBuilder(BaseTableBuilder):
                     ballot_links_data.append(_("No scores"))
                 else:
                     ballot_links_data.append({
-                        'text': no_ballot if debate.is_bye else _("View Ballot"),
-                        'link': None if debate.is_bye else reverse_round(
-                            'results-privateurl-scoresheet-view', debate.round, kwargs={'url_key': self.private_url_key}),
+                        'text': no_ballot if o_debate.is_bye else _("View Ballot"),
+                        'link': None if o_debate.is_bye else reverse_round(
+                            'results-privateurl-scoresheet-view', o_debate.round, kwargs={'url_key': self.private_url_key}),
                     })
             self.add_column(ballot_links_header, ballot_links_data)
 
