@@ -2,7 +2,6 @@ import json
 import logging
 
 from asgiref.sync import async_to_sync
-from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
@@ -96,13 +95,6 @@ class TournamentMixin(TabbycatPageTitlesMixin, TournamentFromUrlMixin):
 
     def dispatch(self, request, *args, **kwargs):
         t = self.tournament
-
-        if not getattr(settings, 'DISABLE_SENTRY', False):
-            from sentry_sdk import set_context
-            set_context("Tabbycat debug info", {
-                "Tab director email": getattr(settings, 'TAB_DIRECTOR_EMAIL', "not provided"),
-                "Tournament preferences": self.tournament.preferences.all(),
-            })
 
         # Lack of current_round caused by creating a tournament without rounds
         if t.current_round is None:

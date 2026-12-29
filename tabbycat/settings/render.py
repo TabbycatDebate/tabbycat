@@ -100,6 +100,6 @@ if not os.environ.get('DISABLE_SENTRY'):
         dsn="https://6bf2099f349542f4b9baf73ca9789597@o85113.ingest.sentry.io/185382",
         integrations=_sentry_integrations,
         before_send=sentry_before_send,
-        send_default_pii=True,
+        send_default_pii=False,
         release=TABBYCAT_VERSION,
     )
