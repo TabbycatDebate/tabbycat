@@ -189,53 +189,7 @@ Tabbycat does not come with an email provider. Before Tabbycat will send emails,
 
 See :ref:`configuring-email-provider` for more information, including a few options for email service providers.
 
-.. _upgrade-heroku:
-
 Upgrading an existing Heroku app
 ================================
 
-.. note:: For most users, we recommend starting a new site for every tournament, when you set up the tab for that tournament. There's generally not a pressing need to upgrade Tabbycat after a tournament is concluded, and every time you deploy a new site, you'll be using the latest version at the time of deployment.
-
-To upgrade an existing Heroku-based Tabbycat app to the latest version, you need to *deploy* the current version of Tabbycat to your Heroku app. There are several ways to do this. We list one below, primarily targeted at users with some background in Git.
-
-The essence of it is that you need to `create a Git remote <https://devcenter.heroku.com/articles/git#creating-a-heroku-remote>`_ for your Heroku app (if you don't already have one), then `push to it <https://devcenter.heroku.com/articles/git#deploying-code>`_.
-
-.. attention:: You should **always** :ref:`back up your database <backups>` before upgrading Tabbycat.
-
-You'll need both Git and the Heroku CLI, and you'll need to be logged in to the Heroku CLI already.
-
-1. Take a backup of your database::
-
-    $ heroku pg:backups:capture
-
-2. If you haven't already, clone our Git repository and check out the master branch::
-
-    $ git clone https://github.com/TabbycatDebate/tabbycat.git
-    $ cd tabbycat
-    $ git checkout master
-
-  If you've already cloned our Git repository, don't forget to pull so you're up to date::
-
-    $ git checkout master
-    $ git pull
-
-3. Check to see if you have a Git remote already in place::
-
-    $ git remote -v
-    heroku  https://git.heroku.com/yourappname.git (fetch)
-    heroku  https://git.heroku.com/yourappname.git (push)
-
-  If you do, the name of the remote will be on the left (``heroku`` in the above example), and the URL of your Git repository will be on the right. In the example above, our Tabbycat site URL would be ``yourappname-suffix.herokuapp.com``; the Git remote URL is then ``https://git.heroku.com/yourappname.git``.
-
-  If a Git remote URL for your Tabbycat site *doesn't* appear, then create one::
-
-    $ heroku git:remote --app yourappname --remote heroku
-    set git remote heroku to https://git.heroku.com/yourappname.git
-
-  .. tip:: If you tab many tournaments, it'll probably be helpful to use a name other than ``heroku`` (say, ``yourappname``), so that you can manage multiple tournaments.
-
-4. Push to Heroku::
-
-    $ git push heroku master
-
-  This will take a while to complete.
+See :ref:`upgrade-heroku` in the guide to updating Tabbycat.
