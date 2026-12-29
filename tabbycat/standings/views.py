@@ -56,9 +56,9 @@ class StandingsIndexView(AdministratorMixin, RoundMixin, TemplateView):
         ).aggregate(Avg('score'))['score__avg']
         kwargs["round_speaks"] = [{'round': 'Overall (for in-rounds)',
                                    'score': overall}]
+        averages = dict(speaks.values_list('debate_team__debate__round_id').annotate(Avg('score')))
         for r in self.tournament.round_set.order_by('seq'):
-            avg = speaks.filter(debate_team__debate__round=r).aggregate(
-                Avg('score'))['score__avg']
+            avg = averages.get(r.pk)
             if avg:
                 kwargs["round_speaks"].append({'round': r.name, 'score': avg})
 
