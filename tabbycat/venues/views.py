@@ -75,8 +75,7 @@ class EditDebateVenuesView(DebateDragAndDropMixin, AdministratorMixin, TemplateV
                     if key_team in subject_allowed:
                         per_subject_allowed_lists.append(list(subject_allowed[key_team]))
                     if team.institution_id is not None:
-                        inst = team.institution
-                        key_inst = (institution_type, inst.id)
+                        key_inst = (institution_type, team.institution_id)
                         if key_inst in subject_allowed:
                             per_subject_allowed_lists.append(list(subject_allowed[key_inst]))
             for da in debate.debateadjudicator_set.all():
