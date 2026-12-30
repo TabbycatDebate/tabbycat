@@ -143,6 +143,11 @@ class AdminCheckInPeopleStatusView(AdministratorMixin, CheckInPeopleStatusView):
     view_permission = Permission.VIEW_CHECKIN
     edit_permission = Permission.EDIT_PARTICIPANT_CHECKIN
 
+    def get_context_data(self, **kwargs):
+        kwargs['show_participant_self_checkin_status'] = True
+        kwargs['participant_self_checkin_enabled'] = self.tournament.pref('public_checkins_submit')
+        return super().get_context_data(**kwargs)
+
 
 class AssistantCheckInPeopleStatusView(AssistantMixin, CheckInPeopleStatusView):
     scan_view = 'assistant-checkin-scan'

@@ -1,7 +1,22 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load debate_tags %}
 
 {% block content %}
+
+  {% if show_participant_self_checkin_status %}
+    <div
+      class="alert {% if participant_self_checkin_enabled %}alert-success{% else %}alert-warning{% endif %} py-2"
+      role="status"
+    >
+      <strong>{% trans "Participant self-check-in" %}:</strong>
+      {% if participant_self_checkin_enabled %}
+        {% trans "Enabled" %}
+      {% else %}
+        {% trans "Disabled" %}
+      {% endif %}
+    </div>
+  {% endif %}
 
   <div id="vueMount">
     <check-in-status-container :initial-events="events"

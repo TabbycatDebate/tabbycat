@@ -1,8 +1,11 @@
 from types import SimpleNamespace
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
 from checkins.utils import multi_checkin
+from users.models import UserPermission
+from users.permissions import Permission
 from utils.tests import AdminTournamentViewSimpleLoadTestMixin, AssistantTournamentViewSimpleLoadTestMixin, ConditionalTournamentViewSimpleLoadTestMixin
 
 
@@ -31,6 +34,46 @@ class AssistantCheckInPreScanView(AssistantTournamentViewSimpleLoadTestMixin, Te
 
 class AdminCheckInPeopleStatusView(AdminTournamentViewSimpleLoadTestMixin, TestCase):
     view_name = 'admin-people-statuses'
+
+    def test_participant_self_checkin_status_matches_tournament_preference(self):
+        self.authenticate()
+
+        for enabled, label, alert_class in [
+            (True, 'Enabled', 'alert-success'),
+            (False, 'Disabled', 'alert-warning'),
+        ]:
+            with self.subTest(enabled=enabled):
+                self.tournament.preferences['data_entry__public_checkins_submit'] = enabled
+                response = self.get_response()
+
+                self.assertResponseOK(response)
+                self.assertContains(response, 'Participant self-check-in')
+                self.assertContains(response, label)
+                self.assertContains(response, f'class="alert {alert_class} py-2"')
+                self.assertContains(response, 'role="status"')
+
+    def test_status_is_available_to_users_with_view_checkin_permission(self):
+        user = get_user_model().objects.create_user(username='checkin_viewer')
+        UserPermission.objects.create(
+            user=user,
+            tournament=self.tournament,
+            permission=Permission.VIEW_CHECKIN,
+        )
+        self.client.force_login(user)
+
+        response = self.get_response()
+
+        self.assertResponseOK(response)
+        self.assertContains(response, 'Participant self-check-in')
+        self.assertContains(response, 'Disabled')
+
+    def test_status_is_not_available_without_view_checkin_permission(self):
+        user = get_user_model().objects.create_user(username='checkin_non_viewer')
+        self.client.force_login(user)
+
+        response = self.get_response()
+
+        self.assertResponsePermissionDenied(response)
 
 
 class AssistantCheckInPeopleStatusView(AssistantTournamentViewSimpleLoadTestMixin, TestCase):
