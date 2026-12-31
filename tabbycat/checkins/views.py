@@ -1,6 +1,8 @@
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
-from django.http.response import Http404
+from django.http.response import Http404, HttpResponseBadRequest
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.utils.translation import gettext as _
 from django.views.generic.base import TemplateView
@@ -138,10 +140,37 @@ class CheckInPeopleStatusView(BaseCheckInStatusView):
             team_codes=team_codes, prelims_completed=prelims_completed, **kwargs)
 
 
-class AdminCheckInPeopleStatusView(AdministratorMixin, CheckInPeopleStatusView):
+class AdminCheckInPeopleStatusView(AdministratorMixin, LogActionMixin, CheckInPeopleStatusView):
     scan_view = 'admin-checkin-scan'
     view_permission = Permission.VIEW_CHECKIN
     edit_permission = Permission.EDIT_PARTICIPANT_CHECKIN
+    action_log_type = ActionLogEntry.ActionType.OPTIONS_EDIT
+
+    def test_func(self):
+        if self.request.method == 'POST':
+            return has_permission(self.request.user, Permission.EDIT_SETTINGS, self.tournament)
+        return super().test_func()
+
+    def get_context_data(self, **kwargs):
+        kwargs['show_participant_self_checkin_status'] = True
+        kwargs['participant_self_checkin_enabled'] = self.tournament.preferences[
+            'data_entry__public_checkins_submit'
+        ]
+        kwargs['can_edit_participant_self_checkin'] = has_permission(
+            self.request.user, Permission.EDIT_SETTINGS, self.tournament,
+        )
+        return super().get_context_data(**kwargs)
+
+    def post(self, request, *args, **kwargs):
+        enabled = request.POST.get('participant_self_checkin_enabled')
+        if enabled not in ('true', 'false'):
+            return HttpResponseBadRequest()
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = enabled == 'true'
+        cache.delete(self.tournament_cache_key.format(slug=self.tournament.slug))
+        messages.success(request, _('Participant self-check-in setting saved.'))
+        self.log_action()
+        return redirect(reverse_tournament('admin-people-statuses', self.tournament))
 
 
 class AssistantCheckInPeopleStatusView(AssistantMixin, CheckInPeopleStatusView):
