@@ -1,11 +1,15 @@
 from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.core.cache import cache
+from django.test import Client, SimpleTestCase, TestCase
 
+from checkins.models import Event, PersonIdentifier
 from checkins.utils import multi_checkin
+from participants.models import Adjudicator
 from users.models import UserPermission
 from users.permissions import Permission
+from utils.misc import reverse_tournament
 from utils.tests import AdminTournamentViewSimpleLoadTestMixin, AssistantTournamentViewSimpleLoadTestMixin, ConditionalTournamentViewSimpleLoadTestMixin
 
 
@@ -36,48 +40,157 @@ class AdminCheckInPeopleStatusView(AdminTournamentViewSimpleLoadTestMixin, TestC
     view_name = 'admin-people-statuses'
 
     def test_participant_self_checkin_status_matches_tournament_preference(self):
-        self.authenticate()
-
         for enabled, label, alert_class in [
             (True, 'Enabled', 'alert-success'),
             (False, 'Disabled', 'alert-warning'),
         ]:
             with self.subTest(enabled=enabled):
                 self.tournament.preferences['data_entry__public_checkins_submit'] = enabled
-                response = self.get_response()
+                cache.clear()
+                self.authenticate()
+                response = self.client.get(self.reverse_url(self.view_name))
 
                 self.assertResponseOK(response)
                 self.assertContains(response, 'Participant self-check-in')
                 self.assertContains(response, label)
-                self.assertContains(response, f'class="alert {alert_class} py-2"')
+                self.assertContains(response, f'class="alert {alert_class} py-2 d-flex')
                 self.assertContains(response, 'role="status"')
+                self.assertContains(response, 'name="participant_self_checkin_enabled"')
+                self.assertContains(response, 'data-saving-text="Saving…"')
 
-    def test_status_is_available_to_users_with_view_checkin_permission(self):
-        user = get_user_model().objects.create_user(username='checkin_viewer')
+    def test_authorized_user_can_enable_and_disable_self_checkin(self):
+        user = get_user_model().objects.create_user(username='checkin_settings_editor')
         UserPermission.objects.create(
             user=user,
             tournament=self.tournament,
             permission=Permission.VIEW_CHECKIN,
         )
+        UserPermission.objects.create(
+            user=user,
+            tournament=self.tournament,
+            permission=Permission.EDIT_SETTINGS,
+        )
         self.client.force_login(user)
 
-        response = self.get_response()
+        for enabled in ('true', 'false'):
+            response = self.client.post(
+                self.reverse_url(self.view_name),
+                {'participant_self_checkin_enabled': enabled},
+            )
+            self.assertRedirects(response, self.reverse_url(self.view_name))
+            self.assertEqual(
+                self.tournament.preferences['data_entry__public_checkins_submit'],
+                enabled == 'true',
+            )
+            refreshed = self.client.get(self.reverse_url(self.view_name))
+            self.assertContains(refreshed, 'Enabled' if enabled == 'true' else 'Disabled')
 
-        self.assertResponseOK(response)
+    def test_user_without_settings_permission_cannot_modify_self_checkin(self):
+        user = get_user_model().objects.create_user(username='checkin_viewer')
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_CHECKIN)
+        self.client.force_login(user)
+
+        response = self.client.get(self.reverse_url(self.view_name))
+
         self.assertContains(response, 'Participant self-check-in')
-        self.assertContains(response, 'Disabled')
+        self.assertNotContains(response, 'name="participant_self_checkin_enabled"')
+
+        response = self.client.post(
+            self.reverse_url(self.view_name),
+            {'participant_self_checkin_enabled': 'true'},
+        )
+
+        self.assertResponsePermissionDenied(response)
+        self.assertFalse(self.tournament.pref('public_checkins_submit'))
+
+    def test_status_reflects_changes_saved_in_tournament_settings(self):
+        cache.clear()
+        self.authenticate()
+        url = self.reverse_url(self.view_name)
+        self.assertContains(self.client.get(url), 'Disabled')
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = True
+        cache.clear()
+        self.authenticate()
+
+        self.assertContains(self.client.get(url), 'Enabled')
+
+    def test_self_checkin_update_requires_csrf_token(self):
+        user = get_user_model().objects.create_user(username='checkin_csrf_editor')
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.VIEW_CHECKIN)
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.EDIT_SETTINGS)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(user)
+        url = self.reverse_url(self.view_name)
+        client.get(url)
+
+        response = client.post(url, {'participant_self_checkin_enabled': 'true'})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.tournament.pref('public_checkins_submit'))
+
+    def test_self_checkin_setting_is_isolated_to_the_requested_tournament(self):
+        user = get_user_model().objects.create_user(username='checkin_one_tournament_editor')
+        UserPermission.objects.create(user=user, tournament=self.tournament, permission=Permission.EDIT_SETTINGS)
+        other_tournament = self.tournament.__class__.objects.create(name='Other tournament', slug='other-checkins')
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse_tournament('admin-people-statuses', other_tournament),
+            {'participant_self_checkin_enabled': 'true'},
+        )
+
+        self.assertResponsePermissionDenied(response)
+        self.assertFalse(other_tournament.pref('public_checkins_submit'))
+
+    def test_preference_controls_participant_private_url_checkin(self):
+        adjudicator = Adjudicator.objects.create(
+            tournament=self.tournament,
+            name='Private URL check-in test',
+            url_key='checkin-toggle-test-key',
+        )
+        identifier = PersonIdentifier.objects.create(person=adjudicator)
+        submit_url = reverse_tournament(
+            'checkins-public-submit', self.tournament, kwargs={'url_key': adjudicator.url_key},
+        )
+        self.client.logout()
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = False
+        self.assertEqual(self.client.post(submit_url, {'action': 'checkin'}).status_code, 403)
+        self.assertFalse(Event.objects.filter(identifier=identifier).exists())
+
+        self.tournament.preferences['data_entry__public_checkins_submit'] = True
+        cache.clear()
+        response = self.client.post(submit_url, {'action': 'checkin'})
+
+        self.assertIn(response.status_code, (301, 302))
+        self.assertTrue(Event.objects.filter(identifier=identifier, tournament=self.tournament).exists())
 
     def test_status_is_not_available_without_view_checkin_permission(self):
         user = get_user_model().objects.create_user(username='checkin_non_viewer')
         self.client.force_login(user)
 
-        response = self.get_response()
+        response = self.client.get(self.reverse_url(self.view_name))
 
         self.assertResponsePermissionDenied(response)
 
 
 class AssistantCheckInPeopleStatusView(AssistantTournamentViewSimpleLoadTestMixin, TestCase):
     view_name = 'assistant-people-statuses'
+
+    def test_assistant_cannot_modify_participant_self_checkin_setting(self):
+        user = get_user_model().objects.create_user(username='checkin_assistant')
+        self.client.force_login(user)
+
+        response = self.client.get(self.reverse_url(self.view_name))
+
+        self.assertResponseOK(response)
+        self.assertNotContains(response, 'Participant self-check-in')
+        response = self.client.post(
+            reverse_tournament('admin-people-statuses', self.tournament),
+            {'participant_self_checkin_enabled': 'true'},
+        )
+        self.assertResponsePermissionDenied(response)
 
 
 class AdminCheckInVenuesStatusView(AdminTournamentViewSimpleLoadTestMixin, TestCase):

@@ -5,15 +5,28 @@
 {% block content %}
 
   {% if show_participant_self_checkin_status %}
-    <div
-      class="alert {% if participant_self_checkin_enabled %}alert-success{% else %}alert-warning{% endif %} py-2"
-      role="status"
-    >
-      <strong>{% trans "Participant self-check-in" %}:</strong>
-      {% if participant_self_checkin_enabled %}
-        {% trans "Enabled" %}
-      {% else %}
-        {% trans "Disabled" %}
+    <div class="alert {% if participant_self_checkin_enabled %}alert-success{% else %}alert-warning{% endif %} py-2 d-flex align-items-center justify-content-between flex-wrap" role="status">
+      <span>
+        <strong>{% trans "Participant self-check-in" %}:</strong>
+        {% if participant_self_checkin_enabled %}
+          {% trans "Enabled" %}
+        {% else %}
+          {% trans "Disabled" %}
+        {% endif %}
+      </span>
+      {% if can_edit_participant_self_checkin %}
+        <form method="post" class="ml-3">
+          {% csrf_token %}
+          {% if participant_self_checkin_enabled %}
+            <button type="submit" name="participant_self_checkin_enabled" value="false" class="btn btn-outline-secondary" data-saving-text="{% trans 'Saving…' %}">
+              {% trans "Disable participant self-check-in" %}
+            </button>
+          {% else %}
+            <button type="submit" name="participant_self_checkin_enabled" value="true" class="btn btn-outline-primary" data-saving-text="{% trans 'Saving…' %}">
+              {% trans "Enable participant self-check-in" %}
+            </button>
+          {% endif %}
+        </form>
       {% endif %}
     </div>
   {% endif %}
@@ -38,6 +51,18 @@
   {{ checkin_data|json_script:"checkin-status-data" }}
   <script>
     window.vueData = JSON.parse(document.getElementById('checkin-status-data').textContent)
+    document.querySelectorAll('.alert form').forEach((form) => {
+      form.addEventListener('submit', () => {
+        const button = form.querySelector('button[type="submit"]')
+        const setting = document.createElement('input')
+        setting.type = 'hidden'
+        setting.name = button.name
+        setting.value = button.value
+        form.appendChild(setting)
+        button.disabled = true
+        button.textContent = button.dataset.savingText
+      })
+    })
   </script>
   {{ block.super }}
 {% endblock js %}
