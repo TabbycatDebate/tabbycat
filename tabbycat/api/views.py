@@ -1322,14 +1322,34 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
 
     class CustomPermission(BasePermission):
         def has_permission(self, request, view):
-            return (
-                (view.action in ['list', 'retrieve', 'create'] and view.tournament.pref('participant_ballots') == 'private-urls' and view.participant_requester) or
-                (view.action == 'create' and view.tournament.pref('participant_ballots') == 'public') or
-                (view.action in ['list', 'retrieve'] and (
-                    (view.tournament.pref('private_ballots_released') and view.participant_requester is not None) or
-                    view.tournament.pref('ballots_released') or
-                    (view.tournament.pref('all_results_released') and view.tournament.pref('speaker_tab_released'))))
-            )
+            participant = view.participant_requester
+
+            if view.action == 'create':
+                public_submission_enabled = view.tournament.pref('participant_ballots') == 'public'
+                private_submission_enabled = view.tournament.pref('participant_ballots') == 'private-urls'
+                return (public_submission_enabled or
+                        (private_submission_enabled and isinstance(participant, Adjudicator)))
+
+            if view.action in ('list', 'retrieve'):
+                # Public scoresheets require ballot release, even after results are released.
+                if (view.tournament.pref('ballots_released') and
+                        (view.tournament.pref('all_results_released') or
+                         (view.round.completed and not view.round.silent))):
+                    return True
+
+                if isinstance(participant, Adjudicator):
+                    # Queryset scoping limits reads to debates assigned to this adjudicator.
+                    return (view.tournament.pref('participant_ballots') == 'private-urls' or
+                            view.tournament.pref('private_ballots_released'))
+
+                if isinstance(participant, Team):
+                    # Round completion alone never releases speaker scores.
+                    if not view.tournament.pref('private_ballots_released'):
+                        return False
+                    return (view.tournament.pref('all_results_released') or
+                            (view.round.completed and not view.round.silent))
+
+            return False
 
     serializer_class = serializers.BallotSerializer
     access_preference = 'ballots_released'
@@ -1378,19 +1398,40 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
 
     def get_queryset(self):
         filters = Q()
+        participant = self.participant_requester
+        has_tournament_permission = PerTournamentPermissionRequired().has_permission(self.request, self)
 
-        if isinstance(self.participant_requester, Adjudicator):
-            filters &= Q(debate__debateadjudicator__adjudicator_id=self.participant_requester.id)
-        if isinstance(self.participant_requester, Team):
-            filters &= Q(debate__debateteam__team_id=self.participant_requester.id)
+        if isinstance(participant, Adjudicator):
+            filters &= Q(debate__debateadjudicator__adjudicator_id=participant.id)
+            # Match the private scoresheet: tabroom, own, or confirmed submissions.
+            filters &= (Q(participant_submitter__isnull=True) |
+                        Q(participant_submitter_id=participant.id) |
+                        Q(confirmed=True))
+        elif isinstance(participant, Team):
+            filters &= Q(debate__debateteam__team_id=participant.id)
+            filters &= Q(debate__result_status=Debate.STATUS_CONFIRMED)
+        elif not has_tournament_permission:
+            # Public scoresheets require a confirmed debate, not just a confirmed ballot.
+            filters &= Q(debate__result_status=Debate.STATUS_CONFIRMED)
+
+        if not has_tournament_permission:
+            filters &= Q(discarded=False)
 
         params_serializer = BallotParamsSerializer(data=self.request.query_params, context={'tournament': self.tournament})
         params_serializer.is_valid(raise_exception=True)
 
-        if params_serializer.validated_data.get('confirmed') or not (getattr(self.request.user, 'is_staff', False) or self.participant_requester):
+        confirmed = params_serializer.validated_data.get('confirmed')
+        if isinstance(participant, Team):
+            # A speaker key cannot request unconfirmed ballots.
+            if confirmed is False:
+                return super().get_queryset().none()
             filters &= Q(confirmed=True)
-        elif params_serializer.validated_data.get('confirmed') is False:
-            filters &= Q(confirmed=False)
+        elif isinstance(participant, Adjudicator) or has_tournament_permission:
+            if confirmed is not None:
+                filters &= Q(confirmed=confirmed)
+        else:
+            # Public readers cannot opt in to unconfirmed ballots.
+            filters &= Q(confirmed=True)
         return super().get_queryset().filter(filters).prefetch_related(
             'debateteammotionpreference_set__motion__tournament',
             'debateteammotionpreference_set__debate_team__team__tournament',
@@ -1406,7 +1447,7 @@ class BallotViewSet(RoundAPIMixin, TournamentPublicAPIMixin, ModelViewSet):
         instance.save()
         self.obj = instance
         self.log_action(type=ActionLogEntry.ActionType.BALLOT_DISCARD, agent=ActionLogEntry.Agent.API)
-        return self.retrieve(request, *args, **kwargs)
+        return Response(self.get_serializer(instance).data)
 
 
 @extend_schema(tags=['questions'], parameters=[tournament_parameter])

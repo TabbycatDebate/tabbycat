@@ -790,6 +790,7 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_speaker_private_key_only_lists_ballots_for_their_team(self):
         self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
         ballot = BallotSubmission.objects.get(debate_id=12, confirmed=True)
         speaker = ballot.debate.debateteam_set.first().team.speaker_set.first()
         speaker.url_key = 'speaker-ballot-test-key'
