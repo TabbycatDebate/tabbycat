@@ -101,21 +101,9 @@ const assignedVenueCategoryIds = computed(() => {
   }
 })
 
-const teamAllowedSets = computed(() => {
-  try {
-    const constraints = extra.value?.constraints
-    if (!constraints) { return [] }
-    const sets = []
-    const teamCats = constraints.teams?.[team.value.id]
-    if (teamCats && teamCats.length > 0) { sets.push(teamCats) }
-    const instId = team.value.institution
-    const instCats = instId ? constraints.institutions?.[instId] : null
-    if (instCats && instCats.length > 0) { sets.push(instCats) }
-    return sets
-  } catch (e) {
-    return []
-  }
-})
+const teamAllowedSets = computed(() =>
+  store.venueConstraintGroups(team.value, 'team').map(group => group.map(c => c.category)),
+)
 
 const hoveredVenueCategories = computed(() => {
   const cats = store.currentHoverVenueCategories
@@ -149,18 +137,7 @@ const venueConstraintOutlineCSS = computed(() => {
 const showHovers = () => {
   showHoverPanel(team.value, 'team')
   showHoverConflicts(team.value.id, 'team')
-  try {
-    const constraints = extra.value?.constraints
-    const sets = []
-    const teamCats = constraints?.teams?.[team.value.id]
-    if (teamCats && teamCats.length > 0) { sets.push(teamCats) }
-    const instId = team.value.institution
-    const instCats = instId ? constraints?.institutions?.[instId] : null
-    if (instCats && instCats.length > 0) { sets.push(instCats) }
-    store.setHoverVenueConstraints({ allowedSets: sets, debateId: debateId.value })
-  } catch (e) {
-    // noop
-  }
+  store.setHoverVenueConstraints({ allowedSets: teamAllowedSets.value, debateId: debateId.value })
 }
 
 const hideHovers = () => {
@@ -177,7 +154,10 @@ const hideHovers = () => {
     @mouseenter="showHovers"
     @mouseleave="hideHovers"
   >
-    <div :class="[isLive ? '' : 'not-live']">
+    <div
+      class="text-truncate"
+      :class="[isLive ? '' : 'not-live']"
+    >
       {{ teamName }}
     </div>
     <div

@@ -55,10 +55,12 @@ class EditDebateVenuesView(DebateDragAndDropMixin, AdministratorMixin, TemplateV
         # Provide venue constraint data for client-side highlighting
         # Build a mapping of (content_type_id, subject_id) -> [category_ids]
         draw = self.get_draw_or_panels_objects()
-        constraints_qs = VenueConstraint.objects.filter_for_debates(draw).select_related('category')
+        constraints_qs = VenueConstraint.objects.filter_for_debates(draw)
         subject_allowed = {}
+        subject_constraints = {}
         for vc in constraints_qs:
             key = (vc.subject_content_type_id, vc.subject_id)
+            subject_constraints.setdefault(key, []).append({'category': vc.category_id, 'priority': vc.priority})
             subject_allowed.setdefault(key, set()).add(vc.category_id)
 
         # For each debate, collect allowed category sets for all constrained subjects present
@@ -90,13 +92,13 @@ class EditDebateVenuesView(DebateDragAndDropMixin, AdministratorMixin, TemplateV
         teams_map = {}
         institutions_map = {}
         adjudicators_map = {}
-        for (ctype_id, subj_id), cats in subject_allowed.items():
+        for (ctype_id, subj_id), constraints in subject_constraints.items():
             if ctype_id == team_type:
-                teams_map[subj_id] = list(cats)
+                teams_map[subj_id] = constraints
             elif ctype_id == institution_type:
-                institutions_map[subj_id] = list(cats)
+                institutions_map[subj_id] = constraints
             elif ctype_id == adjudicator_type:
-                adjudicators_map[subj_id] = list(cats)
+                adjudicators_map[subj_id] = constraints
 
         info['constraints'] = {
             'debates': debates_constraints,

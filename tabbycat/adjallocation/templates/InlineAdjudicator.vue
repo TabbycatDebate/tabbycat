@@ -20,8 +20,6 @@ const { gettext } = useDjangoI18n()
 const adjudicator = computed(() => props.adjudicator)
 const debateId = computed(() => props.debateId)
 
-const extra = computed(() => store.extra)
-
 const displayName = computed(() => adjudicator.value?.name || gettext('Unknown Adj'))
 
 const symbol = computed(() => {
@@ -68,21 +66,9 @@ const assignedVenueCategoryIds = computed(() => {
   }
 })
 
-const adjudicatorAllowedSets = computed(() => {
-  try {
-    const constraints = extra.value?.constraints
-    if (!constraints) { return [] }
-    const sets = []
-    const adjCats = constraints.adjudicators?.[adjudicator.value.id]
-    if (adjCats && adjCats.length > 0) sets.push(adjCats)
-    const instId = adjudicator.value.institution
-    const instCats = instId ? constraints.institutions?.[instId] : null
-    if (instCats && instCats.length > 0) sets.push(instCats)
-    return sets
-  } catch (e) {
-    return []
-  }
-})
+const adjudicatorAllowedSets = computed(() =>
+  store.venueConstraintGroups(adjudicator.value, 'adjudicator').map(group => group.map(c => c.category)),
+)
 
 const hoveredVenueCategories = computed(() => {
   const cats = store.currentHoverVenueCategories
@@ -110,20 +96,14 @@ const venueConstraintOutlineCSS = computed(() => {
 })
 
 const showHovers = () => {
-  try {
-    const sets = []
-    const constraints = store.extra?.constraints
-    const adjCats = constraints?.adjudicators?.[adjudicator.value.id]
-    if (adjCats && adjCats.length > 0) sets.push(adjCats)
-    const instId = adjudicator.value.institution
-    const instCats = instId ? constraints?.institutions?.[instId] : null
-    if (instCats && instCats.length > 0) sets.push(instCats)
-    store.setHoverVenueConstraints({ allowedSets: sets, debateId: debateId.value })
-  } catch (e) {
-    // noop
-  }
+  if (!adjudicatorAllowedSets.value.length) return
+  store.setHoverPanel({ subject: adjudicator.value, type: 'adjudicator' })
+  store.setHoverVenueConstraints({ allowedSets: adjudicatorAllowedSets.value, debateId: debateId.value })
 }
-
+const hideHovers = () => {
+  store.unsetHoverPanel()
+  store.unsetHoverVenueConstraints()
+}
 </script>
 
 <template>
@@ -131,7 +111,7 @@ const showHovers = () => {
     class="text-truncate small px-1 py-1 inline-adjudicator d-flex align-items-center hover-target"
     :class="[highlightsCSS, conflictsCSS, hoverConflictsCSS, venueConstraintOutlineCSS]"
     @mouseenter="showHovers"
-    @mouseleave="store.unsetHoverVenueConstraints"
+    @mouseleave="hideHovers"
   >
     <div>{{ displayName }}<span v-if="symbol">&nbsp;{{ symbol }}</span></div>
   </div>

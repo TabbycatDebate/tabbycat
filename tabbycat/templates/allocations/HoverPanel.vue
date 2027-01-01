@@ -6,7 +6,7 @@ import { useDragAndDropStore } from './DragAndDropStore.js'
 import { useDjangoI18n } from '../composables/useDjangoI18n.js'
 
 const store = useDragAndDropStore()
-const { gettext } = useDjangoI18n()
+const { gettext, interpolate } = useDjangoI18n()
 const {
   hoverSubject,
   hoverType,
@@ -242,6 +242,15 @@ const topRow = computed(() => {
 })
 
 const bottomRow = computed(() => {
+  if (extra.value?.constraints && hoverSubject.value) {
+    const groups = store.venueConstraintGroups(hoverSubject.value, hoverType.value)
+    const items = groups.map(group => group.map(({ category, priority }) => {
+      const name = highlights.value.category.options[category].fields.name
+      const title = interpolate(gettext('%(category)s (%(priority)s)'), { category: name, priority }, true)
+      return makeItem(title, 'btn-outline-secondary mw-100', false)
+    }))
+    return { left: items, right: [] }
+  }
   if (!hoverType.value) return { left: [], right: [] }
   if (hoverType.value === 'team') {
     return { left: bottomleftteam.value, right: bottomrightteam.value }
