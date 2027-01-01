@@ -154,7 +154,10 @@ const hideHovers = () => {
     @mouseenter="showHovers"
     @mouseleave="hideHovers"
   >
-    <div :class="[isLive ? '' : 'not-live']">
+    <div
+      class="text-truncate"
+      :class="[isLive ? '' : 'not-live']"
+    >
       {{ teamName }}
     </div>
     <div

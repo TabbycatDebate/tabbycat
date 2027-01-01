@@ -6,7 +6,7 @@ defineProps({ groups: Array })
   <div class="btn-toolbar flex-nowrap">
     <template v-if="groups !== null && groups.length > 0">
       <div
-        v-for="group in groups"
+        v-for="group in groups.filter(group => group?.length)"
         class="btn-group btn-group-sm me-2"
       >
         <button
