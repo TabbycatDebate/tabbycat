@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:36\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:37\n"
 "Last-Translator: \n"
 "Language-Team: Arabic\n"
 "Language: ar_SA\n"
@@ -188,8 +188,7 @@ msgstr ""
 msgid "Make Identifiers"
 msgstr ""
 
-#: checkins/views.py registration/templates/answer_tables/teams.html
-#: templates/nav/admin_nav.html
+#: checkins/views.py templates/nav/admin_nav.html
 msgid "Speakers"
 msgstr "متحدثين"
 
@@ -566,6 +565,82 @@ msgstr ""
 msgid "%(source)s → %(recipient)s (%(status)s)"
 msgstr ""
 
+#: registration/question_editor.py
+msgid "Options"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Paste multiple lines into an empty option to add them together. Blank lines are skipped."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Question"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Short name for tables"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Optional; defaults to the first 30 characters of the question."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Enter a list of text options."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Add at least one option."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Maximum must be at least the minimum."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Set both bounds for an integer scale."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Checkbox"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Select multiple"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Select one"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Number"
+msgstr ""
+
+#: registration/question_editor.py users/forms.py
+msgid "Email address"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Short answer"
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Asked only when the institution is not already known."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Visibility depends on the team name generator and whether the institution is already known."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Shown when non-general break categories are available."
+msgstr ""
+
+#: registration/question_editor.py
+msgid "Included when requesting slots, except for registrations by invitation."
+msgstr ""
+
 #: registration/templates/adjudicator_registration_form.html
 msgctxt "button"
 msgid "Register as Adjudicator"
@@ -601,13 +676,7 @@ msgid "Questions for"
 msgstr ""
 
 #: registration/templates/answer_tables/institutions.html
-#: templates/nav/admin_nav.html templates/nav/assistant_nav.html
-#: templates/nav/public_nav.html
-msgid "Institutions"
-msgstr ""
-
-#: registration/templates/answer_tables/institutions.html
-msgid "Coaches"
+msgid "Institutions and Primary Contacts"
 msgstr ""
 
 #: registration/templates/answer_tables/institutions.html
@@ -650,10 +719,9 @@ msgstr ""
 msgid "Save allocations"
 msgstr ""
 
-#: registration/templates/answer_tables/teams.html registration/views.py
-#: templates/nav/admin_nav.html
-msgid "Teams"
-msgstr "الفرق"
+#: registration/templates/answer_tables/teams.html
+msgid "Teams and Speakers"
+msgstr ""
 
 #: registration/templates/coach_private_url.html
 msgid "Private URL"
@@ -705,53 +773,13 @@ msgstr ""
 msgid "View invoice"
 msgstr ""
 
-#: registration/templates/email_institution_coaches.html
-msgid "Available variables"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "You can personalise the subject and message using the variables below. They are replaced per recipient when the email is sent."
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "name of the institution's contact"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "institution name"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "tournament name"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "Arithmetic (for pricing, etc.)"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "Use the <code>calc</code> tag for calculations with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>:"
-msgstr ""
-
-#: registration/templates/email_institution_coaches.html
-msgid "alternative syntax"
-msgstr ""
-
 #: registration/templates/questions_edit.html
-msgid "These questions appear as extra fields for participants to answer, in feedback or registration forms."
-msgstr ""
-
-#: registration/templates/questions_edit.html
-#, python-format
-msgid "If you want to delete questions (and their associated answers), use the <a href=\"%(edit_db_url)s\" class=\"alert-link\">Edit Database</a> area."
-msgstr ""
-
-#: registration/templates/questions_edit.html
-msgid "Save Questions"
+msgid "Enable JavaScript to edit questions."
 msgstr ""
 
 #: registration/templates/registration/institution_edit.html
 #: registration/templates/registration/institution_view_response.html
+#: registration/views.py
 msgid "Primary contact"
 msgstr ""
 
@@ -869,6 +897,10 @@ msgstr ""
 msgid "You have been registered as a speaker!"
 msgstr ""
 
+#: registration/views.py templates/nav/admin_nav.html
+msgid "Teams"
+msgstr "الفرق"
+
 #: registration/views.py
 msgid "Edit institution registration"
 msgstr ""
@@ -951,6 +983,42 @@ msgid "Email Institution Coaches"
 msgstr ""
 
 #: registration/views.py
+msgid "recipient institution name"
+msgstr ""
+
+#: registration/views.py
+msgid "recipient contact name"
+msgstr ""
+
+#: registration/views.py
+msgid "teams requested by the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "teams allocated to the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "teams registered by the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "adjudicators requested by the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "adjudicators allocated to the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "adjudicators registered by the recipient institution"
+msgstr ""
+
+#: registration/views.py
+msgid "private institution registration link"
+msgstr ""
+
+#: registration/views.py
 msgid "Teams (req. / alloc.)"
 msgstr ""
 
@@ -972,16 +1040,15 @@ msgid "Adjudicator Registration"
 msgstr ""
 
 #: registration/views.py
-msgid "Custom Questions"
+msgid "Registration Questions"
 msgstr ""
 
 #: registration/views.py
-#, python-format
-msgid "Questions for %(model)s were successfully saved."
+msgid "Registration questions were successfully saved."
 msgstr ""
 
 #: registration/views.py
-msgid "No changes were made to the questions."
+msgid "Use Add question to add a custom question, then drag its handle or use the arrow buttons to reorder it within its section. Built-in questions appear first; optional built-in questions can be included or removed using their checkboxes."
 msgstr ""
 
 #: registration/views.py
@@ -1071,6 +1138,10 @@ msgid "German"
 msgstr ""
 
 #: settings/core.py
+msgid "Greek"
+msgstr ""
+
+#: settings/core.py
 msgid "English"
 msgstr "إنجليزي "
 
@@ -1123,7 +1194,15 @@ msgid "Russian"
 msgstr "الروسيّة"
 
 #: settings/core.py
+msgid "Slovak"
+msgstr ""
+
+#: settings/core.py
 msgid "Turkish"
+msgstr ""
+
+#: settings/core.py
+msgid "Ukrainian"
 msgstr ""
 
 #: settings/core.py
@@ -1268,6 +1347,22 @@ msgstr ""
 msgid "Tabbycat is supported by the <a href=\"https://tabbycat-debate.org/\">Tabbycat Debate Association</a>, a non-profit for advancing open debate technology."
 msgstr ""
 
+#: templates/footer.html
+msgid "Light theme"
+msgstr ""
+
+#: templates/footer.html
+msgid "Dark theme"
+msgstr ""
+
+#: templates/footer.html
+msgid "System theme"
+msgstr ""
+
+#: templates/footer.html
+msgid "Theme"
+msgstr ""
+
 #: templates/footer.html users/groups.py
 msgid "Language"
 msgstr "لُغَة"
@@ -1358,6 +1453,10 @@ msgid "Schedule"
 msgstr ""
 
 #: templates/nav/admin_nav.html
+msgid "Availabilities"
+msgstr ""
+
+#: templates/nav/admin_nav.html
 msgid "Emails"
 msgstr ""
 
@@ -1378,6 +1477,11 @@ msgid "Registration"
 msgstr ""
 
 #: templates/nav/admin_nav.html templates/nav/assistant_nav.html
+#: templates/nav/public_nav.html
+msgid "Institutions"
+msgstr ""
+
+#: templates/nav/admin_nav.html templates/nav/assistant_nav.html
 msgid "People's Status"
 msgstr ""
 
@@ -1391,6 +1495,10 @@ msgstr "التغذية الراجعة "
 
 #: templates/nav/admin_nav.html
 msgid "Latest"
+msgstr ""
+
+#: templates/nav/admin_nav.html
+msgid "From Testers"
 msgstr ""
 
 #: templates/nav/admin_nav.html
@@ -1449,6 +1557,11 @@ msgstr "%(category)sالمتحدثين "
 
 #: templates/nav/admin_nav.html
 msgid "Replies"
+msgstr ""
+
+#: templates/nav/admin_nav.html
+#, python-format
+msgid "%(criterion)s Speakers"
 msgstr ""
 
 #: templates/nav/admin_nav.html templates/nav/public_nav.html
@@ -1523,6 +1636,11 @@ msgstr "تصنيف النتائج حسب المتحدثين"
 #: templates/nav/public_nav.html
 msgid "Replies Tab"
 msgstr "نتائج خطابات الرد"
+
+#: templates/nav/public_nav.html
+#, python-format
+msgid "%(criterion)s Tab"
+msgstr ""
 
 #: templates/nav/public_nav.html
 msgid "Adjudicator Tab"
@@ -1787,10 +1905,6 @@ msgstr ""
 
 #: users/admin.py
 msgid "Important dates"
-msgstr ""
-
-#: users/forms.py
-msgid "Email address"
 msgstr ""
 
 #: users/forms.py
