@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "6e49f3e043479c1e99dbabca54178815523569267178eb016921553b6751d81c"
+            "sha256": "6467370692b3dfa64b53468b01a433afdf888dc54be32d1fa5e434e24a1a4cfe"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -201,12 +201,12 @@
         },
         "asgiref": {
             "hashes": [
-                "sha256:034cc8cbf72d00553b4be256703ac545120b4e50af13b49dec99da899aeeecb4",
-                "sha256:f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d"
+                "sha256:3304fce373d20fcfe5aa986f489e93981e8ef83a002c6fa2525d7a549048f928",
+                "sha256:45b323f140cf35211151344b25541a7221a54ac103353dff0eb9ef3a70817bf9"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.11'",
-            "version": "==3.13.0"
+            "version": "==3.14.0"
         },
         "attrs": {
             "hashes": [
@@ -831,12 +831,12 @@
         },
         "django-ipware": {
             "hashes": [
-                "sha256:377cc7926ea377d8f544511b019cd32b28060e1c9caa3d0c43c3e5e923560f33",
-                "sha256:63e9e589aa58c37fbcd3f7624d18a08e69d95b03c84bab7e5ad2a12b03f8c4ec"
+                "sha256:18700e9f116ccf6ea761931a16695fbf2db154a498de63332cce350a64632a9e",
+                "sha256:3087d933d4158e64a7b0463b74ed39cd2dadb36efc3eac0bbdc72fb39c7acd43"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.10'",
-            "version": "==8.0.0"
+            "version": "==9.0.1"
         },
         "django-jet-reboot": {
             "hashes": [
@@ -1698,11 +1698,11 @@
         },
         "python-ipware": {
             "hashes": [
-                "sha256:52eedd4cb7bb9e1bb6b9dd92db974e729fe54be22e1389703e21c60344b9f039",
-                "sha256:fd6102058e74c29112b4376f8abbae718852c95f8de6965801de88ca9780d22f"
+                "sha256:7bfc43b90f81b2942cef586efc4491cbc5c4e8d8781e568a461e9e8342e7d683",
+                "sha256:fd063d38eb414b5c39d7c1a7d58d444ce51ac3c59c387fb1c17132944d8a6179"
             ],
             "markers": "python_version >= '3.9'",
-            "version": "==4.1.1"
+            "version": "==5.0.1"
         },
         "pywebpush": {
             "hashes": [
