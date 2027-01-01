@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-07-06 09:38+1000\n"
-"PO-Revision-Date: 2025-07-05 23:50\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:40\n"
 "Last-Translator: \n"
 "Language-Team: Italian\n"
 "Language: it_IT\n"
@@ -44,6 +44,14 @@ msgstr[0] "Siamo spiacenti, puoi importare solo %(max_allowed)d istituzione alla
 msgstr[1] "Siamo spiacenti, puoi importare massimo %(max_allowed)d istituzioni alla volta (al momento sono %(given)d). Prova a dividere la tua importazione in pezzi più piccoli."
 
 #: importer/forms.py
+msgid "Region"
+msgstr ""
+
+#: importer/forms.py
+msgid "Enter an existing region name, or a new name to create a region."
+msgstr ""
+
+#: importer/forms.py
 msgid "There were no rooms to import."
 msgstr "Non ci sono stanze da importare."
 
@@ -81,6 +89,10 @@ msgstr "Prefisso del team con il nome dell'istituto?"
 #: importer/forms.py
 msgid "Do not include institution name (check the \"Prefix team name with institution name?\" field instead)"
 msgstr "Non includere il nome dell'istituto (seleziona invece il campo \"Prefisso del team con il nome dell'istituto?\")"
+
+#: importer/forms.py
+msgid "Leave blank to use a code name based on the team's emoji"
+msgstr ""
 
 #: importer/forms.py
 msgid "(Not applicable to unaffiliated teams)"
@@ -255,8 +267,9 @@ msgid "Specify the number of new adjudicators to add per institution. In the nex
 msgstr "Specifica il numero di nuovi giudici da aggiungere per istituto. Nella fase successiva puoi specificare i loro nomi e punteggi."
 
 #: importer/templates/simple_import_adjudicators_numbers.html
-msgid "You can add up to 198 adjudicators at a time. If you have more than 198 adjudicators, split them into chunks. (Please don't try to add more than 198 in one go; the system will crash, and you will lose data.)"
-msgstr "Puoi aggiungere fino a 198 giudici alla volta. Se hai più di 198 giudici, dividili in pezzi. (Si prega di non cercare di aggiungere più di 198 in una volta; il sistema si bloccherà e si perderanno i dati.)"
+#, python-format
+msgid "You can add up to %(max_allowed)s adjudicators at a time. If you have more than %(max_allowed)s adjudicators, split them into chunks. (Please don't try to add more than %(max_allowed)s in one go; the system will crash, and you will lose data.)"
+msgstr ""
 
 #: importer/templates/simple_import_adjudicators_numbers.html
 #: importer/templates/simple_import_teams_numbers.html
@@ -369,8 +382,9 @@ msgid "Specify the number of new teams to add per institution. In the next step 
 msgstr "Specifica il numero di nuovi team da aggiungere per istituto. Nella fase successiva puoi specificare il team ed i nomi degli speaker."
 
 #: importer/templates/simple_import_teams_numbers.html
-msgid "You can add up to 141 teams at a time. If you have more than 141 teams, split them into chunks. (Please don't try to add more than 141 in one go; the system will crash, and you will lose data.)"
-msgstr "Puoi aggiungere fino a 141 squadre alla volta. Se hai più di 141 squadre, dividile in pezzi. (Si prega di non cercare di aggiungerne più di 141 in una volta; il sistema si bloccherà e si perderanno i dati.)"
+#, python-format
+msgid "You can add up to %(max_allowed)s teams at a time. If you have more than %(max_allowed)s teams, split them into chunks. (Please don't try to add more than %(max_allowed)s in one go; the system will crash, and you will lose data.)"
+msgstr ""
 
 #: importer/templates/simple_import_venues_details.html
 #: importer/templates/simple_import_venues_raw.html
