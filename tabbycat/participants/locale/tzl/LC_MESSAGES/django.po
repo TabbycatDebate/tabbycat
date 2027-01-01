@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:39\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -19,12 +19,25 @@ msgstr ""
 "X-Crowdin-File-ID: 942\n"
 
 #: participants/admin.py
+#, python-format
+msgid "The speaker can't be in a category of a different tournament. Please remove: %(category)s"
+msgstr "crwdns54599:0%(category)scrwdne54599:0"
+
+#: participants/admin.py
 msgid "Create institution conflict"
 msgstr "crwdns54181:0crwdne54181:0"
 
 #: participants/admin.py
 msgid "Automatically create a conflict between the selected institution and this participant."
 msgstr "crwdns54183:0crwdne54183:0"
+
+#: participants/admin.py
+msgid "Remove previous institution conflict"
+msgstr "crwdns54601:0crwdne54601:0"
+
+#: participants/admin.py
+msgid "When changing or clearing institution, remove the conflict with the previous institution. Uncheck to keep that conflict."
+msgstr "crwdns54603:0crwdne54603:0"
 
 #: participants/admin.py
 #, python-format
@@ -1113,6 +1126,34 @@ msgid "Team Registration"
 msgstr "crwdns34426:0crwdne34426:0"
 
 #: participants/views.py
+msgid "recipient team short name"
+msgstr "crwdns54605:0crwdne54605:0"
+
+#: participants/views.py
+msgid "recipient team long name"
+msgstr "crwdns54607:0crwdne54607:0"
+
+#: participants/views.py
+msgid "recipient team code name"
+msgstr "crwdns54609:0crwdne54609:0"
+
+#: participants/views.py
+msgid "recipient team emoji"
+msgstr "crwdns54611:0crwdne54611:0"
+
+#: participants/views.py
+msgid "break categories the recipient team is in"
+msgstr "crwdns54613:0crwdne54613:0"
+
+#: participants/views.py
+msgid "list of speakers in the recipient team"
+msgstr "crwdns54615:0crwdne54615:0"
+
+#: participants/views.py
+msgid "recipient team institution name"
+msgstr "crwdns54617:0crwdne54617:0"
+
+#: participants/views.py
 msgid "Results"
 msgstr "crwdns32190:0crwdne32190:0"
 
@@ -1158,6 +1199,14 @@ msgstr "crwdns51384:0crwdne51384:0"
 #: participants/views.py
 msgid "Speaker Category Eligibility"
 msgstr "crwdns32198:0crwdne32198:0"
+
+#: participants/views.py
+msgid "Invalid eligibility update."
+msgstr "crwdns54619:0crwdne54619:0"
+
+#: participants/views.py
+msgid "Participants and categories must belong to this tournament."
+msgstr "crwdns54621:0crwdne54621:0"
 
 #: participants/views.py
 msgid "Adjudicator Requirement"
