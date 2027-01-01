@@ -1815,6 +1815,17 @@ class BallotSerializer(serializers.ModelSerializer):
 
         return fields
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        user = self.context['request'].user
+        can_view_unreleased_motions = user is not None and has_permission(
+            user, Permission.VIEW_MOTION, self.context['tournament'])
+        if (not can_view_unreleased_motions and
+                self.context['round'].motions_status != Round.MotionsStatus.MOTIONS_RELEASED):
+            data.pop('motion', None)
+            data.pop('vetos', None)
+        return data
+
     def validate_confirmed(self, value):
         user = self.context['request'].user
         permission = Permission.ADD_BALLOTSUBMISSIONS if self.instance is None else Permission.EDIT_BALLOTSUBMISSIONS

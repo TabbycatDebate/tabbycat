@@ -18,7 +18,7 @@ from availability.models import RoundAvailability
 from availability.utils import set_availability
 from breakqual.models import BreakingTeam
 from checkins.models import Event, PersonIdentifier
-from draw.models import TeamSideAllocation
+from draw.models import Debate, TeamSideAllocation
 from options.models import TournamentPreferenceModel
 from participants.models import Adjudicator, Institution, RegistrationStatus, Speaker, Team, TournamentInstitution
 from results.models import BallotSubmission, SpeakerScore
@@ -790,6 +790,7 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_speaker_private_key_only_lists_ballots_for_their_team(self):
         self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
         ballot = BallotSubmission.objects.get(debate_id=12, confirmed=True)
         speaker = ballot.debate.debateteam_set.first().team.speaker_set.first()
         speaker.url_key = 'speaker-ballot-test-key'
@@ -822,6 +823,94 @@ class BallotViewSetTests(CompletedTournamentTestMixin, APITestCase):
 
         self.tournament.preferences['tab_release__ballots_released'] = True
         self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class BallotAccessTests(CompletedTournamentTestMixin, APITestCase):
+    round_seq = 1
+
+    def setUp(self):
+        super().setUp()
+        self.ballot = BallotSubmission.objects.get(debate_id=12, confirmed=True)
+        self.url = self.reverse_url('api:ballot-detail', debate_pk=12, pk=self.ballot.pk)
+        self.tournament.preferences['tab_release__all_results_released'] = False
+        self.tournament.preferences['tab_release__ballots_released'] = False
+        self.tournament.preferences['tab_release__private_ballots_released'] = False
+        self.tournament.preferences['data_entry__participant_ballots'] = 'private-urls'
+
+    def speaker_headers(self):
+        speaker = self.ballot.debate.debateteam_set.first().team.speaker_set.first()
+        speaker.url_key = 'speaker-access-key'
+        speaker.save(update_fields=['url_key'])
+        return {'Authorization': f'Key {speaker.url_key}'}
+
+    def test_results_and_speaker_tab_do_not_release_ballots(self):
+        self.tournament.preferences['tab_release__all_results_released'] = True
+        self.tournament.preferences['tab_release__speaker_tab_released'] = True
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_speaker_requires_private_release(self):
+        headers = self.speaker_headers()
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 403)
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 200)
+        self.assertEqual(self.client.get(self.url, {'confirmed': 'false'}, headers=headers).status_code, 404)
+
+    def test_round_restrictions_for_public_and_speaker(self):
+        headers = self.speaker_headers()
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        for silent, completed in [(True, True), (False, False)]:
+            with self.subTest(silent=silent, completed=completed):
+                Round.objects.filter(pk=self.round.pk).update(silent=silent, completed=completed)
+                self.tournament.preferences['tab_release__ballots_released'] = False
+                self.assertEqual(self.client.get(self.url, headers=headers).status_code, 403)
+                self.tournament.preferences['tab_release__ballots_released'] = True
+                self.assertEqual(self.client.get(self.url).status_code, 401)
+
+    def test_unconfirmed_debate_and_discarded_ballot_are_hidden(self):
+        headers = self.speaker_headers()
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        Debate.objects.filter(pk=12).update(result_status=Debate.STATUS_DRAFT)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 404)
+        Debate.objects.filter(pk=12).update(result_status=Debate.STATUS_CONFIRMED)
+        BallotSubmission.objects.filter(pk=self.ballot.pk).update(discarded=True)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 404)
+
+    def test_adjudicator_cannot_read_another_submitters_draft(self):
+        adjudicator = self.ballot.debate.debateadjudicator_set.first().adjudicator
+        adjudicator.url_key = 'assigned-key'
+        adjudicator.save(update_fields=['url_key'])
+        headers = {'Authorization': 'Key assigned-key'}
+        other = Adjudicator.objects.exclude(pk=adjudicator.pk).first()
+        ballots = BallotSubmission.objects.filter(pk=self.ballot.pk)
+        ballots.update(participant_submitter=other, confirmed=False)
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 404)
+        ballots.update(participant_submitter=adjudicator)
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 200)
+        ballots.update(discarded=True)
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 404)
+
+    def test_motion_and_vetos_require_release_or_permission(self):
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        rounds = Round.objects.filter(pk=self.round.pk)
+        rounds.update(motions_status=Round.MotionsStatus.INFO_SLIDES_RELEASED)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('motion', response.data)
+        self.assertNotIn('vetos', response.data)
+        self.client.login(username='admin', password='admin')
+        response = self.client.get(self.url)
+        self.assertIn('motion', response.data)
+        self.assertIn('vetos', response.data)
+        self.client.logout()
+        rounds.update(motions_status=Round.MotionsStatus.MOTIONS_RELEASED)
+        response = self.client.get(self.url)
+        self.assertIn('motion', response.data)
+        self.assertIn('vetos', response.data)
 
 
 class ParticipantCheckinTests(CompletedTournamentTestMixin, APITestCase):

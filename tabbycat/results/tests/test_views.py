@@ -10,7 +10,43 @@ from results.models import BallotSubmission
 from tournaments.models import Round, Tournament
 from tournaments.utils import get_side_name
 from utils.misc import reverse_round
-from utils.tests import ConditionalTableViewTestsMixin
+from utils.tests import CompletedTournamentTestMixin, ConditionalTableViewTestsMixin
+
+
+class ScoresheetAccessTests(CompletedTournamentTestMixin, TestCase):
+
+    def test_speaker_scoresheet_requires_private_release(self):
+        debate = Debate.objects.get(pk=12)
+        speaker = debate.debateteam_set.first().team.speaker_set.first()
+        speaker.url_key = 'speaker-scoresheet-key'
+        speaker.save(update_fields=['url_key'])
+        url = self.reverse_url('speaker-results-privateurl-scoresheet', round_seq=1, url_key=speaker.url_key)
+        self.tournament.preferences['tab_release__private_ballots_released'] = False
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.tournament.preferences['tab_release__private_ballots_released'] = True
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_scoresheets_hide_motion_until_release(self):
+        self.tournament.preferences['tab_release__ballots_released'] = True
+        ballot = BallotSubmission.objects.get(debate_id=12, confirmed=True)
+        adjudicator = ballot.debate.debateadjudicator_set.first().adjudicator
+        adjudicator.url_key = 'adj-scoresheet-key'
+        adjudicator.save(update_fields=['url_key'])
+        urls = [
+            self.reverse_url('results-public-scoresheet-view', pk=12),
+            self.reverse_url('results-privateurl-scoresheet-view', round_seq=1, url_key=adjudicator.url_key),
+        ]
+        for status in [Round.MotionsStatus.NOT_RELEASED, Round.MotionsStatus.MOTIONS_RELEASED]:
+            Round.objects.filter(pk=ballot.debate.round_id).update(motions_status=status)
+            cache.clear()
+            for url in urls:
+                with self.subTest(status=status, url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    if status == Round.MotionsStatus.NOT_RELEASED:
+                        self.assertNotIn('motion', response.context)
+                    else:
+                        self.assertEqual(response.context['motion'], ballot.motion)
 
 
 class PublicBallotConfirmationTests(TestCase):
