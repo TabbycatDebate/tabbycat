@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:33\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:40\n"
 "Last-Translator: \n"
 "Language-Team: Japanese\n"
 "Language: ja_JP\n"
@@ -167,6 +167,14 @@ msgstr "%(adjudicator)sのスコア「%(score)s」は数字ではありません
 #: adjfeedback/forms.py
 msgid "There were no scores to import."
 msgstr "入力するスコアがありませんでした。"
+
+#: adjfeedback/forms.py
+msgid "Ask adjudicators"
+msgstr ""
+
+#: adjfeedback/forms.py
+msgid "Ask teams"
+msgstr ""
 
 #: adjfeedback/models.py
 msgid "adjudicator"
@@ -403,6 +411,10 @@ msgid "Latest"
 msgstr "最新"
 
 #: adjfeedback/templates/feedback_base.html
+msgid "From Testers"
+msgstr ""
+
+#: adjfeedback/templates/feedback_base.html
 msgid "Unsubmitted"
 msgstr "未提出"
 
@@ -561,6 +573,10 @@ msgstr "現在の<a href=\"%(option_url)s\" class=\"alert-link\">フィードバ
 #, python-format
 msgid "The current <a href=\"%(option_url)s\" class=\"alert-link\">feedback configuration</a> disallows adjudicators to submit feedback on other members of the panel (including trainees)."
 msgstr "現在の<a href=\"%(option_url)s\" class=\"alert-link\">フィードバック設定</a>では、すべてのジャッジがフィードバックを提出できません。"
+
+#: adjfeedback/templates/feedback_overview.html
+msgid "Feedback is also being collected during elimination rounds. Such feedback is marked as ignored by default, so it does not count towards the scores and statistics shown on this page unless it is un-ignored."
+msgstr ""
 
 #: adjfeedback/templates/feedback_overview.html
 #, python-format
@@ -753,6 +769,14 @@ msgid "(30 most recent)"
 msgstr "（直近30件）"
 
 #: adjfeedback/views.py
+msgid "Feedback from Testers"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "No feedback from testers has been submitted yet"
+msgstr ""
+
+#: adjfeedback/views.py
 msgid "Only Comments"
 msgstr "コメントのみ"
 
@@ -847,5 +871,30 @@ msgstr[0] "%(count)d人のジャッジのベーススコアを更新しました
 
 #: adjfeedback/views.py
 msgid "Custom Feedback Questions"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Feedback questions were successfully saved."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Use Add question to add a feedback question, then drag its handle or use the arrow buttons to reorder it. Questions with neither audience selected are inactive. The overall score is controlled by feedback settings."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Overall score"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Number"
+msgstr ""
+
+#: adjfeedback/views.py
+#, python-format
+msgid "Minimum: %(min)s; maximum: %(max)s; step: %(step)s."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Configured in feedback settings."
 msgstr ""
 
