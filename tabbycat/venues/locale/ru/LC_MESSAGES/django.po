@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:42\n"
+"PO-Revision-Date: 2026-12-07 19:04\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -56,7 +56,7 @@ msgstr "URL"
 
 #: venues/models.py
 msgid "A URL that contains extra information about this room, e.g. a map or a meeting link (for online tournaments)"
-msgstr ""
+msgstr "URL-адрес, содержащий дополнительную информацию об этом руме, например карту или ссылку на видеозвонок (для онлайн-турниров)"
 
 #: venues/models.py
 msgid "room"
@@ -185,11 +185,11 @@ msgstr "Место не подходит ни под одно ограничен
 
 #: venues/views.py
 msgid "Edit Rooms"
-msgstr ""
+msgstr "Редактировать румы"
 
 #: venues/views.py
 msgid "Edit Rooms (Concurrent Rounds)"
-msgstr ""
+msgstr "Редактировать румы (Параллельные раунды)"
 
 #: venues/views.py
 #, python-format

@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:37\n"
+"PO-Revision-Date: 2026-12-07 17:54\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -95,11 +95,11 @@ msgstr "Порядок, в котором представлены темы"
 
 #: motions/models.py
 msgid "round motion"
-msgstr ""
+msgstr "тема раунда"
 
 #: motions/models.py
 msgid "round motions"
-msgstr ""
+msgstr "темы раундов"
 
 #: motions/statistics.py
 msgid "extremely strong evidence"
@@ -300,23 +300,23 @@ msgstr "Показать сетку"
 
 #: motions/templates/motions_edit.html
 msgid "This will replace all existing motions for this round. The motions themselves will still be in the database."
-msgstr ""
+msgstr "Это заменит все существующие темы для этого раунда. Темы по-прежнему будут находиться в базе данных."
 
 #: motions/templates/motions_edit.html
 msgid "Reuse Motions from Last Round"
-msgstr ""
+msgstr "Использовать темы предыдущего раунда"
 
 #: motions/templates/motions_edit.html
 msgid "Use Existing Motions"
-msgstr ""
+msgstr "Использовать существующие темы"
 
 #: motions/templates/motions_edit.html
 msgid "The motion for this round is currently publicly displayed because it was released. Any changes made here will be publicly visible as well as soon as they are saved."
 msgid_plural "The motions for this round are currently publicly displayed because they were released. Any changes made here will be publicly visible as well as soon as they are saved."
-msgstr[0] ""
+msgstr[0] "Тема этого раунда сейчас видна всем, потому что была опубликована. Любые изменения в этой вкладке будут общедоступны, как только они будут сохранены."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Темы этого раунда сейчас видны всем, потому что были опубликованы. Любые изменения в этой вкладке будут общедоступны, как только они будут сохранены."
 
 #: motions/templates/motions_edit.html
 msgid "Save Motion"
@@ -346,10 +346,10 @@ msgstr "Темы на этот раунд не опубликованы."
 #, python-format
 msgid "Motion for %(round)s"
 msgid_plural "Motions for %(round)s"
-msgstr[0] ""
+msgstr[0] "Тема для %(round)s"
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Темы для %(round)s"
 
 #: motions/templates/show.html
 #, python-format
@@ -375,39 +375,39 @@ msgstr "Тема на этот раунд не введена в Tabbycat."
 
 #: motions/templates/show.html
 msgid "Release Motion"
-msgstr ""
+msgstr "Опубликовать тему"
 
 #: motions/templates/show.html
 msgid "Release Info Slide"
-msgstr ""
+msgstr "Опубликовать инфослайд"
 
 #: motions/templates/show.html
 msgid "Releasing..."
-msgstr ""
+msgstr "Публикация..."
 
 #: motions/templates/show.html
 msgid "Motions are Released"
-msgstr ""
+msgstr "Темы опубликованы"
 
 #: motions/templates/show.html
 msgid "Failed to release motions"
-msgstr ""
+msgstr "Не удалось опубликовать темы"
 
 #: motions/templates/show.html
 msgid "Info-slides are released"
-msgstr ""
+msgstr "Инфослайды опубликованы"
 
 #: motions/templates/show.html
 msgid "Failed to release info-slides"
-msgstr ""
+msgstr "Не удалось опубликовать инфослайды"
 
 #: motions/utils.py
 msgid "Not all latest ballots have the same motion. The correct motion must be set manually."
-msgstr ""
+msgstr "Не все последние бэллоты имеют соответствующие темы. Правильную тему необходимо установить вручную."
 
 #: motions/utils.py
 msgid "Motion vetos are inconsistent; they must be set manually."
-msgstr ""
+msgstr "Темы вето несовместимы; их нужно установить вручную."
 
 #: motions/views.py
 msgid "The motion has been saved."
@@ -433,53 +433,53 @@ msgstr[3] "%(count)d темы удалены."
 
 #: motions/views.py
 msgid "Motions cannot be copied to the first round."
-msgstr ""
+msgstr "Темы не могут быть скопированы в первый раунд."
 
 #: motions/views.py
 #, python-format
 msgid "Reused the motion from the previous round."
 msgid_plural "Reused the %(count)d motions from the previous round."
-msgstr[0] ""
+msgstr[0] "Использована тема предыдущего раунда."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Использованы %(count)d тем предыдущего раунда."
 
 #: motions/views.py
 #, python-format
 msgid "%(tournament)s - %(round)s"
-msgstr ""
+msgstr "%(tournament)s - %(round)s"
 
 #: motions/views.py
 msgid "The motion has been released."
 msgid_plural "The motions have been released."
-msgstr[0] ""
+msgstr[0] "Тема была опубликована."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Темы были опубликованы."
 
 #: motions/views.py
 msgid "Released the motion."
 msgid_plural "Released the motions."
-msgstr[0] ""
+msgstr[0] "Тема опубликована."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Темы опубликованы."
 
 #: motions/views.py
 msgid "Unreleased the motion."
 msgid_plural "Unreleased the motions."
-msgstr[0] ""
+msgstr[0] "Публикация темы отменена."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Публикация тем отменена."
 
 #: motions/views.py
 msgid "Released the info-slide."
 msgid_plural "Released the info-slides."
-msgstr[0] ""
+msgstr[0] "Инфослайд опубликован."
 msgstr[1] ""
 msgstr[2] ""
-msgstr[3] ""
+msgstr[3] "Инфослайды опубликованы."
 
 #: motions/views.py
 msgid "Round Motions"
