@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: \n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -149,6 +149,18 @@ msgstr "crwdns35164:0%(standings_config_url)scrwdne35164:0"
 msgid "Request failed"
 msgstr "crwdns53699:0crwdne53699:0"
 
+#: availability/templates/availability_matrix.html
+msgid "Check a box to mark a participant as available for that round."
+msgstr "crwdns54385:0crwdne54385:0"
+
+#: availability/templates/availability_matrix.html
+msgid "Checked boxes show who is available for each round. You have read-only access."
+msgstr "crwdns54387:0crwdne54387:0"
+
+#: availability/templates/availability_subnav.html
+msgid "Availabilities"
+msgstr "crwdns54389:0crwdne54389:0"
+
 #: availability/templates/base_availability.html
 msgid "Select All"
 msgstr "crwdns29698:0crwdne29698:0"
@@ -173,15 +185,15 @@ msgstr "crwdns29706:0crwdne29706:0"
 msgid "Save Selected"
 msgstr "crwdns29708:0crwdne29708:0"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Teams"
 msgstr "crwdns29710:0crwdne29710:0"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Adjudicators"
 msgstr "crwdns29712:0crwdne29712:0"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Rooms"
 msgstr "crwdns51096:0crwdne51096:0"
 
@@ -371,12 +383,12 @@ msgid "Room Availability"
 msgstr "crwdns51114:0crwdne51114:0"
 
 #: availability/views.py
-msgid "Room"
-msgstr "crwdns51116:0crwdne51116:0"
-
-#: availability/views.py
 msgid "Display Name (for the draw)"
 msgstr "crwdns29766:0crwdne29766:0"
+
+#: availability/views.py
+msgid "Room"
+msgstr "crwdns51116:0crwdne51116:0"
 
 #: availability/views.py
 msgid "Categories"
@@ -385,6 +397,23 @@ msgstr "crwdns29768:0crwdne29768:0"
 #: availability/views.py
 msgid "Priority"
 msgstr "crwdns29770:0crwdne29770:0"
+
+#: availability/views.py
+#, python-format
+msgid "%(participant)s available in %(round)s"
+msgstr "crwdns54391:0%(participant)scrwdnd54391:0%(round)scrwdne54391:0"
+
+#: availability/views.py
+msgid "Team Availabilities"
+msgstr "crwdns54393:0crwdne54393:0"
+
+#: availability/views.py
+msgid "Adjudicator Availabilities"
+msgstr "crwdns54395:0crwdne54395:0"
+
+#: availability/views.py
+msgid "Room Availabilities"
+msgstr "crwdns54397:0crwdne54397:0"
 
 #: availability/views.py
 msgid "Failed to update some or all availabilities due to an integrityerror. You should retry this action or make individual updates."
@@ -401,4 +430,12 @@ msgstr "crwdns29774:0crwdne29774:0"
 #: availability/views.py
 msgid "Checked in all teams, adjudicators and rooms from previous round."
 msgstr "crwdns51120:0crwdne51120:0"
+
+#: availability/views.py
+msgid "Invalid availability update."
+msgstr "crwdns54399:0crwdne54399:0"
+
+#: availability/views.py
+msgid "Invalid participant ID."
+msgstr "crwdns54401:0crwdne54401:0"
 
