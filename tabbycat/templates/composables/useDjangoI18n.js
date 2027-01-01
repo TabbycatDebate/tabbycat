@@ -19,9 +19,9 @@ export function useDjangoI18n () {
   const npgettext = (...args) => (typeof npgettextImpl === 'function' ? npgettextImpl(...args) : undefined)
   const pluralidx = (...args) => (typeof pluralidxImpl === 'function' ? pluralidxImpl(...args) : undefined)
 
-  const interpolate = (fmt, variables) => {
+  const interpolate = (fmt, variables, named = false) => {
     if (typeof interpolateImpl === 'function') {
-      return interpolateImpl(fmt, variables)
+      return interpolateImpl(fmt, variables, named)
     }
     return fmt
   }

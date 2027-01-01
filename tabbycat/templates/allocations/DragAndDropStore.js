@@ -103,6 +103,13 @@ export const useDragAndDropStore = defineStore('dragAndDrop', {
     adjudicatorHistoriesForItem: (state) => (id) => state.extra.histories?.adjudicators?.[id] ?? false,
     currentHoverClashes: (state) => state.hoverClashes,
     currentHoverHistories: (state) => state.hoverHistories,
+    venueConstraintGroups: (state) => (subject, type) => {
+      const constraints = state.extra?.constraints
+      return [
+        constraints?.[type + 's']?.[subject.id],
+        constraints?.institutions?.[subject.institution],
+      ].filter(group => group?.length)
+    },
     currentHoverVenueCategories: (state) => state.hoverVenueCategories,
     currentHoverVenueDebateId: (state) => state.hoverVenueDebateId,
     currentHoverVenueConstraintSets: (state) => state.hoverVenueConstraintSets,
