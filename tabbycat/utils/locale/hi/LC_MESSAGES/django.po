@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:42\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:47\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Hindi\n"
 "Language: hi_IN\n"
@@ -170,12 +170,17 @@ msgid "Teams in debate:"
 msgstr ""
 
 #: utils/tables.py
-#, python-format
-msgid "%(team)s (%(side)s)"
+msgid "??"
 msgstr ""
 
 #: utils/tables.py
-msgid "??"
+#, python-format
+msgid "%(team)s (%(place)s)"
+msgstr ""
+
+#: utils/tables.py
+#, python-format
+msgid "%(side)s: %(team)s"
 msgstr ""
 
 #: utils/tables.py
