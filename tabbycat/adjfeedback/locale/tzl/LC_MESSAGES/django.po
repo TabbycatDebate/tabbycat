@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: \n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -172,6 +172,14 @@ msgstr "crwdns29336:0%(adjudicator)scrwdnd29336:0%(score)scrwdne29336:0"
 #: adjfeedback/forms.py
 msgid "There were no scores to import."
 msgstr "crwdns29338:0crwdne29338:0"
+
+#: adjfeedback/forms.py
+msgid "Ask adjudicators"
+msgstr "crwdns54361:0crwdne54361:0"
+
+#: adjfeedback/forms.py
+msgid "Ask teams"
+msgstr "crwdns54363:0crwdne54363:0"
 
 #: adjfeedback/models.py
 msgid "adjudicator"
@@ -409,6 +417,10 @@ msgid "Latest"
 msgstr "crwdns29470:0crwdne29470:0"
 
 #: adjfeedback/templates/feedback_base.html
+msgid "From Testers"
+msgstr "crwdns54365:0crwdne54365:0"
+
+#: adjfeedback/templates/feedback_base.html
 msgid "Unsubmitted"
 msgstr "crwdns29472:0crwdne29472:0"
 
@@ -567,6 +579,10 @@ msgstr "crwdns29530:0%(option_url)scrwdne29530:0"
 #, python-format
 msgid "The current <a href=\"%(option_url)s\" class=\"alert-link\">feedback configuration</a> disallows adjudicators to submit feedback on other members of the panel (including trainees)."
 msgstr "crwdns52480:0%(option_url)scrwdne52480:0"
+
+#: adjfeedback/templates/feedback_overview.html
+msgid "Feedback is also being collected during elimination rounds. Such feedback is marked as ignored by default, so it does not count towards the scores and statistics shown on this page unless it is un-ignored."
+msgstr "crwdns54367:0crwdne54367:0"
 
 #: adjfeedback/templates/feedback_overview.html
 #, python-format
@@ -767,6 +783,14 @@ msgid "(30 most recent)"
 msgstr "crwdns29610:0crwdne29610:0"
 
 #: adjfeedback/views.py
+msgid "Feedback from Testers"
+msgstr "crwdns54369:0crwdne54369:0"
+
+#: adjfeedback/views.py
+msgid "No feedback from testers has been submitted yet"
+msgstr "crwdns54371:0crwdne54371:0"
+
+#: adjfeedback/views.py
 msgid "Only Comments"
 msgstr "crwdns33996:0crwdne33996:0"
 
@@ -864,4 +888,29 @@ msgstr[1] "crwdns35576:5%(count)dcrwdne35576:5"
 #: adjfeedback/views.py
 msgid "Custom Feedback Questions"
 msgstr "crwdns53152:0crwdne53152:0"
+
+#: adjfeedback/views.py
+msgid "Feedback questions were successfully saved."
+msgstr "crwdns54373:0crwdne54373:0"
+
+#: adjfeedback/views.py
+msgid "Use Add question to add a feedback question, then drag its handle or use the arrow buttons to reorder it. Questions with neither audience selected are inactive. The overall score is controlled by feedback settings."
+msgstr "crwdns54375:0crwdne54375:0"
+
+#: adjfeedback/views.py
+msgid "Overall score"
+msgstr "crwdns54377:0crwdne54377:0"
+
+#: adjfeedback/views.py
+msgid "Number"
+msgstr "crwdns54379:0crwdne54379:0"
+
+#: adjfeedback/views.py
+#, python-format
+msgid "Minimum: %(min)s; maximum: %(max)s; step: %(step)s."
+msgstr "crwdns54381:0%(min)scrwdnd54381:0%(max)scrwdnd54381:0%(step)scrwdne54381:0"
+
+#: adjfeedback/views.py
+msgid "Configured in feedback settings."
+msgstr "crwdns54383:0crwdne54383:0"
 
