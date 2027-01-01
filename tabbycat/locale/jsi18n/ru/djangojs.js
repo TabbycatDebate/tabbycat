@@ -4,7 +4,7 @@
   const globals = this;
   const django = globals.django || (globals.django = {});
 
-
+  
   django.pluralidx = function(n) {
     const v = ((n%10==1 && n%100!=11) ? 0 : ((n%10 >= 2 && n%10 <=4 && (n%100 < 12 || n%100 > 14)) ? 1 : ((n%10 == 0 || (n%10 >= 5 && n%10 <=9)) || (n%100 >= 11 && n%100 <= 14)) ? 2 : 3));
     if (typeof v === 'boolean') {
@@ -13,12 +13,12 @@
       return v;
     }
   };
-
+  
 
   /* gettext library */
 
   django.catalog = django.catalog || {};
-
+  
   const newcatalog = {
     "%(sel)s of %(cnt)s selected": [
       "\u0412\u044b\u0431\u0440\u0430\u043d %(sel)s \u0438\u0437 %(cnt)s",
@@ -259,7 +259,7 @@
   for (const key in newcatalog) {
     django.catalog[key] = newcatalog[key];
   }
-
+  
 
   if (!django.jsi18n_initialized) {
     django.gettext = function(msgid) {
