@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -127,6 +127,17 @@ msgstr ""
 #: adjallocation/consumers.py
 msgid "The previous round's draw doesn't exist, so preformed panels can't be annotated with brackets and liveness."
 msgstr ""
+
+#: adjallocation/consumers.py
+msgid "Successfully refreshed the brackets and liveness of the preformed panels for this round."
+msgstr ""
+
+#: adjallocation/consumers.py
+#, python-format
+msgid "%(count)d new preformed panel was also created."
+msgid_plural "%(count)d new preformed panels were also created."
+msgstr[0] ""
+msgstr[1] ""
 
 #: adjallocation/consumers.py
 msgid "Succesfully created new preformed panels for this round."

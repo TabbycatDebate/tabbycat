@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:39\n"
+"PO-Revision-Date: 2026-12-09 09:39\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -48,7 +48,7 @@ msgstr "URL этой страницы персонализирован для в
 
 #: privateurls/templates/private_url_landing.html
 msgid "Subscribe to Push Notifications"
-msgstr ""
+msgstr "Подписаться на Push-уведомления"
 
 #: privateurls/templates/private_url_landing.html
 #, python-format
@@ -71,12 +71,12 @@ msgstr "В настоящее время вы не зарегистрирова�
 
 #: privateurls/templates/private_url_landing.html
 msgid "Show barcode for check-in"
-msgstr ""
+msgstr "Показать штрих-код для регистрации"
 
 #: privateurls/templates/private_url_landing.html
 #, python-format
 msgid "Submit Ballot for %(round)s"
-msgstr ""
+msgstr "Добавить бэллот для %(round)s"
 
 #: privateurls/templates/private_url_landing.html
 msgid "Submit Feedback"
@@ -122,11 +122,11 @@ msgstr "Смотреть URL"
 
 #: privateurls/templates/private_urls_nav.html
 msgid "Print Teams' URLs"
-msgstr ""
+msgstr "Распечатать URL команд"
 
 #: privateurls/templates/private_urls_nav.html
 msgid "Print Adjudicators' URLs"
-msgstr ""
+msgstr "Распечатать URL судей"
 
 #: privateurls/templates/private_urls_nav.html
 msgid "All reachable participants have already been sent their private URLs."

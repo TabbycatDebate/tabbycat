@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"PO-Revision-Date: 2026-12-07 07:01\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -77,7 +77,7 @@ msgstr "Сетка не может быть сгенерирована, пока
 
 #: availability/templates/availability_index.html
 msgid "No rooms are marked as available. You can still generate the draw and assign rooms later."
-msgstr ""
+msgstr "Ни один рум не отмечен как доступный. Вы все еще можете создать сетку и назначить румы позже."
 
 #: availability/templates/availability_index.html
 msgid "There aren't enough rooms marked as available for the number of debates — the draw may not generate properly."
@@ -149,7 +149,7 @@ msgstr "Первенство положения команд пустует. Э�
 
 #: availability/templates/availability_index.html
 msgid "Request failed"
-msgstr ""
+msgstr "Не удалось выполнить запрос"
 
 #: availability/templates/base_availability.html
 msgid "Select All"
