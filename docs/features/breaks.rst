@@ -151,6 +151,9 @@ From this page you can update the breaking teams list for this break category
 (or all categories) as well as view and edit 'remarks' that account for cases in
 which a team may not break (such as being capped or losing a coin toss).
 
+Use **Lost coin toss** to seed a team below the unmarked teams tied with it.
+The team still breaks if its new seed is within the cutoff.
+
 .. caution:: Please double-check the generated break before announcing or
   releasing it. Although the break generation code is designed to handle edge
   cases, we don't test the code for such cases.

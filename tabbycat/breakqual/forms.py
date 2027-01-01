@@ -56,9 +56,12 @@ class BreakingTeamsForm(forms.Form):
 
     def save(self):
         for team in self.category.breaking_teams.all():
+            field_name = self._fieldname_remark(team)
+            if self.add_prefix(field_name) not in self.data:
+                continue
             try:
                 bt = self._bt(team)
             except KeyError:
                 continue
-            bt.remark = self.cleaned_data[self._fieldname_remark(team)]
-            bt.save()
+            bt.remark = self.cleaned_data[field_name]
+            bt.save(update_fields=['remark'])
