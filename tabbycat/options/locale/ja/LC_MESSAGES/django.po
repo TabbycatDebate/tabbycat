@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:38\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:41\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Japanese\n"
 "Language: ja_JP\n"
@@ -200,8 +200,8 @@ msgid "Adjudicator history penalty"
 msgstr "ジャッジ履歴ペナルティ"
 
 #: options/preferences.py
-msgid "Penality applied by preformed panel auto-allocator for priority mismatch"
-msgstr "事前設定されたパネルを自動で配置する際、優先度の不一致に寄るペナルティ"
+msgid "Penalty applied by preformed panel auto-allocator for priority mismatch"
+msgstr ""
 
 #: options/preferences.py
 msgid "Importance mismatch penalty"
@@ -216,8 +216,8 @@ msgid "Team institution penalty"
 msgstr "チーム・インステペナルティ"
 
 #: options/preferences.py
-msgid "Penalty applied by conflict avoidance method for teams seeing each other twice or more"
-msgstr "チームの配置の際、既に対戦したチームと再び対戦することにかかるペナルティコスト"
+msgid "Penalty applied by one-up-one-down and random draw methods for teams seeing each other twice or more. Minimum cost matching always prohibits rematches when avoid team history is enabled."
+msgstr ""
 
 #: options/preferences.py
 msgid "Team history penalty"
@@ -232,8 +232,8 @@ msgid "Avoid same institution"
 msgstr "同インステを回避"
 
 #: options/preferences.py
-msgid "If checked, the draw will try to avoid having teams see each other twice"
-msgstr "チェックした場合、既に対戦したチームと再び対戦することを極力回避します。"
+msgid "If checked, the draw will try to avoid having teams see each other twice. Minimum cost matching never pairs teams that have met before."
+msgstr ""
 
 #: options/preferences.py
 msgid "Avoid team history"
@@ -400,8 +400,8 @@ msgid "Minimum cost matching (including pullups)"
 msgstr ""
 
 #: options/preferences.py
-msgid "If using pull-ups, restrict which teams can be pulled up. Two-team formats only. Has no effect on BP or intermediate brackets."
-msgstr "プルアップをする場合、プルアップの条件を付与します。2チーム形式のみ有効、BPや中間ブラケットの設定では影響なし。"
+msgid "If using pull-ups, restrict which teams can be pulled up. Two-team formats only. Has no effect on BP, intermediate brackets, or minimum cost matching including pullups (graph_one), which uses odd bracket resolution instead."
+msgstr ""
 
 #: options/preferences.py
 msgid "Pullup restriction"
@@ -429,6 +429,14 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Pullup penalty"
+msgstr ""
+
+#: options/preferences.py
+msgid "Penalty applied by minimum cost matching (including pullups) for pairing teams from different wins brackets. Scaled by the square of the bracket gap and the largest pull-up bucket or pairing deviation penalty. Leave at 0 to disable."
+msgstr ""
+
+#: options/preferences.py
+msgid "Cross-bracket penalty"
 msgstr ""
 
 #: options/preferences.py
@@ -658,6 +666,30 @@ msgstr ""
 #: options/preferences.py
 msgid "No one"
 msgstr "チームからのフィードバックなし"
+
+#: options/preferences.py
+msgid "Preliminary rounds only"
+msgstr ""
+
+#: options/preferences.py
+msgid "Preliminary and elimination rounds"
+msgstr ""
+
+#: options/preferences.py
+msgid "Expect feedback from adjudicators in"
+msgstr ""
+
+#: options/preferences.py
+msgid "Which rounds adjudicators are asked for feedback in. Feedback given in elimination rounds is marked as ignored by default, so it doesn't count towards adjudicators' scores unless un-ignored."
+msgstr ""
+
+#: options/preferences.py
+msgid "Expect feedback from teams in"
+msgstr ""
+
+#: options/preferences.py
+msgid "Which rounds teams are asked for feedback in. Teams are never asked for feedback in silent rounds. Feedback given in elimination rounds is marked as ignored by default, so it doesn't count towards adjudicators' scores unless un-ignored."
+msgstr ""
 
 #: options/preferences.py
 msgid "Show unexpected feedback submissions in participants pages"
@@ -914,6 +946,14 @@ msgstr "リプライタブを公開します。大会終了後の使用を想定
 #: options/preferences.py
 msgid "Release replies tab to public"
 msgstr "リプライタブを公開"
+
+#: options/preferences.py
+msgid "Enables public display of the per-criterion speaker tabs, e.g. a tab of the top speakers by 'Style'. Intended for use after the tournament."
+msgstr ""
+
+#: options/preferences.py
+msgid "Release score criteria tabs to public"
+msgstr ""
 
 #: options/preferences.py
 msgid "Only show scores for the top X repliers in the public tab (set to 0 to show all repliers)."
@@ -1336,8 +1376,8 @@ msgid "Show splitting adjudicators"
 msgstr "スプリットしたジャッジの表示"
 
 #: options/preferences.py
-msgid "Whether and how to use code names for teams"
-msgstr "コード名をチームに使用するか、およびその方法"
+msgid "Whether and how to use code names for teams. If enabled, code names can also be entered in the simple team importer"
+msgstr ""
 
 #: options/preferences.py
 msgid "Team code names"
@@ -1388,8 +1428,8 @@ msgid "Show team institutions"
 msgstr "チームのインステの表示"
 
 #: options/preferences.py
-msgid "Hide the institutions of adjudicators on public pages and on printed ballots"
-msgstr "参加するジャッジを記した表にインステを記した列を追加する"
+msgid "Show the institutions of adjudicators on public pages and on printed ballots"
+msgstr ""
 
 #: options/preferences.py
 msgid "Show adjudicator institutions"

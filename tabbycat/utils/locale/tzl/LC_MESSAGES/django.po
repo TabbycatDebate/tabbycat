@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:42\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -170,13 +170,18 @@ msgid "Teams in debate:"
 msgstr "crwdns33622:0crwdne33622:0"
 
 #: utils/tables.py
-#, python-format
-msgid "%(team)s (%(side)s)"
-msgstr "crwdns33624:0%(team)scrwdnd33624:0%(side)scrwdne33624:0"
-
-#: utils/tables.py
 msgid "??"
 msgstr "crwdns35330:0crwdne35330:0"
+
+#: utils/tables.py
+#, python-format
+msgid "%(team)s (%(place)s)"
+msgstr "crwdns54667:0%(team)scrwdnd54667:0%(place)scrwdne54667:0"
+
+#: utils/tables.py
+#, python-format
+msgid "%(side)s: %(team)s"
+msgstr "crwdns54669:0%(side)scrwdnd54669:0%(team)scrwdne54669:0"
 
 #: utils/tables.py
 msgid "advancing"

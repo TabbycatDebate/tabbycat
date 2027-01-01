@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:38\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:46\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Kazakh\n"
 "Language: kk_KZ\n"
@@ -200,7 +200,7 @@ msgid "Adjudicator history penalty"
 msgstr ""
 
 #: options/preferences.py
-msgid "Penality applied by preformed panel auto-allocator for priority mismatch"
+msgid "Penalty applied by preformed panel auto-allocator for priority mismatch"
 msgstr ""
 
 #: options/preferences.py
@@ -216,7 +216,7 @@ msgid "Team institution penalty"
 msgstr ""
 
 #: options/preferences.py
-msgid "Penalty applied by conflict avoidance method for teams seeing each other twice or more"
+msgid "Penalty applied by one-up-one-down and random draw methods for teams seeing each other twice or more. Minimum cost matching always prohibits rematches when avoid team history is enabled."
 msgstr ""
 
 #: options/preferences.py
@@ -232,7 +232,7 @@ msgid "Avoid same institution"
 msgstr ""
 
 #: options/preferences.py
-msgid "If checked, the draw will try to avoid having teams see each other twice"
+msgid "If checked, the draw will try to avoid having teams see each other twice. Minimum cost matching never pairs teams that have met before."
 msgstr ""
 
 #: options/preferences.py
@@ -400,7 +400,7 @@ msgid "Minimum cost matching (including pullups)"
 msgstr ""
 
 #: options/preferences.py
-msgid "If using pull-ups, restrict which teams can be pulled up. Two-team formats only. Has no effect on BP or intermediate brackets."
+msgid "If using pull-ups, restrict which teams can be pulled up. Two-team formats only. Has no effect on BP, intermediate brackets, or minimum cost matching including pullups (graph_one), which uses odd bracket resolution instead."
 msgstr ""
 
 #: options/preferences.py
@@ -429,6 +429,14 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Pullup penalty"
+msgstr ""
+
+#: options/preferences.py
+msgid "Penalty applied by minimum cost matching (including pullups) for pairing teams from different wins brackets. Scaled by the square of the bracket gap and the largest pull-up bucket or pairing deviation penalty. Leave at 0 to disable."
+msgstr ""
+
+#: options/preferences.py
+msgid "Cross-bracket penalty"
 msgstr ""
 
 #: options/preferences.py
@@ -657,6 +665,30 @@ msgstr ""
 
 #: options/preferences.py
 msgid "No one"
+msgstr ""
+
+#: options/preferences.py
+msgid "Preliminary rounds only"
+msgstr ""
+
+#: options/preferences.py
+msgid "Preliminary and elimination rounds"
+msgstr ""
+
+#: options/preferences.py
+msgid "Expect feedback from adjudicators in"
+msgstr ""
+
+#: options/preferences.py
+msgid "Which rounds adjudicators are asked for feedback in. Feedback given in elimination rounds is marked as ignored by default, so it doesn't count towards adjudicators' scores unless un-ignored."
+msgstr ""
+
+#: options/preferences.py
+msgid "Expect feedback from teams in"
+msgstr ""
+
+#: options/preferences.py
+msgid "Which rounds teams are asked for feedback in. Teams are never asked for feedback in silent rounds. Feedback given in elimination rounds is marked as ignored by default, so it doesn't count towards adjudicators' scores unless un-ignored."
 msgstr ""
 
 #: options/preferences.py
@@ -913,6 +945,14 @@ msgstr ""
 
 #: options/preferences.py
 msgid "Release replies tab to public"
+msgstr ""
+
+#: options/preferences.py
+msgid "Enables public display of the per-criterion speaker tabs, e.g. a tab of the top speakers by 'Style'. Intended for use after the tournament."
+msgstr ""
+
+#: options/preferences.py
+msgid "Release score criteria tabs to public"
 msgstr ""
 
 #: options/preferences.py
@@ -1336,7 +1376,7 @@ msgid "Show splitting adjudicators"
 msgstr ""
 
 #: options/preferences.py
-msgid "Whether and how to use code names for teams"
+msgid "Whether and how to use code names for teams. If enabled, code names can also be entered in the simple team importer"
 msgstr ""
 
 #: options/preferences.py
@@ -1388,7 +1428,7 @@ msgid "Show team institutions"
 msgstr ""
 
 #: options/preferences.py
-msgid "Hide the institutions of adjudicators on public pages and on printed ballots"
+msgid "Show the institutions of adjudicators on public pages and on printed ballots"
 msgstr ""
 
 #: options/preferences.py

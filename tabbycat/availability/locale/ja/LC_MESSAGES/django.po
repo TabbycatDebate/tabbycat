@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:40\n"
 "Last-Translator: \n"
 "Language-Team: Japanese\n"
 "Language: ja_JP\n"
@@ -148,6 +148,18 @@ msgstr "チームの順位付けの指標がありません。すなわち、チ
 msgid "Request failed"
 msgstr ""
 
+#: availability/templates/availability_matrix.html
+msgid "Check a box to mark a participant as available for that round."
+msgstr ""
+
+#: availability/templates/availability_matrix.html
+msgid "Checked boxes show who is available for each round. You have read-only access."
+msgstr ""
+
+#: availability/templates/availability_subnav.html
+msgid "Availabilities"
+msgstr ""
+
 #: availability/templates/base_availability.html
 msgid "Select All"
 msgstr "すべて選択"
@@ -172,15 +184,15 @@ msgstr "前回からコピー"
 msgid "Save Selected"
 msgstr "選択したものを保存"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Teams"
 msgstr "チーム"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Adjudicators"
 msgstr "ジャッジ"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Rooms"
 msgstr "ラウンド部屋"
 
@@ -354,12 +366,12 @@ msgid "Room Availability"
 msgstr "部屋の利用状況"
 
 #: availability/views.py
-msgid "Room"
-msgstr "ラウンド部屋"
-
-#: availability/views.py
 msgid "Display Name (for the draw)"
 msgstr "対戦表での表示名"
+
+#: availability/views.py
+msgid "Room"
+msgstr "ラウンド部屋"
 
 #: availability/views.py
 msgid "Categories"
@@ -368,6 +380,23 @@ msgstr "カテゴリー"
 #: availability/views.py
 msgid "Priority"
 msgstr "優先度"
+
+#: availability/views.py
+#, python-format
+msgid "%(participant)s available in %(round)s"
+msgstr ""
+
+#: availability/views.py
+msgid "Team Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Adjudicator Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Room Availabilities"
+msgstr ""
 
 #: availability/views.py
 msgid "Failed to update some or all availabilities due to an integrityerror. You should retry this action or make individual updates."
@@ -384,4 +413,12 @@ msgstr "すべてのブレイクしたジャッジをチェックインしまし
 #: availability/views.py
 msgid "Checked in all teams, adjudicators and rooms from previous round."
 msgstr "直前のラウンドからすべてのチーム、ジャッジと部屋をチェックインしました。"
+
+#: availability/views.py
+msgid "Invalid availability update."
+msgstr ""
+
+#: availability/views.py
+msgid "Invalid participant ID."
+msgstr ""
 

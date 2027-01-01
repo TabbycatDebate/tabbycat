@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:35\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:40\n"
 "Last-Translator: \n"
 "Language-Team: Italian\n"
 "Language: it_IT\n"
@@ -31,6 +31,10 @@ msgid "The %(rule)s break qualification rule is missing the following required m
 msgid_plural "The %(rule)s break qualification rule is missing the following required metrics in the team standings precedence: %(missing)s"
 msgstr[0] "La regola di qualificazione %(rule)s di break non possiede la seguente metrica richiesta nella classifica del team precedente: %(missing)s"
 msgstr[1] "La regola di qualificazione %(rule)s di break non possiede le seguenti metriche richieste nella classifica del team precedente: %(missing)s"
+
+#: breakqual/models.py
+msgid "Break size must be zero or at least two."
+msgstr ""
 
 #: breakqual/models.py
 msgid "tournament"
@@ -246,8 +250,8 @@ msgstr "%(category)s Break"
 
 #: breakqual/templates/breaking_index.html
 #, python-format
-msgid "<span class=\"badge float-right badge-light\"> %(size)s Spots </span>"
-msgstr "<span class=\"badge float-right badge-light\"> Posti %(size)s </span>"
+msgid "<span class=\"badge float-end text-bg-light\"> %(size)s Spots </span>"
+msgstr ""
 
 #: breakqual/templates/breaking_index.html
 msgid "Teams Eligible"

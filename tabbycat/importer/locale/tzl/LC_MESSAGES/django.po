@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-07-06 09:38+1000\n"
-"PO-Revision-Date: 2025-07-05 23:53\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: \n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -44,6 +44,14 @@ msgstr[0] "crwdns35180:1%(max_allowed)dcrwdnd35180:1%(given)dcrwdne35180:1"
 msgstr[1] "crwdns35180:5%(max_allowed)dcrwdnd35180:5%(given)dcrwdne35180:5"
 
 #: importer/forms.py
+msgid "Region"
+msgstr "crwdns54453:0crwdne54453:0"
+
+#: importer/forms.py
+msgid "Enter an existing region name, or a new name to create a region."
+msgstr "crwdns54455:0crwdne54455:0"
+
+#: importer/forms.py
 msgid "There were no rooms to import."
 msgstr "crwdns51232:0crwdne51232:0"
 
@@ -81,6 +89,10 @@ msgstr "crwdns30462:0crwdne30462:0"
 #: importer/forms.py
 msgid "Do not include institution name (check the \"Prefix team name with institution name?\" field instead)"
 msgstr "crwdns30464:0crwdne30464:0"
+
+#: importer/forms.py
+msgid "Leave blank to use a code name based on the team's emoji"
+msgstr "crwdns54457:0crwdne54457:0"
 
 #: importer/forms.py
 msgid "(Not applicable to unaffiliated teams)"
@@ -255,8 +267,9 @@ msgid "Specify the number of new adjudicators to add per institution. In the nex
 msgstr "crwdns30506:0crwdne30506:0"
 
 #: importer/templates/simple_import_adjudicators_numbers.html
-msgid "You can add up to 198 adjudicators at a time. If you have more than 198 adjudicators, split them into chunks. (Please don't try to add more than 198 in one go; the system will crash, and you will lose data.)"
-msgstr "crwdns52183:0crwdne52183:0"
+#, python-format
+msgid "You can add up to %(max_allowed)s adjudicators at a time. If you have more than %(max_allowed)s adjudicators, split them into chunks. (Please don't try to add more than %(max_allowed)s in one go; the system will crash, and you will lose data.)"
+msgstr "crwdns54459:0%(max_allowed)scrwdnd54459:0%(max_allowed)scrwdnd54459:0%(max_allowed)scrwdne54459:0"
 
 #: importer/templates/simple_import_adjudicators_numbers.html
 #: importer/templates/simple_import_teams_numbers.html
@@ -369,8 +382,9 @@ msgid "Specify the number of new teams to add per institution. In the next step 
 msgstr "crwdns30550:0crwdne30550:0"
 
 #: importer/templates/simple_import_teams_numbers.html
-msgid "You can add up to 141 teams at a time. If you have more than 141 teams, split them into chunks. (Please don't try to add more than 141 in one go; the system will crash, and you will lose data.)"
-msgstr "crwdns52185:0crwdne52185:0"
+#, python-format
+msgid "You can add up to %(max_allowed)s teams at a time. If you have more than %(max_allowed)s teams, split them into chunks. (Please don't try to add more than %(max_allowed)s in one go; the system will crash, and you will lose data.)"
+msgstr "crwdns54461:0%(max_allowed)scrwdnd54461:0%(max_allowed)scrwdnd54461:0%(max_allowed)scrwdne54461:0"
 
 #: importer/templates/simple_import_venues_details.html
 #: importer/templates/simple_import_venues_raw.html

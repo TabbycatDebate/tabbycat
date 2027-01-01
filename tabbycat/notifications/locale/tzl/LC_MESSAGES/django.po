@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:38\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -267,6 +267,22 @@ msgid "The webhook URL for use in SendGrid is <a href=\"%(notifications_webhook_
 msgstr "crwdns34220:0%(notifications_webhook_url)scrwdnd34220:0%(notifications_webhook_url)scrwdne34220:0"
 
 #: notifications/templates/email_participants.html
+msgid "Available variables"
+msgstr "crwdns54555:0crwdne54555:0"
+
+#: notifications/templates/email_participants.html
+msgid "You can personalise the subject and message using the variables below. They are replaced per recipient when the email is sent."
+msgstr "crwdns54557:0crwdne54557:0"
+
+#: notifications/templates/email_participants.html
+msgid "Arithmetic (for pricing, etc.)"
+msgstr "crwdns54559:0crwdne54559:0"
+
+#: notifications/templates/email_participants.html
+msgid "Use the <code>calc</code> tag for calculations with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>:"
+msgstr "crwdns54561:0crwdne54561:0"
+
+#: notifications/templates/email_participants.html
 msgid "Send Message(s)"
 msgstr "crwdns34222:0crwdne34222:0"
 
@@ -422,6 +438,14 @@ msgstr "crwdns34280:0crwdne34280:0"
 #: notifications/views.py
 msgid "Email Participants"
 msgstr "crwdns34282:0crwdne34282:0"
+
+#: notifications/views.py
+msgid "name of the recipient"
+msgstr "crwdns54563:0crwdne54563:0"
+
+#: notifications/views.py
+msgid "tournament name"
+msgstr "crwdns54565:0crwdne54565:0"
 
 #: notifications/views.py
 #, python-format

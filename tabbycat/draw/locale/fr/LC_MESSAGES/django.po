@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:35\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:36\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -139,15 +139,38 @@ msgstr "Le nombre d’équipes présenté pour le tirage n'est pas un multiple d
 msgid "There were no teams for the draw."
 msgstr "Il n’y a pas d’équipes pour le tirage."
 
+#: draw/generator/common.py
+#, python-format
+msgid "The selected draw generator does not support these options: %(options)s."
+msgstr ""
+
+#: draw/generator/common.py
+#, python-format
+msgid "The selected draw generator does not support %(value)s for %(option)s. Supported values are %(choices)s."
+msgstr ""
+
+#: draw/generator/common.py
+#, python-format
+msgid "Invalid side allocation method: %(method)s."
+msgstr ""
+
 #: draw/generator/elimination.py
 #, python-format
 msgid "There are only %d teams breaking in this category; there need to be at least two to generate an elimination round draw."
 msgstr "Il n'y a que %d équipes « breaking » dans cette catégorie ; il faut au moins deux pour générer un tirage pour une joute éliminatoire."
 
 #: draw/generator/elimination.py
+msgid "There are no results from the previous round."
+msgstr ""
+
+#: draw/generator/elimination.py
 #, python-format
 msgid "The number of teams (%d) in this round is not a power of two."
 msgstr "Le nombre d’équipes (%d) dans cette joute n’est pas une puissance de deux."
+
+#: draw/generator/graph.py
+msgid "No valid pairings are possible with the allocated sides. Try changing the side allocations or allowing repeat matchups."
+msgstr ""
 
 #: draw/generator/powerpair.py
 #, python-format
@@ -206,9 +229,17 @@ msgid "The draw type %(type)s can't be used with British Parliamentary."
 msgstr "Le type de tirage %(type)s ne peut pas être utilisé avec le format de Parlementaire Britannique."
 
 #: draw/manager.py
+msgid "Automatic elimination draws are only supported for two-team and British Parliamentary formats."
+msgstr ""
+
+#: draw/manager.py
 #, python-format
 msgid "Unrecognised \"teams in debate\" option: %(option)s"
 msgstr "Réglage d'« équipes au débat » inconnu : %(option)s"
+
+#: draw/manager.py
+msgid "Power-paired draws can't be generated when elimination round progression is included in the team standings precedence. Remove it before generating this draw."
+msgstr ""
 
 #: draw/manager.py
 msgid "Every team must have a seed set for round-robin draws. Assign seeds before generating the draw."
@@ -1014,6 +1045,10 @@ msgid_plural "%(ndebates)s debates do not have their sides confirmed."
 msgstr[0] "Un débat n'a pas ses côtés confirmés."
 msgstr[1] "%(ndebates)s débats n'ont pas ses côtés confirmés."
 
+#: draw/templates/draw_status_confirmed.html
+msgid "Confirm all sides as drawn"
+msgstr ""
+
 #: draw/templates/draw_status_draft.html
 msgid "Delete Draw"
 msgstr "Supprimer le tirage"
@@ -1043,8 +1078,8 @@ msgid "The adjudicator score range is 0, and so adjudicator scores will be ignor
 msgstr "L'étendue des notes d'évaluation des juges est 0, donc les scores d'évaluation seront ignorés lors de la repartition. Vous pouvez <a href=\"%(feedback_config_url)s\" class=\"alert-link\">modifier l'étendue des évaluations de juge dans la page de configuration des évaluations</a>."
 
 #: draw/templates/draw_status_draft.html
-msgid "Tabbycat assigns sides in elimination rounds randomly. However, because in elimination rounds, many tournaments draw lots for sides in front of an audience, the sides are marked as \"unconfirmed\", so that it doesn't look like sides have been pre-assigned. After you confirm the draw, you'll need to confirm sides on the \"Edit Sides/Matchups\" page, even if you wish to accept Tabbycat's random assignment."
-msgstr "Tabbycat désigne les côtés dans les joutes éliminatoires aléatoirement. Cependant, parce que plusieurs tournois les désignent en face du public, les côtés seront marqués comme « non-confirmés, » pour que ça n'aura pas l'air comme si les côtés ont été désignés en avance. Après avoir confirmé le tirage, vous aurez besoin de confirmer les côtés dans la page « Modifier Côtés/Appariements », même si vous acceptez l'attribution aléatoire de Tabbycat."
+msgid "Tabbycat assigns sides in elimination rounds randomly. However, because in elimination rounds, many tournaments draw lots for sides in front of an audience, the sides are marked as \"unconfirmed\", so that it doesn't look like sides have been pre-assigned. After you confirm the draw, you'll need to confirm sides on the \"Edit Sides/Matchups\" page, even if you wish to accept Tabbycat's random assignment. To accept it for every debate at once, use \"Confirm all sides as drawn\" on the draw page instead."
+msgstr ""
 
 #: draw/templates/draw_status_draft.html
 msgid "Highlighted cells relate to changes in position balance, as follows: <ul> <li>Red cells indicates that the team could not be allocated a position that maintains position balance.</li> <li>Yellow cells indicate that the team was previously imbalanced, and is given the best position possible in this draw, but is nonetheless still imbalanced.</li> <li>Green cells indicate that the team's previous imbalance is resolved with this draw.</li> </ul>"
@@ -1155,12 +1190,48 @@ msgid "Adjudicator Assignments"
 msgstr "Repartitions de Juge"
 
 #: draw/views.py
+msgid "round name"
+msgstr ""
+
+#: draw/views.py
+msgid "assigned venue name"
+msgstr ""
+
+#: draw/views.py
+msgid "all adjudicators in the panel with positions"
+msgstr ""
+
+#: draw/views.py
+msgid "team matchup in the debate"
+msgstr ""
+
+#: draw/views.py
+msgid "recipient adjudicator's position"
+msgstr ""
+
+#: draw/views.py
+msgid "link to the recipient's private URL"
+msgstr ""
+
+#: draw/views.py
 msgid "Position"
 msgstr "Position"
 
 #: draw/views.py
 msgid "Team Pairings"
 msgstr "Appariements d'équipe"
+
+#: draw/views.py
+msgid "adjudicator panel for the debate"
+msgstr ""
+
+#: draw/views.py
+msgid "recipient team name"
+msgstr ""
+
+#: draw/views.py
+msgid "recipient team side"
+msgstr ""
 
 #: draw/views.py
 msgid "No Draw"
@@ -1218,10 +1289,16 @@ msgstr ""
 
 #: draw/views.py
 #, python-format
-msgid "<p>The draw could not be created, for the following reason: <em>%(message)s</em></p>\n"
-"<p>Please fix this issue before attempting to create the draw.</p>"
-msgstr "<p>Le tirage ne pouvait pas être créé pour la raison suivante : <em>%(message)s</em></p>\n"
-"<p>Veuillez réparer ce problème avant de tenter de créer le tirage.</p>"
+msgid "<p>The draw could not be created, for the following reason: <em>%(message)s</em></p>"
+msgstr ""
+
+#: draw/views.py
+msgid "<p>Review the <a href=\"{}\">draw rules</a> before trying again.</p>"
+msgstr ""
+
+#: draw/views.py
+msgid "<p>Please fix this issue before attempting to create the draw.</p>"
+msgstr ""
 
 #: draw/views.py
 #, python-format
@@ -1305,6 +1382,17 @@ msgstr "Le tirage a été retiré."
 #: draw/views.py
 msgid "Unreleased the draw."
 msgstr "Retiré le tirage."
+
+#: draw/views.py
+msgid "Sides were already confirmed in all debates."
+msgstr ""
+
+#: draw/views.py
+#, python-format
+msgid "Confirmed sides in %(count)d debate."
+msgid_plural "Confirmed sides in %(count)d debates."
+msgstr[0] ""
+msgstr[1] ""
 
 #: draw/views.py
 #, python-format

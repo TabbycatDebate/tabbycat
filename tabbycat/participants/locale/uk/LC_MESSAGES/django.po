@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:39\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:43\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Ukrainian\n"
 "Language: uk_UA\n"
@@ -19,11 +19,24 @@ msgstr ""
 "X-Crowdin-File-ID: 942\n"
 
 #: participants/admin.py
+#, python-format
+msgid "The speaker can't be in a category of a different tournament. Please remove: %(category)s"
+msgstr ""
+
+#: participants/admin.py
 msgid "Create institution conflict"
 msgstr ""
 
 #: participants/admin.py
 msgid "Automatically create a conflict between the selected institution and this participant."
+msgstr ""
+
+#: participants/admin.py
+msgid "Remove previous institution conflict"
+msgstr ""
+
+#: participants/admin.py
+msgid "When changing or clearing institution, remove the conflict with the previous institution. Uncheck to keep that conflict."
 msgstr ""
 
 #: participants/admin.py
@@ -1127,6 +1140,34 @@ msgid "Team Registration"
 msgstr ""
 
 #: participants/views.py
+msgid "recipient team short name"
+msgstr ""
+
+#: participants/views.py
+msgid "recipient team long name"
+msgstr ""
+
+#: participants/views.py
+msgid "recipient team code name"
+msgstr ""
+
+#: participants/views.py
+msgid "recipient team emoji"
+msgstr ""
+
+#: participants/views.py
+msgid "break categories the recipient team is in"
+msgstr ""
+
+#: participants/views.py
+msgid "list of speakers in the recipient team"
+msgstr ""
+
+#: participants/views.py
+msgid "recipient team institution name"
+msgstr ""
+
+#: participants/views.py
 msgid "Results"
 msgstr ""
 
@@ -1173,6 +1214,14 @@ msgstr ""
 
 #: participants/views.py
 msgid "Speaker Category Eligibility"
+msgstr ""
+
+#: participants/views.py
+msgid "Invalid eligibility update."
+msgstr ""
+
+#: participants/views.py
+msgid "Participants and categories must belong to this tournament."
 msgstr ""
 
 #: participants/views.py

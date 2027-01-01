@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:44\n"
 "Last-Translator: \n"
 "Language-Team: Indonesian\n"
 "Language: id_ID\n"
@@ -148,6 +148,18 @@ msgstr "Presedensi klasemen tim kosong. Ini artinya tim tidak diranking berdasar
 msgid "Request failed"
 msgstr ""
 
+#: availability/templates/availability_matrix.html
+msgid "Check a box to mark a participant as available for that round."
+msgstr ""
+
+#: availability/templates/availability_matrix.html
+msgid "Checked boxes show who is available for each round. You have read-only access."
+msgstr ""
+
+#: availability/templates/availability_subnav.html
+msgid "Availabilities"
+msgstr ""
+
 #: availability/templates/base_availability.html
 msgid "Select All"
 msgstr "Pilih Semua"
@@ -172,15 +184,15 @@ msgstr "Salin dari Sebelumnya"
 msgid "Save Selected"
 msgstr "Simpan yang Terpilih"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Teams"
 msgstr "Tim"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Adjudicators"
 msgstr "Juri"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Rooms"
 msgstr "Ruangan"
 
@@ -354,12 +366,12 @@ msgid "Room Availability"
 msgstr "Ketersediaan Ruangan"
 
 #: availability/views.py
-msgid "Room"
-msgstr "Ruangan"
-
-#: availability/views.py
 msgid "Display Name (for the draw)"
 msgstr "Nama yang Ditampilkan (untuk pengundian)"
+
+#: availability/views.py
+msgid "Room"
+msgstr "Ruangan"
 
 #: availability/views.py
 msgid "Categories"
@@ -368,6 +380,23 @@ msgstr "Kategori"
 #: availability/views.py
 msgid "Priority"
 msgstr "Prioritas"
+
+#: availability/views.py
+#, python-format
+msgid "%(participant)s available in %(round)s"
+msgstr ""
+
+#: availability/views.py
+msgid "Team Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Adjudicator Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Room Availabilities"
+msgstr ""
 
 #: availability/views.py
 msgid "Failed to update some or all availabilities due to an integrityerror. You should retry this action or make individual updates."
@@ -384,4 +413,12 @@ msgstr "Cek-in seluruh juri breaking."
 #: availability/views.py
 msgid "Checked in all teams, adjudicators and rooms from previous round."
 msgstr "Cek-in seluruh tim, juri, dan ruangan dari ronde sebelumnya."
+
+#: availability/views.py
+msgid "Invalid availability update."
+msgstr ""
+
+#: availability/views.py
+msgid "Invalid participant ID."
+msgstr ""
 

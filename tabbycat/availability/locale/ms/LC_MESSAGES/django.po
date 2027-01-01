@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:47\n"
 "Last-Translator: \n"
 "Language-Team: Malay\n"
 "Language: ms_MY\n"
@@ -148,6 +148,18 @@ msgstr ""
 msgid "Request failed"
 msgstr ""
 
+#: availability/templates/availability_matrix.html
+msgid "Check a box to mark a participant as available for that round."
+msgstr ""
+
+#: availability/templates/availability_matrix.html
+msgid "Checked boxes show who is available for each round. You have read-only access."
+msgstr ""
+
+#: availability/templates/availability_subnav.html
+msgid "Availabilities"
+msgstr ""
+
 #: availability/templates/base_availability.html
 msgid "Select All"
 msgstr ""
@@ -172,15 +184,15 @@ msgstr ""
 msgid "Save Selected"
 msgstr ""
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Teams"
 msgstr ""
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Adjudicators"
 msgstr ""
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Rooms"
 msgstr "Bilik"
 
@@ -354,12 +366,12 @@ msgid "Room Availability"
 msgstr ""
 
 #: availability/views.py
-msgid "Room"
-msgstr "Bilik"
-
-#: availability/views.py
 msgid "Display Name (for the draw)"
 msgstr ""
+
+#: availability/views.py
+msgid "Room"
+msgstr "Bilik"
 
 #: availability/views.py
 msgid "Categories"
@@ -367,6 +379,23 @@ msgstr ""
 
 #: availability/views.py
 msgid "Priority"
+msgstr ""
+
+#: availability/views.py
+#, python-format
+msgid "%(participant)s available in %(round)s"
+msgstr ""
+
+#: availability/views.py
+msgid "Team Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Adjudicator Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Room Availabilities"
 msgstr ""
 
 #: availability/views.py
@@ -383,5 +412,13 @@ msgstr ""
 
 #: availability/views.py
 msgid "Checked in all teams, adjudicators and rooms from previous round."
+msgstr ""
+
+#: availability/views.py
+msgid "Invalid availability update."
+msgstr ""
+
+#: availability/views.py
+msgid "Invalid participant ID."
 msgstr ""
 

@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-12-07 07:01\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:41\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru_RU\n"
@@ -151,6 +151,18 @@ msgstr "Первенство положения команд пустует. Э�
 msgid "Request failed"
 msgstr "Не удалось выполнить запрос"
 
+#: availability/templates/availability_matrix.html
+msgid "Check a box to mark a participant as available for that round."
+msgstr ""
+
+#: availability/templates/availability_matrix.html
+msgid "Checked boxes show who is available for each round. You have read-only access."
+msgstr ""
+
+#: availability/templates/availability_subnav.html
+msgid "Availabilities"
+msgstr ""
+
 #: availability/templates/base_availability.html
 msgid "Select All"
 msgstr "Выбрать Все"
@@ -175,15 +187,15 @@ msgstr "Копировать из предыдущего"
 msgid "Save Selected"
 msgstr "Сохранить выбранное"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Teams"
 msgstr "Команды"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Adjudicators"
 msgstr "Судьи"
 
-#: availability/templates/checkin_progress.html
+#: availability/templates/checkin_progress.html availability/utils.py
 msgid "Rooms"
 msgstr "Аудитории"
 
@@ -405,12 +417,12 @@ msgid "Room Availability"
 msgstr "Доступность аудиторий"
 
 #: availability/views.py
-msgid "Room"
-msgstr "Аудитория"
-
-#: availability/views.py
 msgid "Display Name (for the draw)"
 msgstr "Показать название (для сетки)"
+
+#: availability/views.py
+msgid "Room"
+msgstr "Аудитория"
 
 #: availability/views.py
 msgid "Categories"
@@ -419,6 +431,23 @@ msgstr "Категории"
 #: availability/views.py
 msgid "Priority"
 msgstr "Приоритет"
+
+#: availability/views.py
+#, python-format
+msgid "%(participant)s available in %(round)s"
+msgstr ""
+
+#: availability/views.py
+msgid "Team Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Adjudicator Availabilities"
+msgstr ""
+
+#: availability/views.py
+msgid "Room Availabilities"
+msgstr ""
 
 #: availability/views.py
 msgid "Failed to update some or all availabilities due to an integrityerror. You should retry this action or make individual updates."
@@ -435,4 +464,12 @@ msgstr "Зарегистрированы все брейкающиеся суд�
 #: availability/views.py
 msgid "Checked in all teams, adjudicators and rooms from previous round."
 msgstr "Зарегистрированы все команды, судьи и аудитории из предыдущего раунда."
+
+#: availability/views.py
+msgid "Invalid availability update."
+msgstr ""
+
+#: availability/views.py
+msgid "Invalid participant ID."
+msgstr ""
 

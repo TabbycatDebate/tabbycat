@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:34\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:46\n"
 "Last-Translator: \n"
 "Language-Team: Kazakh\n"
 "Language: kk_KZ\n"
@@ -171,6 +171,14 @@ msgstr ""
 
 #: adjfeedback/forms.py
 msgid "There were no scores to import."
+msgstr ""
+
+#: adjfeedback/forms.py
+msgid "Ask adjudicators"
+msgstr ""
+
+#: adjfeedback/forms.py
+msgid "Ask teams"
 msgstr ""
 
 #: adjfeedback/models.py
@@ -409,6 +417,10 @@ msgid "Latest"
 msgstr ""
 
 #: adjfeedback/templates/feedback_base.html
+msgid "From Testers"
+msgstr ""
+
+#: adjfeedback/templates/feedback_base.html
 msgid "Unsubmitted"
 msgstr ""
 
@@ -566,6 +578,10 @@ msgstr ""
 #: adjfeedback/templates/feedback_overview.html
 #, python-format
 msgid "The current <a href=\"%(option_url)s\" class=\"alert-link\">feedback configuration</a> disallows adjudicators to submit feedback on other members of the panel (including trainees)."
+msgstr ""
+
+#: adjfeedback/templates/feedback_overview.html
+msgid "Feedback is also being collected during elimination rounds. Such feedback is marked as ignored by default, so it does not count towards the scores and statistics shown on this page unless it is un-ignored."
 msgstr ""
 
 #: adjfeedback/templates/feedback_overview.html
@@ -767,6 +783,14 @@ msgid "(30 most recent)"
 msgstr ""
 
 #: adjfeedback/views.py
+msgid "Feedback from Testers"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "No feedback from testers has been submitted yet"
+msgstr ""
+
+#: adjfeedback/views.py
 msgid "Only Comments"
 msgstr "Тек пікірлер"
 
@@ -863,5 +887,30 @@ msgstr[1] ""
 
 #: adjfeedback/views.py
 msgid "Custom Feedback Questions"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Feedback questions were successfully saved."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Use Add question to add a feedback question, then drag its handle or use the arrow buttons to reorder it. Questions with neither audience selected are inactive. The overall score is controlled by feedback settings."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Overall score"
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Number"
+msgstr ""
+
+#: adjfeedback/views.py
+#, python-format
+msgid "Minimum: %(min)s; maximum: %(max)s; step: %(step)s."
+msgstr ""
+
+#: adjfeedback/views.py
+msgid "Configured in feedback settings."
 msgstr ""
 
