@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-07-06 09:38+1000\n"
-"PO-Revision-Date: 2025-07-05 23:50\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:40\n"
 "Last-Translator: philip_tc\n"
 "Language-Team: Italian\n"
 "Language: it_IT\n"
@@ -225,6 +225,39 @@ msgstr "classifica discorsi"
 msgid "SRank"
 msgstr "CDiscorsi"
 
+#: standings/speakers.py
+#, python-format
+msgid "total for %(criterion)s"
+msgstr ""
+
+#: standings/speakers.py
+#, python-format
+msgid "%(criterion)s Total"
+msgstr ""
+
+#: standings/speakers.py
+#, python-format
+msgid "average for %(criterion)s"
+msgstr ""
+
+#: standings/speakers.py
+#, python-format
+msgid "%(criterion)s Avg"
+msgstr ""
+
+#: standings/speakers.py
+#, python-format
+msgid "The speaker standings reference unavailable score criteria: %(metrics)s. Update the speaker standings precedence and extra metrics in Setup > Standings."
+msgstr ""
+
+#: standings/teams.py
+msgid "progression through elimination rounds"
+msgstr ""
+
+#: standings/teams.py
+msgid "Elim"
+msgstr ""
+
 #: standings/teams.py
 msgid "points"
 msgstr "punti"
@@ -332,6 +365,14 @@ msgstr "numero di volte iron"
 #: standings/teams.py
 msgid "Irons"
 msgstr "Iron"
+
+#: standings/teams.py
+msgid "number of debates"
+msgstr ""
+
+#: standings/teams.py
+msgid "Debates"
+msgstr "Dibattiti"
 
 #: standings/teams.py
 msgid "Who-beat-whom"
@@ -498,6 +539,10 @@ msgid "All"
 msgstr "Tutti"
 
 #: standings/templates/standings_menu.html
+msgid "All Categories"
+msgstr ""
+
+#: standings/templates/standings_menu.html
 msgid "Speakers"
 msgstr "Speaker"
 
@@ -523,6 +568,11 @@ msgstr ""
 #: standings/templates/standings_menu.html
 msgid "Replies"
 msgstr "Arringhe"
+
+#: standings/templates/standings_menu.html
+#, python-format
+msgid "%(criterion)s"
+msgstr ""
 
 #: standings/templates/standings_menu.html
 msgid "Motions"
@@ -560,6 +610,11 @@ msgstr "<p>Il tab master dovrà risolvere questo problema.</p>"
 msgid "as of %(round)s"
 msgstr "come da %(round)s"
 
+#: standings/views.py
+#, python-format
+msgid "%(category)s rank"
+msgstr ""
+
 #. Translators: 'title' is the main title; "(Top 15 Only)" is just a suffix
 #: standings/views.py
 #, python-format
@@ -573,6 +628,10 @@ msgstr "La scheda non può essere visualizzata perché tutti gli attuali turni i
 #: standings/views.py
 msgid "Speaker Standings"
 msgstr "Classifica speaker"
+
+#: standings/views.py
+msgid "Speaker Standings by Category"
+msgstr ""
 
 #: standings/views.py
 msgid "Speaker Tab"
@@ -601,8 +660,22 @@ msgid "Reply Speaker Tab"
 msgstr "Scheda speaker arringa"
 
 #: standings/views.py
+#, python-format
+msgid "%(criterion)s Speaker Standings"
+msgstr ""
+
+#: standings/views.py
+#, python-format
+msgid "%(criterion)s Speaker Tab"
+msgstr ""
+
+#: standings/views.py
 msgid "Team Standings"
 msgstr "Classifica squadre"
+
+#: standings/views.py
+msgid "for all categories"
+msgstr ""
 
 #: standings/views.py
 msgid "Team Tab"
@@ -633,4 +706,20 @@ msgstr "Panoramica Feedback"
 #: standings/views.py
 msgid "An adjudicator's score is determined by a customisable mix of their base score and their feedback ratings. The current mix is specified below as the 'Score Components.' Feedback ratings are determined by averaging the results of all individual pieces of feedback across all rounds. <a href='https://tabbycat.readthedocs.io/en/stable/features/adjudicator-feedback.html#how-is-an-adjudicator-s-score-determined'>Read more</a>."
 msgstr "Il punteggio di un giudice è determinato da un mix personalizzabile tra punteggio base e valutazioni di feedback. L'attuale mix è specificato di seguito come 'componenti del punteggio'. Le valutazioni di feedback sono determinate dalla media dei risultati di tutte le singole parti del feedback in tutti i round. <a href='https://tabbycat.readthedocs.io/en/stable/features/adjudicator-feedback.html#how-is-an-adjudicator-s-score-determined'>Approfondisci</a>."
+
+#: standings/views.py
+msgid "round name"
+msgstr ""
+
+#: standings/views.py
+msgid "link to public team standings (if enabled)"
+msgstr ""
+
+#: standings/views.py
+msgid "recipient team name"
+msgstr ""
+
+#: standings/views.py
+msgid "recipient team points total"
+msgstr ""
 
