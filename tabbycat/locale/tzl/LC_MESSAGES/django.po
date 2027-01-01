@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tabbycat\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-21 10:27+1000\n"
-"PO-Revision-Date: 2026-09-21 00:37\n"
+"POT-Creation-Date: 2027-01-01 22:36+1100\n"
+"PO-Revision-Date: 2027-01-01 21:48\n"
 "Last-Translator: \n"
 "Language-Team: Talossan\n"
 "Language: tzl_TZL\n"
@@ -188,8 +188,7 @@ msgstr "crwdns51262:0crwdne51262:0"
 msgid "Make Identifiers"
 msgstr "crwdns30642:0crwdne30642:0"
 
-#: checkins/views.py registration/templates/answer_tables/teams.html
-#: templates/nav/admin_nav.html
+#: checkins/views.py templates/nav/admin_nav.html
 msgid "Speakers"
 msgstr "crwdns30644:0crwdne30644:0"
 
@@ -566,6 +565,82 @@ msgstr "crwdns53881:0crwdne53881:0"
 msgid "%(source)s → %(recipient)s (%(status)s)"
 msgstr "crwdns53883:0%(source)scrwdnd53883:0%(recipient)scrwdnd53883:0%(status)scrwdne53883:0"
 
+#: registration/question_editor.py
+msgid "Options"
+msgstr "crwdns54463:0crwdne54463:0"
+
+#: registration/question_editor.py
+msgid "Paste multiple lines into an empty option to add them together. Blank lines are skipped."
+msgstr "crwdns54465:0crwdne54465:0"
+
+#: registration/question_editor.py
+msgid "Question"
+msgstr "crwdns54467:0crwdne54467:0"
+
+#: registration/question_editor.py
+msgid "Short name for tables"
+msgstr "crwdns54469:0crwdne54469:0"
+
+#: registration/question_editor.py
+msgid "Optional; defaults to the first 30 characters of the question."
+msgstr "crwdns54471:0crwdne54471:0"
+
+#: registration/question_editor.py
+msgid "Enter a list of text options."
+msgstr "crwdns54473:0crwdne54473:0"
+
+#: registration/question_editor.py
+msgid "Add at least one option."
+msgstr "crwdns54475:0crwdne54475:0"
+
+#: registration/question_editor.py
+msgid "Maximum must be at least the minimum."
+msgstr "crwdns54477:0crwdne54477:0"
+
+#: registration/question_editor.py
+msgid "Set both bounds for an integer scale."
+msgstr "crwdns54479:0crwdne54479:0"
+
+#: registration/question_editor.py
+msgid "Checkbox"
+msgstr "crwdns54481:0crwdne54481:0"
+
+#: registration/question_editor.py
+msgid "Select multiple"
+msgstr "crwdns54483:0crwdne54483:0"
+
+#: registration/question_editor.py
+msgid "Select one"
+msgstr "crwdns54485:0crwdne54485:0"
+
+#: registration/question_editor.py
+msgid "Number"
+msgstr "crwdns54487:0crwdne54487:0"
+
+#: registration/question_editor.py users/forms.py
+msgid "Email address"
+msgstr "crwdns51594:0crwdne51594:0"
+
+#: registration/question_editor.py
+msgid "Short answer"
+msgstr "crwdns54489:0crwdne54489:0"
+
+#: registration/question_editor.py
+msgid "Asked only when the institution is not already known."
+msgstr "crwdns54491:0crwdne54491:0"
+
+#: registration/question_editor.py
+msgid "Visibility depends on the team name generator and whether the institution is already known."
+msgstr "crwdns54493:0crwdne54493:0"
+
+#: registration/question_editor.py
+msgid "Shown when non-general break categories are available."
+msgstr "crwdns54495:0crwdne54495:0"
+
+#: registration/question_editor.py
+msgid "Included when requesting slots, except for registrations by invitation."
+msgstr "crwdns54497:0crwdne54497:0"
+
 #: registration/templates/adjudicator_registration_form.html
 msgctxt "button"
 msgid "Register as Adjudicator"
@@ -601,14 +676,8 @@ msgid "Questions for"
 msgstr "crwdns53264:0crwdne53264:0"
 
 #: registration/templates/answer_tables/institutions.html
-#: templates/nav/admin_nav.html templates/nav/assistant_nav.html
-#: templates/nav/public_nav.html
-msgid "Institutions"
-msgstr "crwdns30834:0crwdne30834:0"
-
-#: registration/templates/answer_tables/institutions.html
-msgid "Coaches"
-msgstr "crwdns53266:0crwdne53266:0"
+msgid "Institutions and Primary Contacts"
+msgstr "crwdns54499:0crwdne54499:0"
 
 #: registration/templates/answer_tables/institutions.html
 #: registration/templates/coach_private_url.html
@@ -650,10 +719,9 @@ msgstr "crwdns53278:0%(num)scrwdne53278:0"
 msgid "Save allocations"
 msgstr "crwdns53280:0crwdne53280:0"
 
-#: registration/templates/answer_tables/teams.html registration/views.py
-#: templates/nav/admin_nav.html
-msgid "Teams"
-msgstr "crwdns30808:0crwdne30808:0"
+#: registration/templates/answer_tables/teams.html
+msgid "Teams and Speakers"
+msgstr "crwdns54501:0crwdne54501:0"
 
 #: registration/templates/coach_private_url.html
 msgid "Private URL"
@@ -705,53 +773,13 @@ msgstr "crwdns53899:0crwdne53899:0"
 msgid "View invoice"
 msgstr "crwdns53298:0crwdne53298:0"
 
-#: registration/templates/email_institution_coaches.html
-msgid "Available variables"
-msgstr "crwdns53901:0crwdne53901:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "You can personalise the subject and message using the variables below. They are replaced per recipient when the email is sent."
-msgstr "crwdns53903:0crwdne53903:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "name of the institution's contact"
-msgstr "crwdns53905:0crwdne53905:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "institution name"
-msgstr "crwdns53907:0crwdne53907:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "tournament name"
-msgstr "crwdns53909:0crwdne53909:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "Arithmetic (for pricing, etc.)"
-msgstr "crwdns53911:0crwdne53911:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "Use the <code>calc</code> tag for calculations with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>:"
-msgstr "crwdns53913:0crwdne53913:0"
-
-#: registration/templates/email_institution_coaches.html
-msgid "alternative syntax"
-msgstr "crwdns53915:0crwdne53915:0"
-
 #: registration/templates/questions_edit.html
-msgid "These questions appear as extra fields for participants to answer, in feedback or registration forms."
-msgstr "crwdns53300:0crwdne53300:0"
-
-#: registration/templates/questions_edit.html
-#, python-format
-msgid "If you want to delete questions (and their associated answers), use the <a href=\"%(edit_db_url)s\" class=\"alert-link\">Edit Database</a> area."
-msgstr "crwdns53302:0%(edit_db_url)scrwdne53302:0"
-
-#: registration/templates/questions_edit.html
-msgid "Save Questions"
-msgstr "crwdns53304:0crwdne53304:0"
+msgid "Enable JavaScript to edit questions."
+msgstr "crwdns54503:0crwdne54503:0"
 
 #: registration/templates/registration/institution_edit.html
 #: registration/templates/registration/institution_view_response.html
+#: registration/views.py
 msgid "Primary contact"
 msgstr "crwdns53917:0crwdne53917:0"
 
@@ -861,6 +889,10 @@ msgstr "crwdns53326:0crwdne53326:0"
 msgid "You have been registered as a speaker!"
 msgstr "crwdns53328:0crwdne53328:0"
 
+#: registration/views.py templates/nav/admin_nav.html
+msgid "Teams"
+msgstr "crwdns30808:0crwdne30808:0"
+
 #: registration/views.py
 msgid "Edit institution registration"
 msgstr "crwdns53941:0crwdne53941:0"
@@ -943,6 +975,42 @@ msgid "Email Institution Coaches"
 msgstr "crwdns53955:0crwdne53955:0"
 
 #: registration/views.py
+msgid "recipient institution name"
+msgstr "crwdns54505:0crwdne54505:0"
+
+#: registration/views.py
+msgid "recipient contact name"
+msgstr "crwdns54507:0crwdne54507:0"
+
+#: registration/views.py
+msgid "teams requested by the recipient institution"
+msgstr "crwdns54509:0crwdne54509:0"
+
+#: registration/views.py
+msgid "teams allocated to the recipient institution"
+msgstr "crwdns54511:0crwdne54511:0"
+
+#: registration/views.py
+msgid "teams registered by the recipient institution"
+msgstr "crwdns54513:0crwdne54513:0"
+
+#: registration/views.py
+msgid "adjudicators requested by the recipient institution"
+msgstr "crwdns54515:0crwdne54515:0"
+
+#: registration/views.py
+msgid "adjudicators allocated to the recipient institution"
+msgstr "crwdns54517:0crwdne54517:0"
+
+#: registration/views.py
+msgid "adjudicators registered by the recipient institution"
+msgstr "crwdns54519:0crwdne54519:0"
+
+#: registration/views.py
+msgid "private institution registration link"
+msgstr "crwdns54521:0crwdne54521:0"
+
+#: registration/views.py
 msgid "Teams (req. / alloc.)"
 msgstr "crwdns53957:0crwdne53957:0"
 
@@ -964,17 +1032,16 @@ msgid "Adjudicator Registration"
 msgstr "crwdns53358:0crwdne53358:0"
 
 #: registration/views.py
-msgid "Custom Questions"
-msgstr "crwdns53360:0crwdne53360:0"
+msgid "Registration Questions"
+msgstr "crwdns54523:0crwdne54523:0"
 
 #: registration/views.py
-#, python-format
-msgid "Questions for %(model)s were successfully saved."
-msgstr "crwdns53362:0%(model)scrwdne53362:0"
+msgid "Registration questions were successfully saved."
+msgstr "crwdns54525:0crwdne54525:0"
 
 #: registration/views.py
-msgid "No changes were made to the questions."
-msgstr "crwdns53364:0crwdne53364:0"
+msgid "Use Add question to add a custom question, then drag its handle or use the arrow buttons to reorder it within its section. Built-in questions appear first; optional built-in questions can be included or removed using their checkboxes."
+msgstr "crwdns54527:0crwdne54527:0"
 
 #: registration/views.py
 #, python-format
@@ -1063,6 +1130,10 @@ msgid "German"
 msgstr "crwdns52303:0crwdne52303:0"
 
 #: settings/core.py
+msgid "Greek"
+msgstr "crwdns54529:0crwdne54529:0"
+
+#: settings/core.py
 msgid "English"
 msgstr "crwdns30686:0crwdne30686:0"
 
@@ -1115,8 +1186,16 @@ msgid "Russian"
 msgstr "crwdns35540:0crwdne35540:0"
 
 #: settings/core.py
+msgid "Slovak"
+msgstr "crwdns54531:0crwdne54531:0"
+
+#: settings/core.py
 msgid "Turkish"
 msgstr "crwdns52315:0crwdne52315:0"
+
+#: settings/core.py
+msgid "Ukrainian"
+msgstr "crwdns54533:0crwdne54533:0"
 
 #: settings/core.py
 msgid "Vietnamese"
@@ -1256,6 +1335,22 @@ msgstr "crwdns51944:0crwdne51944:0"
 msgid "Tabbycat is supported by the <a href=\"https://tabbycat-debate.org/\">Tabbycat Debate Association</a>, a non-profit for advancing open debate technology."
 msgstr "crwdns52193:0crwdne52193:0"
 
+#: templates/footer.html
+msgid "Light theme"
+msgstr "crwdns54535:0crwdne54535:0"
+
+#: templates/footer.html
+msgid "Dark theme"
+msgstr "crwdns54537:0crwdne54537:0"
+
+#: templates/footer.html
+msgid "System theme"
+msgstr "crwdns54539:0crwdne54539:0"
+
+#: templates/footer.html
+msgid "Theme"
+msgstr "crwdns54541:0crwdne54541:0"
+
 #: templates/footer.html users/groups.py
 msgid "Language"
 msgstr "crwdns35542:0crwdne35542:0"
@@ -1346,6 +1441,10 @@ msgid "Schedule"
 msgstr "crwdns53368:0crwdne53368:0"
 
 #: templates/nav/admin_nav.html
+msgid "Availabilities"
+msgstr "crwdns54543:0crwdne54543:0"
+
+#: templates/nav/admin_nav.html
 msgid "Emails"
 msgstr "crwdns34126:0crwdne34126:0"
 
@@ -1366,6 +1465,11 @@ msgid "Registration"
 msgstr "crwdns53370:0crwdne53370:0"
 
 #: templates/nav/admin_nav.html templates/nav/assistant_nav.html
+#: templates/nav/public_nav.html
+msgid "Institutions"
+msgstr "crwdns30834:0crwdne30834:0"
+
+#: templates/nav/admin_nav.html templates/nav/assistant_nav.html
 msgid "People's Status"
 msgstr "crwdns30786:0crwdne30786:0"
 
@@ -1380,6 +1484,10 @@ msgstr "crwdns30790:0crwdne30790:0"
 #: templates/nav/admin_nav.html
 msgid "Latest"
 msgstr "crwdns30792:0crwdne30792:0"
+
+#: templates/nav/admin_nav.html
+msgid "From Testers"
+msgstr "crwdns54545:0crwdne54545:0"
 
 #: templates/nav/admin_nav.html
 msgid "Important"
@@ -1438,6 +1546,11 @@ msgstr "crwdns51282:0%(category)scrwdne51282:0"
 #: templates/nav/admin_nav.html
 msgid "Replies"
 msgstr "crwdns30816:0crwdne30816:0"
+
+#: templates/nav/admin_nav.html
+#, python-format
+msgid "%(criterion)s Speakers"
+msgstr "crwdns54547:0%(criterion)scrwdne54547:0"
 
 #: templates/nav/admin_nav.html templates/nav/public_nav.html
 msgid "Motions"
@@ -1511,6 +1624,11 @@ msgstr "crwdns30846:0crwdne30846:0"
 #: templates/nav/public_nav.html
 msgid "Replies Tab"
 msgstr "crwdns30848:0crwdne30848:0"
+
+#: templates/nav/public_nav.html
+#, python-format
+msgid "%(criterion)s Tab"
+msgstr "crwdns54549:0%(criterion)scrwdne54549:0"
 
 #: templates/nav/public_nav.html
 msgid "Adjudicator Tab"
@@ -1776,10 +1894,6 @@ msgstr "crwdns52492:0crwdne52492:0"
 #: users/admin.py
 msgid "Important dates"
 msgstr "crwdns52494:0crwdne52494:0"
-
-#: users/forms.py
-msgid "Email address"
-msgstr "crwdns51594:0crwdne51594:0"
 
 #: users/forms.py
 msgid "Email addresses"
