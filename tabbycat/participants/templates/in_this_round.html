@@ -6,7 +6,7 @@
     <div class="list-group-item">
       <h4 class="card-title mb-0">
         {% if tournament.current_rounds|length == 1 %}
-          {% blocktrans trimmed with round=current_round.name %}
+          {% blocktrans trimmed with round=tournament.current_rounds.0.name %}
             In This Round ({{ round }})
           {% endblocktrans %}
         {% else %}
